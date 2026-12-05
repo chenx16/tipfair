@@ -1,0 +1,314 @@
+▗ ▗   ▖ ▖  Claude Code v2.1.337
+           Opus 5.5 · Claude Enterprise
+ ▘▘   ▝▝   ~/tipfair
+
+
+❯ Use the Playwright MCP server (not Bash) to check issue #8 in a real browser. 
+  The dev server is already running at http://localhost:3000.                   
+                                                                                
+  Part 1 — explore with MCP:                                                    
+  1. Navigate to http://localhost:3000/shifts/preview and take a snapshot.      
+  2. Confirm the "Export CSV" button is disabled before any preview.            
+  3. Fill in two staff rows (e.g. Alice 5 hours, "=Bob" 3 hours), set a total   
+  tip amount, and click "Preview split".                                        
+  4. Confirm the "Split preview" table and "Totals by role" table appear, and   
+  Export CSV is now enabled.                                                    
+  5. Click "Export CSV", capture the download, and show me the CSV contents.    
+  Check that "=Bob" is guarded with a leading '.                                
+  6. Take a screenshot of the page.                                             
+     Report what you saw at each step.                                          
+                                                                                
+  Part 2 — turn it into an e2e test:                                            
+  - Add playwright.config.ts (testDir "e2e", baseURL http://localhost:3000,     
+  webServer running "npm run dev" with reuseExistingServer: true).              
+  - Add e2e/export-csv.spec.ts that repeats steps 1–5 and asserts on the        
+  downloaded CSV contents.                                                      
+  - Add an npm script "test:e2e": "playwright test", and add test-results/ and  
+  playwright-report/ to .gitignore.                                             
+  - Run npm run test:e2e and make sure it passes. Also make sure npm test       
+  (Vitest) still only picks up src/ tests.                                      
+  - Commit with a clear message. Do not push.                                   
+
+  Read 1 file, listed 1 directory, called playwright 2 times (ctrl+o to expand)
+
+⏺ Step 2 confirmed: Export CSV is [disabled]. Filling the form.
+
+  Called playwright 3 times (ctrl+o to expand)
+
+⏺ Both tables appeared and Export CSV is enabled. Now capturing the download.
+
+  Read 1 file, called playwright 3 times · 1 failed (ctrl+o to expand)
+
+⏺ Part 1 is done. Now writing the e2e test files.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(mkdir -p e2e && cat > playwright.config.ts <<'EOF'
+      import { defineConfig, devices } from "@playwright/test";…)
+  ⎿  > tipfair@0.1.0 test:e2e
+     > playwright test
+     … +7 lines (ctrl+o to expand)
+  ⎿  Updated .gitignore +3
+      12 
+      13  # testing
+      14  /coverage
+      15 +/test-results/                                                 
+      16 +/playwright-report/                                            
+      17 +/.playwright-mcp/                                              
+      18 
+      19  # next.js
+      20  /.next/
+  ⎿  Updated .playwright-mcp/console-2026-12-05T08-27-44-427Z.log +2
+      1  [    2350ms] [INFO] %cDownload the React DevTools for a better d
+         evelopment experience: https://react.dev/link/react-devtools fon
+         t-weight:bold @ http://localhost:3000/_next/static/chunks/node_m
+         odules_next_dist_1bjkg68unqmjx._.js:761
+      2  [    2476ms] [LOG] [HMR] connected @ http://localhost:3000/_next
+         /static/chunks/node_modules_next_dist_1bjkg68unqmjx._.js:761
+      3 +[   34955ms] [LOG] [Fast Refresh] rebuilding @ http://localhost:
+        +3000/_next/static/chunks/node_modules_next_dist_1bjkg68unqmjx._.
+        +js:761                                                          
+      4 +[   35432ms] [LOG] [Fast Refresh] done in 576ms @ http://localho
+        +st:3000/_next/static/chunks/node_modules_next_dist_1bjkg68unqmjx
+        +._.js:761                                                       
+  ⎿  Created e2e/export-csv.spec.ts +32
+       1 +import { expect, test } from "@playwright/test";               
+       2 +import { readFile } from "node:fs/promises";                   
+       3 +                                                               
+       4 +test("exports the split preview as CSV with formula-guarded nam
+         +es (#8)", async ({ page }) => {                                
+       5 +  await page.goto("/shifts/preview");                          
+       6 +                                                               
+       7 +  const exportButton = page.getByRole("button", { name: "Export
+         + CSV" });                                                      
+       8 +  await expect(exportButton).toBeDisabled();                   
+       9 +                                                               
+      10 +  await page.getByLabel("Total tips ($)").fill("100.00");      
+      11 +  await page.getByLabel("Staff 1 name").fill("Alice");         
+      12 +  await page.getByLabel("Staff 1 hours").fill("5");            
+      13 +  await page.getByLabel("Staff 2 name").fill("=Bob");          
+      14 +  await page.getByLabel("Staff 2 hours").fill("3");            
+      15 +  await page.getByRole("button", { name: "Preview split" }).cli
+         +ck();                                                          
+      16 +                                                               
+      17 +  await expect(page.getByRole("table", { name: "Split preview" 
+         +})).toBeVisible();                                             
+      18 +  await expect(page.getByRole("table", { name: "Totals by role"
+         + })).toBeVisible();                                            
+      19 +  await expect(exportButton).toBeEnabled();                    
+      20 +                                                               
+      21 +  const downloadPromise = page.waitForEvent("download");       
+      22 +  await exportButton.click();                                  
+      23 +  const download = await downloadPromise;                      
+      24 +                                                               
+      25 +  expect(download.suggestedFilename()).toBe("shift-split.csv");
+      26 +  const csv = await readFile(await download.path(), "utf8");   
+      27 +  expect(csv).toBe(                                            
+      28 +    "name,role,hours,tips\r\n" +                               
+      29 +      "Alice,STAFF,5,62.50\r\n" +                              
+      30 +      "'=Bob,STAFF,3,37.50\r\n",                               
+      31 +  );                                                           
+      32 +});                                                            
+  ⎿  Updated package.json +2 -1
+      10      "test": "vitest run",
+      11      "test:watch": "vitest",
+      12      "test:coverage": "vitest run --coverage",
+      13 -    "typecheck": "tsc --noEmit"                                
+      13 +    "typecheck": "tsc --noEmit",                               
+      14 +    "test:e2e": "playwright test"                              
+      15    },
+      16    "dependencies": {
+      17      "next": "16.4.6",
+  ⎿  Created playwright.config.ts +14
+       1 +import { defineConfig, devices } from "@playwright/test";      
+       2 +                                                               
+       3 +export default defineConfig({                                  
+       4 +  testDir: "e2e",                                              
+       5 +  use: {                                                       
+       6 +    baseURL: "http://localhost:3000",                          
+       7 +  },                                                           
+       8 +  projects: [{ name: "chromium", use: { ...devices["Desktop Chr
+         +ome"] } }],                                                    
+       9 +  webServer: {                                                 
+      10 +    command: "npm run dev",                                    
+      11 +    url: "http://localhost:3000",                              
+      12 +    reuseExistingServer: true,                                 
+      13 +  },                                                           
+      14 +});                                                            
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Those two lint warnings are pre-existing, in the generated (git-ignored)
+  coverage/ folder, not in my files. Committing.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Issue #8 works in a real browser, and the new e2e test for it passes. It's
+  committed on test/e2e-export-csv as 9961dac and not pushed.
+
+  Part 1 — checking it with the Playwright MCP server
+
+  1. Load the page: /shifts/preview loaded with the tips field, two empty staff
+     rows, "Preview split" and "Export CSV".
+  2. Before a preview: the snapshot showed button "Export CSV" [disabled].
+  3. Fill and preview: I entered a $100.00 total, Alice with 5 hours and "=Bob"
+     with 3 hours (both STAFF, 1 point), then clicked "Preview split".
+  4. After the preview:
+     - The Split preview table shows Alice $62.50, =Bob $37.50, Total $100.00.
+     - The Totals by role table shows STAFF $100.00.
+     - Export CSV is no longer disabled.
+  5. Export: the downloaded file was shift-split.csv:
+  name,role,hours,tips
+  Alice,STAFF,5,62.50
+  '=Bob,STAFF,3,37.50
+     "=Bob" has the leading ', so a spreadsheet won't treat it as a formula.
+     Lines end with CRLF.
+  6. Screenshot: saved to
+     /Users/zhuzhu/tipfair/.playwright-mcp/export-csv-preview.png. It shows the
+     filled form, the enabled Export CSV button and both tables.
+
+  Part 2 — the e2e test
+
+  - playwright.config.ts: set up as you specified, with a single Chromium
+    project added. @playwright/test 1.65.2 was already in devDependencies, so I
+    installed nothing new.
+  - e2e/export-csv.spec.ts: repeats steps 1–5. It checks the download's filename
+    and that its contents match the CSV above exactly, including the '=Bob
+    guard and the CRLF line endings.
+  - package.json: added "test:e2e": "playwright test".
+  - .gitignore: added /test-results/ and /playwright-report/. I also added
+    /.playwright-mcp/, which wasn't in your list: the MCP server saves its
+    snapshots, downloads and screenshots there, and they shouldn't be committed.
+
+  Results:
+  - npm run test:e2e: 1 passed.
+  - npm test: 142 tests passed across 8 files, and none of them are from e2e/,
+    so Vitest still only picks up src/ tests.
+  - npm run typecheck: clean.
+  - npm run lint: no errors. The 2 warnings it reports are in the generated
+    coverage/ folder, not in these files.
+
+  CLAUDE.md lists tests/e2e/ as the home for Playwright tests, but I used e2e/
+  as you asked. Either CLAUDE.md should be updated or the folder moved so they
+  match.
+
+✻ Sautéed for 1m 29s · done 12:28 AM
+
+※ recap: Issue #8's Export CSV checked out in a real browser, and its new Playwright e2e test passes and is committed locally on test/e2e-export-csv, not pushed. Next, decide whether to move the tests to tests/e2e/ or update CLAUDE.md to match e2e/. (turn off recaps in /config)
+
+❯ update CLAUDE.md to say e2e/ instead of tests/e2e/                            
+
+  Searched for 1 pattern (ctrl+o to expand)
+
+⏺ Bash(sed -i '' -e 's|^tests/e2e/        # Playwright tests|e2e/              #
+      Playwright tests|' -e 's|(Playwright tests in `tests/e2e/`|(Playwright
+      tests in `e2e/`…)
+  ⎿  diff --git a/CLAUDE.md b/CLAUDE.md
+     index b9c8ce1..11c3db3 100644
+     --- a/CLAUDE.md
+     … +20 lines (ctrl+o to expand)
+  ⎿  Updated CLAUDE.md +2 -2
+      58    lib/validation/ # Zod schemas
+      59    server/         # server actions and DB access
+      60  prisma/           # schema and migrations
+      61 -tests/e2e/        # Playwright tests                           
+      61 +e2e/              # Playwright tests                           
+      62  docs/             # PRD and other project docs
+      63  ```
+      64 
+     ...
+      73  - **Tailwind is wired through a Turbopack loader rule** (`@tail
+          windcss/turbopack` on `*.css` in `next.config.ts`),
+      74    not PostCSS — there is no `postcss.config`. Theme tokens live
+           in `src/app/globals.css` via `@theme inline`.
+      75  - Vitest uses jsdom, `globals: true`, and loads jest-dom matche
+          rs in `vitest.setup.ts`. Only files matching
+      76 -  `src/**/*.test.{ts,tsx}` are picked up, so colocate unit test
+         -s under `src/` (Playwright tests in `tests/e2e/`               
+      76 +  `src/**/*.test.{ts,tsx}` are picked up, so colocate unit test
+         +s under `src/` (Playwright tests in `e2e/`                     
+      77    are intentionally outside that glob).
+      78 
+      79  ## Coding Conventions
+
+⏺ CLAUDE.md now says e2e/ instead of tests/e2e/ in both places that mentioned
+  it: the folder structure and the note about Vitest's test glob. It's committed
+  as e8f13e8 on test/e2e-export-csv and not pushed.
+
+  A few other parts of CLAUDE.md are also out of date now:
+  - Tech Stack: Playwright is still listed under "Planned (not installed yet)",
+    but it's installed and in use.
+  - Commands: npm run test:e2e isn't listed.
+  - Project state: it says "still the create-next-app scaffold; no domain code
+    or tests exist yet", but there's now domain code and 142 Vitest tests.
+
+  Want me to update those too?
+
+✻ Cogitated for 14s · done 12:33 AM
+
+❯ Yes, update those three too and commit.                                       
+
+  Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+⏺ Update(CLAUDE.md)
+  ⎿  Added 2 lines
+      23 
+      24  npx vitest run src/path/to/file.test.tsx   # run one test file
+      25  npx vitest run -t "test name"              # run tests matching
+           a name
+      26 +                                                               
+      27 +npm run test:e2e       # Playwright e2e tests in e2e/ (reuses a
+         + running dev server, else starts one)                          
+      28  ```
+      29 
+      30  ## Tech Stack
+
+⏺ Update(CLAUDE.md)
+  ⎿  Added 4 lines, removed 2 lines
+      34  - Tailwind CSS v4
+      35  - Zod 4 for input validation
+      36  - Vitest 5 + React Testing Library (jsdom) for unit and integra
+          tion tests
+      37 +- Playwright for end-to-end tests (`playwright.config.ts`, Chro
+         +mium only)                                                     
+      38 
+      39  Planned (not installed yet — ask before adding, per the Do list
+          ):
+      40  - PostgreSQL (Neon free tier) + Prisma ORM
+      41  - Auth.js (NextAuth v5) with Google sign-in
+      41 -- Playwright for end-to-end tests                              
+      42  - Deployed on Vercel (preview deploy per PR, production on merg
+          e to main)
+      43 
+      44 -Project state: still the create-next-app scaffold; no domain co
+         -de or tests exist yet.                                         
+      44 +Project state: PRD Features 1 and 2 are built — the split engin
+         +e (`src/lib/split/`) and the manager                           
+      45 +shift split preview at `/shifts/preview`, with totals by role a
+         +nd CSV export (`src/lib/export/`).                             
+      46 +Unit tests are colocated under `src/`; e2e tests live in `e2e/`
+         +. No database, auth or persistence yet.                        
+      47 
+      48  ## Architecture Decisions
+      49  - **All money is stored and computed as integer cents.** Never
+          use floating-point dollars anywhere.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I updated all three parts of CLAUDE.md and committed them as b19dc2a on
+  test/e2e-export-csv. Nothing is pushed.
+
+  - Commands: added npm run test:e2e, with a note that it uses the dev server if
+    one is running and starts one if not.
+  - Tech Stack: moved Playwright from "Planned" to "Installed now", noting
+    playwright.config.ts and that it runs Chromium only.
+  - Project state: it now says PRD Features 1 and 2 are built. That covers the
+    split engine in src/lib/split/ and the shift split preview at
+    /shifts/preview, including totals by role and CSV export. It also says where
+    unit tests and e2e tests live, and that there's no database, auth or saved
+    data yet.
+
+  I didn't put the test count (142) in the project-state line, because it would
+  go stale as soon as someone adds a test.
+
+✻ Cooked for 16s · done 12:34 AM

@@ -131,6 +131,16 @@ describe("ShiftPreviewForm", () => {
       revokeObjectURL.mockClear();
     });
 
+    /** jsdom's Blob has no .text(); read it through FileReader instead. */
+    function readBlob(blob: Blob): Promise<string> {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+    }
+
     function exportButton(): HTMLElement {
       return screen.getByRole("button", { name: "Export CSV" });
     }
@@ -150,7 +160,7 @@ describe("ShiftPreviewForm", () => {
       expect(anchor.getAttribute("href")).toBe("blob:split-csv");
       const blob = createObjectURL.mock.calls[0][0];
       expect(blob.type).toBe("text/csv;charset=utf-8");
-      expect(await blob.text()).toBe(
+      expect(await readBlob(blob)).toBe(
         "name,role,hours,tips\r\nAna,STAFF,6,60.00\r\nBen,STAFF,4,40.00\r\n",
       );
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:split-csv");

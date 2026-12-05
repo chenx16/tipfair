@@ -5,6 +5,7 @@ import { totalsByRole } from "@/lib/split/totals-by-role";
 import type { ShiftRowValues } from "@/lib/validation/shift-preview-schema";
 import { previewShiftSplit } from "@/server/preview-shift-split";
 import { initialPreviewState, type PreviewState } from "@/server/shift-preview-state";
+import { ExportCsvButton } from "./ExportCsvButton";
 import { RoleTotalsTable } from "./RoleTotalsTable";
 import { ShiftPreviewTable } from "./ShiftPreviewTable";
 
@@ -88,6 +89,8 @@ export function ShiftPreviewForm(): React.JSX.Element {
           {pending ? "Calculating…" : "Preview split"}
         </button>
       </form>
+
+      <ExportCsvButton rows={state.status === "ok" ? state.rows : null} />
 
       {state.status === "invalid" && state.formError && (
         <p role="alert" className="rounded border border-red-600 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ShiftPreviewForm } from "./ShiftPreviewForm";
 
@@ -114,5 +114,81 @@ describe("ShiftPreviewForm", () => {
     expect(within(table).queryByText("Gone")).not.toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /Ana/ })).toHaveTextContent("$60.00");
     expect(within(table).getByRole("row", { name: /Cy/ })).toHaveTextContent("$30.00");
+  });
+
+  describe("Export CSV", () => {
+    const createObjectURL = vi.fn<typeof URL.createObjectURL>(() => "blob:split-csv");
+    const revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
+
+    beforeEach(() => {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      createObjectURL.mockClear();
+      revokeObjectURL.mockClear();
+    });
+
+    /** jsdom's Blob has no .text(); read it through FileReader instead. */
+    function readBlob(blob: Blob): Promise<string> {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+    }
+
+    function exportButton(): HTMLElement {
+      return screen.getByRole("button", { name: "Export CSV" });
+    }
+
+    it("downloads the preview as shift-split.csv", async () => {
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      submit();
+      await screen.findByRole("table", { name: "Split preview" });
+
+      fireEvent.click(exportButton());
+
+      expect(click).toHaveBeenCalledTimes(1);
+      const anchor = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.download).toBe("shift-split.csv");
+      expect(anchor.getAttribute("href")).toBe("blob:split-csv");
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
+      expect(blob.type).toBe("text/csv;charset=utf-8");
+      expect(await readBlob(blob)).toBe(
+        "name,role,hours,tips\r\nAna,STAFF,6,60.00\r\nBen,STAFF,4,40.00\r\n",
+      );
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:split-csv");
+    });
+
+    it("disables Export CSV before any preview", () => {
+      render(<ShiftPreviewForm />);
+
+      expect(exportButton()).toBeDisabled();
+    });
+
+    it("disables Export CSV when the preview is invalid", async () => {
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      fireEvent.change(screen.getByLabelText("Staff 2 role"), { target: { value: "MANAGER" } });
+      submit();
+
+      await screen.findByRole("alert");
+      expect(exportButton()).toBeDisabled();
+    });
+
+    it("enables Export CSV after a successful preview", async () => {
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      submit();
+
+      await screen.findByRole("table", { name: "Split preview" });
+      expect(exportButton()).toBeEnabled();
+    });
   });
 });

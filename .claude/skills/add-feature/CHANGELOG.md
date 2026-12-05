@@ -1,0 +1,18 @@
+# /add-feature skill — changelog
+
+## v2
+
+Based on running v1 on issue #7 (per-role totals summary).
+
+| Problem seen in v1 run (#7) | Change in v2 |
+|---|---|
+| The issue said "role", which could mean the app's permission roles (STAFF/MANAGER/OWNER) or job roles (server, bartender). v1 had no step to catch this; Claude only raised it while writing the plan. | Explore now checks every noun in the ACs against the code and lists ambiguous terms as Open questions, then stops to ask before planning. |
+| The plan said "no existing test changes", but AC3 added a second `<table>` and broke two existing `findByRole("table")` queries. Claude had to stop mid-implementation to ask. | Plan now has an "Existing tests at risk" section for UI that existing tests could match by mistake. |
+| v1's rule "never edit an existing test" did not distinguish changing a selector from changing an assertion, so a harmless selector fix needed a stop-and-ask. | The constraint now allows selector/query updates when assertions stay the same, as long as they are declared in the plan, commit and summary. Assertion changes still require asking. |
+| AC2 and AC4 passed as soon as their tests were written (AC1's code already satisfied them), so there was no real red step. v1 assumed every AC is red first. | Plan marks such ACs as **guard tests**, committed as `test(...) (guard)` instead of a fake red. |
+| Claude added signature stubs so red tests failed on assertions instead of missing imports. This was good but not in v1. | Red step now explicitly says to add a minimal stub first. |
+| v1's summary did not ask for changes to existing tests or deviations from the plan; Claude reported them on its own. | The summary format now has "Existing tests changed" and "Differences from the plan" fields. |
+
+## v1
+
+Initial version: Issue & branch → Explore → Plan (wait for approval) → red/green/refactor per AC → verify → PR.

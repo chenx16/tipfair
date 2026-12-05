@@ -117,8 +117,8 @@ describe("ShiftPreviewForm", () => {
   });
 
   describe("Export CSV", () => {
-    const createObjectURL = vi.fn((_blob: Blob) => "blob:split-csv");
-    const revokeObjectURL = vi.fn((_url: string) => undefined);
+    const createObjectURL = vi.fn<typeof URL.createObjectURL>(() => "blob:split-csv");
+    const revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>();
 
     beforeEach(() => {
       URL.createObjectURL = createObjectURL;
@@ -158,7 +158,7 @@ describe("ShiftPreviewForm", () => {
       const anchor = click.mock.contexts[0] as HTMLAnchorElement;
       expect(anchor.download).toBe("shift-split.csv");
       expect(anchor.getAttribute("href")).toBe("blob:split-csv");
-      const blob = createObjectURL.mock.calls[0][0];
+      const blob = createObjectURL.mock.calls[0][0] as Blob;
       expect(blob.type).toBe("text/csv;charset=utf-8");
       expect(await readBlob(blob)).toBe(
         "name,role,hours,tips\r\nAna,STAFF,6,60.00\r\nBen,STAFF,4,40.00\r\n",

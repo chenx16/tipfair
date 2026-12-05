@@ -181,5 +181,14 @@ describe("ShiftPreviewForm", () => {
       await screen.findByRole("alert");
       expect(exportButton()).toBeDisabled();
     });
+
+    it("enables Export CSV after a successful preview", async () => {
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      submit();
+
+      await screen.findByRole("table", { name: "Split preview" });
+      expect(exportButton()).toBeEnabled();
+    });
   });
 });

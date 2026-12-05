@@ -165,5 +165,21 @@ describe("ShiftPreviewForm", () => {
       );
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:split-csv");
     });
+
+    it("disables Export CSV before any preview", () => {
+      render(<ShiftPreviewForm />);
+
+      expect(exportButton()).toBeDisabled();
+    });
+
+    it("disables Export CSV when the preview is invalid", async () => {
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      fireEvent.change(screen.getByLabelText("Staff 2 role"), { target: { value: "MANAGER" } });
+      submit();
+
+      await screen.findByRole("alert");
+      expect(exportButton()).toBeDisabled();
+    });
   });
 });

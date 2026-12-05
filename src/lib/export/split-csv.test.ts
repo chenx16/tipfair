@@ -23,4 +23,15 @@ describe("toSplitCsv", () => {
       expect(toSplitCsv([])).toBe(HEADER);
     });
   });
+
+  describe("AC2: tips as dollars with 2 decimals; names escaped", () => {
+    it.each([
+      { cents: 0, tips: "0.00" },
+      { cents: 5, tips: "0.05" },
+      { cents: 50, tips: "0.50" },
+      { cents: 1234567, tips: "12345.67" },
+    ])("formats $cents cents as $tips", ({ cents, tips }) => {
+      expect(toSplitCsv([row({ cents })])).toBe(`${HEADER}Ana,STAFF,6,${tips}\r\n`);
+    });
+  });
 });

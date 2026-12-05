@@ -36,13 +36,28 @@ describe("ShiftPreviewForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("shows a totals-by-role summary under the preview table", async () => {
+    render(<ShiftPreviewForm />);
+    fillTwoStaff();
+
+    submit();
+
+    const preview = await screen.findByRole("table", { name: "Split preview" });
+    const summary = screen.getByRole("table", { name: "Totals by role" });
+    expect(within(summary).getAllByRole("row").map((row) => row.textContent)).toEqual([
+      "RoleTotal",
+      "STAFF$100.00",
+    ]);
+    expect(preview.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("keeps the submitted values in the form after previewing", async () => {
     render(<ShiftPreviewForm />);
     fillTwoStaff();
 
     submit();
 
-    await screen.findByRole("table");
+    await screen.findByRole("table", { name: "Split preview" });
     expect(screen.getByLabelText("Total tips ($)")).toHaveValue("100.00");
     expect(screen.getByLabelText("Staff 2 name")).toHaveValue("Ben");
     expect(screen.getByLabelText("Staff 2 hours")).toHaveValue("4");
@@ -95,7 +110,7 @@ describe("ShiftPreviewForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove staff 2" }));
     submit();
 
-    const table = await screen.findByRole("table");
+    const table = await screen.findByRole("table", { name: "Split preview" });
     expect(within(table).queryByText("Gone")).not.toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /Ana/ })).toHaveTextContent("$60.00");
     expect(within(table).getByRole("row", { name: /Cy/ })).toHaveTextContent("$30.00");

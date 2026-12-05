@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { totalsByRole } from "@/lib/split/totals-by-role";
 import type { ShiftRowValues } from "@/lib/validation/shift-preview-schema";
 import { previewShiftSplit } from "@/server/preview-shift-split";
 import { initialPreviewState, type PreviewState } from "@/server/shift-preview-state";
+import { RoleTotalsTable } from "./RoleTotalsTable";
 import { ShiftPreviewTable } from "./ShiftPreviewTable";
 
 const ROLES = ["STAFF", "MANAGER", "OWNER"] as const;
@@ -93,7 +95,12 @@ export function ShiftPreviewForm(): React.JSX.Element {
         </p>
       )}
 
-      {state.status === "ok" && <ShiftPreviewTable rows={state.rows} />}
+      {state.status === "ok" && (
+        <>
+          <ShiftPreviewTable rows={state.rows} />
+          <RoleTotalsTable totals={totalsByRole(state.rows)} />
+        </>
+      )}
     </div>
   );
 }

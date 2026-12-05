@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ShiftPreviewForm } from "./ShiftPreviewForm";
 
@@ -114,5 +114,46 @@ describe("ShiftPreviewForm", () => {
     expect(within(table).queryByText("Gone")).not.toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /Ana/ })).toHaveTextContent("$60.00");
     expect(within(table).getByRole("row", { name: /Cy/ })).toHaveTextContent("$30.00");
+  });
+
+  describe("Export CSV", () => {
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:split-csv");
+    const revokeObjectURL = vi.fn((_url: string) => undefined);
+
+    beforeEach(() => {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      createObjectURL.mockClear();
+      revokeObjectURL.mockClear();
+    });
+
+    function exportButton(): HTMLElement {
+      return screen.getByRole("button", { name: "Export CSV" });
+    }
+
+    it("downloads the preview as shift-split.csv", async () => {
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      render(<ShiftPreviewForm />);
+      fillTwoStaff();
+      submit();
+      await screen.findByRole("table", { name: "Split preview" });
+
+      fireEvent.click(exportButton());
+
+      expect(click).toHaveBeenCalledTimes(1);
+      const anchor = click.mock.contexts[0] as HTMLAnchorElement;
+      expect(anchor.download).toBe("shift-split.csv");
+      expect(anchor.getAttribute("href")).toBe("blob:split-csv");
+      const blob = createObjectURL.mock.calls[0][0];
+      expect(blob.type).toBe("text/csv;charset=utf-8");
+      expect(await blob.text()).toBe(
+        "name,role,hours,tips\r\nAna,STAFF,6,60.00\r\nBen,STAFF,4,40.00\r\n",
+      );
+      expect(revokeObjectURL).toHaveBeenCalledWith("blob:split-csv");
+    });
   });
 });

@@ -14,6 +14,7 @@ export function ExportCsvButton({ rows }: ExportCsvButtonProps): React.JSX.Eleme
   return (
     <button
       type="button"
+      disabled={rows === null}
       onClick={() => downloadCsv(toSplitCsv(rows ?? []))}
       className="self-start rounded border border-zinc-300 px-3 py-1 text-sm disabled:opacity-60 dark:border-zinc-700"
     >

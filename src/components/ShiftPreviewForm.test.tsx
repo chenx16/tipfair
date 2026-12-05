@@ -36,6 +36,21 @@ describe("ShiftPreviewForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("shows a totals-by-role summary under the preview table", async () => {
+    render(<ShiftPreviewForm />);
+    fillTwoStaff();
+
+    submit();
+
+    const preview = await screen.findByRole("table", { name: "Split preview" });
+    const summary = screen.getByRole("table", { name: "Totals by role" });
+    expect(within(summary).getAllByRole("row").map((row) => row.textContent)).toEqual([
+      "RoleTotal",
+      "STAFF$100.00",
+    ]);
+    expect(preview.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("keeps the submitted values in the form after previewing", async () => {
     render(<ShiftPreviewForm />);
     fillTwoStaff();

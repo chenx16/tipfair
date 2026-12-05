@@ -58,7 +58,7 @@ src/
   lib/validation/ # Zod schemas
   server/         # server actions and DB access
 prisma/           # schema and migrations
-tests/e2e/        # Playwright tests
+e2e/              # Playwright tests
 docs/             # PRD and other project docs
 ```
 
@@ -73,7 +73,7 @@ docs/             # PRD and other project docs
 - **Tailwind is wired through a Turbopack loader rule** (`@tailwindcss/turbopack` on `*.css` in `next.config.ts`),
   not PostCSS — there is no `postcss.config`. Theme tokens live in `src/app/globals.css` via `@theme inline`.
 - Vitest uses jsdom, `globals: true`, and loads jest-dom matchers in `vitest.setup.ts`. Only files matching
-  `src/**/*.test.{ts,tsx}` are picked up, so colocate unit tests under `src/` (Playwright tests in `tests/e2e/`
+  `src/**/*.test.{ts,tsx}` are picked up, so colocate unit tests under `src/` (Playwright tests in `e2e/`
   are intentionally outside that glob).
 
 ## Coding Conventions

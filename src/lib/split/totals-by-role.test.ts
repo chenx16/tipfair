@@ -60,4 +60,15 @@ describe("totalsByRole", () => {
       expect(roleTotalsSum(input)).toBe(totalCents);
     });
   });
+
+  describe("AC4: roles with no staff in the shift are not shown", () => {
+    it("omits roles that have no rows", () => {
+      const totals = totalsByRole([
+        { role: "STAFF", cents: 700 },
+        { role: "STAFF", cents: 300 },
+      ]);
+
+      expect(totals.map((total) => total.role)).toEqual(["STAFF"]);
+    });
+  });
 });

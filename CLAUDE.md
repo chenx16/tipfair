@@ -23,6 +23,8 @@ npm run test:coverage  # V8 coverage over src/**
 
 npx vitest run src/path/to/file.test.tsx   # run one test file
 npx vitest run -t "test name"              # run tests matching a name
+
+npm run test:e2e       # Playwright e2e tests in e2e/ (reuses a running dev server, else starts one)
 ```
 
 ## Tech Stack
@@ -32,14 +34,16 @@ Installed now:
 - Tailwind CSS v4
 - Zod 4 for input validation
 - Vitest 5 + React Testing Library (jsdom) for unit and integration tests
+- Playwright for end-to-end tests (`playwright.config.ts`, Chromium only)
 
 Planned (not installed yet — ask before adding, per the Do list):
 - PostgreSQL (Neon free tier) + Prisma ORM
 - Auth.js (NextAuth v5) with Google sign-in
-- Playwright for end-to-end tests
 - Deployed on Vercel (preview deploy per PR, production on merge to main)
 
-Project state: still the create-next-app scaffold; no domain code or tests exist yet.
+Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager
+shift split preview at `/shifts/preview`, with totals by role and CSV export (`src/lib/export/`).
+Unit tests are colocated under `src/`; e2e tests live in `e2e/`. No database, auth or persistence yet.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.

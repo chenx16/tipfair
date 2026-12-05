@@ -33,5 +33,27 @@ describe("toSplitCsv", () => {
     ])("formats $cents cents as $tips", ({ cents, tips }) => {
       expect(toSplitCsv([row({ cents })])).toBe(`${HEADER}Ana,STAFF,6,${tips}\r\n`);
     });
+
+    it.each([-1, 1.5, Number.NaN])("throws for non-integer or negative cents %s", (cents) => {
+      expect(() => toSplitCsv([row({ cents })])).toThrow(/cents/i);
+    });
+
+    it.each([
+      { name: "Lee, Jr.", field: '"Lee, Jr."' },
+      { name: 'Ana "AJ"', field: '"Ana ""AJ"""' },
+      { name: "Ana\nB", field: '"Ana\nB"' },
+    ])("quotes names containing commas, quotes or newlines: $name", ({ name, field }) => {
+      expect(toSplitCsv([row({ name })])).toBe(`${HEADER}${field},STAFF,6,60.00\r\n`);
+    });
+
+    it.each([
+      { name: "=SUM(A1)", field: "'=SUM(A1)" },
+      { name: "+1", field: "'+1" },
+      { name: "-Ana", field: "'-Ana" },
+      { name: "@Ana", field: "'@Ana" },
+      { name: "=A1,B1", field: `"'=A1,B1"` },
+    ])("prefixes names that start with = + - @ with a quote: $name", ({ name, field }) => {
+      expect(toSplitCsv([row({ name })])).toBe(`${HEADER}${field},STAFF,6,60.00\r\n`);
+    });
   });
 });

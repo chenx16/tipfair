@@ -1,34 +1,30 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { requireTestDatabase, signInAs } from "./helpers/session";
 
-/**
- * TODO(#24): after S1-7 (#23) merges, replace with its seeded-session sign-in helper.
- * Kept as a placeholder so this spec does not grow its own copy of that helper.
- */
-async function signInAs(page: Page, email: string): Promise<void> {
-  void page;
-  throw new Error(`S1-7's sign-in helper is not merged yet (wanted ${email})`);
-}
+// Seeded by `npx prisma db seed` (prisma/seed.ts, src/server/seed/demo-seed.ts).
+const SHIFT_PAGE = "/venues/demo-venue/shifts/new";
 
 function dollars(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
 
 test("a signed-out visit to the shift page lands on the sign-in page (#24)", async ({ page }) => {
-  await page.goto("/venues/demo-venue/shifts/new");
+  await page.goto(SHIFT_PAGE);
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 });
 
-// Needs the seeded demo venue (`npx prisma db seed`) and signed-in users. CI gets a Postgres
-// service, seed and sign-in helper with S1-7 (#23); until then these skip without a DB.
+// Signed-in tests need the seeded test database (CI: Postgres service; see e2e/helpers/session.ts).
 test.describe("with a seeded database", () => {
-  test.skip(!process.env.DATABASE_URL, "needs a seeded database (DATABASE_URL)");
+  test.beforeEach(() => requireTestDatabase());
 
   test("manager enters a shift, previews, approves; staff then sees their share (#24)", async ({
     page,
+    context,
     browser,
+    baseURL,
   }) => {
     // Sam Server 6h × 1.0 and Ben Busser 4h × 0.5 → weights 6 : 2, so Sam gets 3/4.
     // A fresh total per run keeps this run's share distinguishable from earlier runs.
@@ -37,8 +33,8 @@ test.describe("with a seeded database", () => {
     const samCents = 3 * unit;
     const benCents = unit;
 
-    await signInAs(page, "manager@example.com");
-    await page.goto("/venues/demo-venue/shifts/new");
+    await signInAs(context, baseURL!, "manager@example.com");
+    await page.goto(SHIFT_PAGE);
 
     await page.getByLabel("Total tips ($)").fill((totalCents / 100).toFixed(2));
     await page
@@ -72,8 +68,8 @@ test.describe("with a seeded database", () => {
     );
 
     const staffContext = await browser.newContext();
+    await signInAs(staffContext, baseURL!, "sam@example.com");
     const staffPage = await staffContext.newPage();
-    await signInAs(staffPage, "sam@example.com");
     await staffPage.goto("/dashboard");
 
     const shares = staffPage.getByRole("table", { name: "Your approved shares" });
@@ -86,10 +82,10 @@ test.describe("with a seeded database", () => {
     await staffContext.close();
   });
 
-  test("STAFF cannot open the shift page (#24 AC5)", async ({ page }) => {
-    await signInAs(page, "sam@example.com");
+  test("STAFF cannot open the shift page (#24 AC5)", async ({ page, context, baseURL }) => {
+    await signInAs(context, baseURL!, "sam@example.com");
 
-    await page.goto("/venues/demo-venue/shifts/new");
+    await page.goto(SHIFT_PAGE);
 
     // notFound() runs after Cache Components starts streaming, so the status stays 200:
     // Next renders the not-found UI with noindex instead (see next docs, streaming.md).

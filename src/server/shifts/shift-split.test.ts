@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RosterMember } from "./shift-roster";
-import { computeShiftSplit, NotOnRosterError } from "./shift-split";
+import { computeShiftSplit, NotOnRosterError, splitErrorMessage } from "./shift-split";
 
 const ROSTER: RosterMember[] = [
   { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
@@ -74,4 +74,55 @@ describe("computeShiftSplit (#24 AC2)", () => {
       }),
     ).toThrow(NotOnRosterError);
   });
+});
+
+describe("splitErrorMessage (security-reviewer Low #4)", () => {
+  const GENERIC = "Could not split the tips for this shift";
+
+  it("shows our own message for a member who is not on the roster", () => {
+    expect(splitErrorMessage(new NotOnRosterError())).toBe(
+      "Pick each staff member from this venue's staff list",
+    );
+  });
+
+  it("explains a positive total where every weight is zero, without naming anyone", () => {
+    let thrown: unknown;
+    try {
+      computeShiftSplit(ROSTER, {
+        totalCents: 100,
+        entries: [{ membershipId: "m-sam", hours: 0 }],
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(splitErrorMessage(thrown)).toBe(
+      "Every weight is zero: enter hours for at least one staff member",
+    );
+  });
+
+  it("hides raw engine messages that interpolate ids (e.g. negative role points)", () => {
+    const badRoster: RosterMember[] = [
+      { membershipId: "m-secret-id", name: "Sam", staffRoleName: "Server", points: -1 },
+    ];
+    let thrown: unknown;
+    try {
+      computeShiftSplit(badRoster, {
+        totalCents: 100,
+        entries: [{ membershipId: "m-secret-id", hours: 4 }],
+      });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect(splitErrorMessage(thrown)).toBe(GENERIC);
+  });
+
+  it.each([new Error("connect ECONNREFUSED 10.0.0.5:5432"), "boom", undefined])(
+    "returns a generic message for anything else (%s)",
+    (error) => {
+      expect(splitErrorMessage(error)).toBe(GENERIC);
+    },
+  );
 });

@@ -25,8 +25,6 @@ test("exports the split preview as CSV with formula-guarded names (#8)", async (
   expect(download.suggestedFilename()).toBe("shift-split.csv");
   const csv = await readFile(await download.path(), "utf8");
   expect(csv).toBe(
-    "name,role,hours,tips\r\n" +
-      "Alice,STAFF,5,62.50\r\n" +
-      "'=Bob,STAFF,3,37.50\r\n",
+    "name,role,hours,tips\r\n" + "Alice,STAFF,5,62.50\r\n" + "'=Bob,STAFF,3,37.50\r\n",
   );
 });

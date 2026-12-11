@@ -12,8 +12,8 @@ export default function ShiftPreviewPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Shift split preview</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Enter the shift&apos;s pooled tips and each staff member&apos;s hours and points.
-          Nothing is saved until the split is approved.
+          Enter the shift&apos;s pooled tips and each staff member&apos;s hours and points. Nothing
+          is saved until the split is approved.
         </p>
       </header>
       <ShiftPreviewForm />

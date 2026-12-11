@@ -16,7 +16,7 @@ Next.js version rules (read before writing any Next-specific code): @AGENTS.md
 npm run dev            # Next dev server on http://localhost:3000 (Turbopack)
 npm run build          # production build
 npm run lint           # ESLint (flat config, eslint-config-next core-web-vitals + typescript)
-npm run typecheck      # tsc --noEmit
+npm run typecheck      # next typegen (route types) + tsc --noEmit
 npm test               # Vitest, single run
 npm run test:watch     # Vitest watch mode
 npm run test:coverage  # V8 coverage over src/**

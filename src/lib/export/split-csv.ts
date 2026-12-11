@@ -13,9 +13,12 @@ export function toSplitCsv(rows: PreviewRow[]): string {
 }
 
 function toCsvLine(row: PreviewRow): string {
-  return [textField(row.name), textField(row.role), String(row.hours), centsToDollars(row.cents)].join(
-    ",",
-  );
+  return [
+    textField(row.name),
+    textField(row.role),
+    String(row.hours),
+    centsToDollars(row.cents),
+  ].join(",");
 }
 
 /** Neutralises formula-looking text, then quotes it if it contains CSV special characters. */

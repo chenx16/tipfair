@@ -12,14 +12,20 @@ export function RoleTotalsTable({ totals }: RoleTotalsTableProps): React.JSX.Ele
       <caption className="mb-2 text-left text-base font-semibold">Totals by role</caption>
       <thead>
         <tr className="border-b border-zinc-300 dark:border-zinc-700">
-          <th scope="col" className="py-2 pr-4">Role</th>
-          <th scope="col" className="py-2 text-right">Total</th>
+          <th scope="col" className="py-2 pr-4">
+            Role
+          </th>
+          <th scope="col" className="py-2 text-right">
+            Total
+          </th>
         </tr>
       </thead>
       <tbody>
         {totals.map(({ role, cents }) => (
           <tr key={role} className="border-b border-zinc-200 dark:border-zinc-800">
-            <th scope="row" className="py-2 pr-4 font-normal">{role}</th>
+            <th scope="row" className="py-2 pr-4 font-normal">
+              {role}
+            </th>
             <td className="py-2 text-right tabular-nums">{formatCents(cents)}</td>
           </tr>
         ))}

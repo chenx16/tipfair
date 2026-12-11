@@ -47,7 +47,9 @@ export function ShiftPreviewForm(): React.JSX.Element {
     <div className="flex flex-col gap-8">
       <form action={formAction} noValidate className="flex flex-col gap-6">
         <div className="flex max-w-xs flex-col gap-1">
-          <label htmlFor="total" className="font-medium">Total tips ($)</label>
+          <label htmlFor="total" className="font-medium">
+            Total tips ($)
+          </label>
           <input
             id="total"
             name="total"
@@ -93,7 +95,10 @@ export function ShiftPreviewForm(): React.JSX.Element {
       <ExportCsvButton rows={state.status === "ok" ? state.rows : null} />
 
       {state.status === "invalid" && state.formError && (
-        <p role="alert" className="rounded border border-red-600 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">
+        <p
+          role="alert"
+          className="rounded border border-red-600 bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
+        >
           {state.formError}
         </p>
       )}
@@ -141,7 +146,9 @@ function StaffRow({ index, row, errors, onRemove }: StaffRowProps): React.JSX.El
           {...errorProps(field("role"), errors)}
         >
           {ROLES.map((role) => (
-            <option key={role} value={role}>{role}</option>
+            <option key={role} value={role}>
+              {role}
+            </option>
           ))}
         </select>
         <FieldError name={field("role")} errors={errors} />

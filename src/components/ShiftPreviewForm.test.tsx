@@ -44,10 +44,11 @@ describe("ShiftPreviewForm", () => {
 
     const preview = await screen.findByRole("table", { name: "Split preview" });
     const summary = screen.getByRole("table", { name: "Totals by role" });
-    expect(within(summary).getAllByRole("row").map((row) => row.textContent)).toEqual([
-      "RoleTotal",
-      "STAFF$100.00",
-    ]);
+    expect(
+      within(summary)
+        .getAllByRole("row")
+        .map((row) => row.textContent),
+    ).toEqual(["RoleTotal", "STAFF$100.00"]);
     expect(preview.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 

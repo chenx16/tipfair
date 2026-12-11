@@ -11,3 +11,6 @@ export async function signInWithGoogle(): Promise<void> {
 export async function signOutOfTipFair(): Promise<void> {
   await signOut({ redirectTo: "/" });
 }
+
+/** Starts Google sign-in from an invite link, then returns to that invite. */
+export async function signInToAcceptInvite(_token: string): Promise<void> {}

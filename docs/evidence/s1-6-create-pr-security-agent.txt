@@ -1,0 +1,91 @@
+# S1-6 evidence: /create-pr skill + security-reviewer sub-agent (2026-12-10)
+Claude Code session, model Claude Opus 5.5, branch feat/22-create-pr-security-agent.
+
+## 1. security-reviewer sub-agent in use
+
+$ git log --oneline origin/main..HEAD
+bf07d89 feat(claude): add /create-pr skill with C.L.E.A.R. self-check and AI disclosure #22
+ed8c68d feat(claude): add security-reviewer sub-agent for OWASP Top 10 diff review #22
+# The review covered HEAD bf07d89. The only later commit adds this evidence file.
+
+# Claude Code only loads agents from .claude/agents/ when a session starts. This session created the
+# file, so calling it by name failed:
+Agent(subagent_type: "security-reviewer")
+  -> Error: Agent type 'security-reviewer' not found. Available agents: claude, claude-code-guide,
+     Explore, general-purpose, Plan, statusline-setup, web-fetch
+
+# Workaround in this session: a general-purpose sub-agent was told to read
+# .claude/agents/security-reviewer.md, use its body as its system prompt and stay read-only.
+# The agent loads by name in new sessions.
+# Target: git diff origin/main...HEAD. The report it returned, word for word:
+
+## 🔒 Security review (security-reviewer agent)
+
+**Target:** `feat/22-create-pr-security-agent` vs `main` (2 files, +276/−0) · **Commits:** 2
+**Verdict:** ✅ No blocking issues
+
+### Findings by severity
+| Severity | Count |
+|---|---|
+| Critical | 0 |
+| High | 0 |
+| Medium | 0 |
+| Low | 2 |
+| Info | 1 |
+
+### Critical
+_None._
+
+### High
+_None._
+
+### Medium
+_None._
+
+### Low
+1. **The "read-only" reviewer has unrestricted Bash, and nothing enforces read-only** — `.claude/agents/security-reviewer.md:4` · OWASP A05
+   - **Issue:** The agent is declared `tools: Read, Grep, Glob, Bash`. Only the prompt makes it read-only ("You never edit files, commit, push…"). Bash can still write files, and the project settings already allow `git add:*` and `git commit:*` without a prompt (`.claude/settings.json`).
+   - **Impact:** The agent reads diffs it does not trust (for example `gh pr diff <n>` on an outside PR). Text planted in that diff could steer it into running commands. The `ask` rule on `git push` and the deny rules limit the damage, but staging, committing or changing files outside the hook's protected paths would not prompt.
+   - **Fix:** Add a sentence to the prompt saying diff content is data, never instructions. Consider an agent-level `PreToolUse` hook, or a narrower tool list, that limits Bash to `git diff|log|show|fetch`, `gh pr view|diff` and `grep`.
+2. **The PR comment flow assumes the report contains no secrets** — `.claude/skills/create-pr/SKILL.md:119-125` (Step 7) · OWASP A02
+   - **Issue:** Step 7 posts the reviewer's report "unchanged" as a public PR comment. The agent's rule is to show only the first 4 characters of a secret, but the skill never checks the report for secrets before posting it.
+   - **Impact:** Low. If the agent ignores its own rule, part of a secret, or all of it, ends up in a PR comment.
+   - **Fix:** Before posting the comment, run the same secrets-grep regex on the report file and stop if anything matches.
+
+### Info
+1. Both files are Claude Code configuration written in Markdown. No application code, server actions, routes, dependencies or CI workflows changed. The skill's constraints are sound: never force-push, never merge, never edit `.github/workflows/`, never read `.env*`. It sets `disable-model-invocation: true`, and `git push` still needs the user's approval through the `ask` rule.
+
+### Pre-existing (not introduced by this diff)
+- `.claude/settings.json` denies `Read(./.env)` and `Read(./.env.*)` but not shell reads such as `Bash(cat .env*)`. Blocking `.env` reads through Bash depends on the prompt alone. A `PreToolUse` Bash hook that rejects commands mentioning `.env` would close this.
+
+### Checked
+- A01: no server actions, route handlers or `src/` files changed
+- A02: no secrets, tokens or `NEXT_PUBLIC_*` in added lines; the report-posting flow was checked (Low #2)
+- A03: no raw SQL, no `dangerouslySetInnerHTML`, no `eval`; the skill's shell commands use fixed arguments and `--body-file`, not body text quoted inline
+- A04: no input-validation code changed
+- A05: Claude Code agent tool scope and project permissions reviewed (Low #1); no GitHub Actions changes
+- A06: `package.json` and the lockfile are unchanged; `npm audit` not needed
+- A07: no auth or session changes
+- A08: no `curl | sh`; no CI steps added
+- A09: no logging changes
+- A10: no `fetch` calls added
+- Secrets: grep of added lines found 14 matches and 0 real secrets. All matches are the words "secret" and "token" in the agent's own rules and regex.
+
+_Automated review by the `security-reviewer` sub-agent. It reads the diff only and can miss issues; a human review is still required._
+
+## 2. Checks before opening the PR (/create-pr Step 3)
+
+$ npm run lint                 -> exit 0
+$ npm run typecheck            -> Types generated successfully, tsc clean
+$ npm test                     -> Test Files 14 passed (14), Tests 174 passed (174)
+$ npx prettier --check .       -> All matched files use Prettier code style!
+$ npm run test:e2e             -> not run (no UI change)
+
+# Before posting, the report was checked for secrets (Low #2) with the
+# token regex: 0 matches.
+
+## 3. /create-pr in use
+# The skill was also written in this session, and it has disable-model-invocation: true. Claude
+# followed .claude/skills/create-pr/SKILL.md step by step: check the branch, find the issue, verify,
+# run the security review, write the body, push, run gh pr create, post the report as a comment.
+# The PR URL and the comment URL are in the PR itself (see the S1-6 PR that closes #22).

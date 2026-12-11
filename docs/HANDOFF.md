@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7, S1-8). Keep this file current when
+Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7, S1-8, #49). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -17,6 +17,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-2 Auth.js Google sign-in (Prisma adapter, database sessions), `requireRole` / `requireUser` guards, landing page, protected `/dashboard`, `auth` migration | [#18](https://github.com/chenx16/tipfair/issues/18) | see #18 |
 | S1-7 Create venue (creator becomes OWNER, default job roles Server 1.0 / Busser 0.5 + HOURS_X_POINTS rule), owner-only invites by email (hashed single-use 7-day demo links, `Invite` model + `invites` migration), accept invite, owner-only MANAGER ↔ STAFF role changes (audited), members page for OWNER/MANAGER; signed-in e2e with a Postgres service in CI; `next-auth` pinned to `5.0.0-beta.32` | [#23](https://github.com/chenx16/tipfair/issues/23) | see #23 |
 | S1-8 Save a shift and approve its split: `/venues/[venueId]/shifts/new` (OWNER/MANAGER, staff picked from the venue roster, hours × StaffRole points, 1.0 if none), server-recomputed approve saving Shift/ShiftEntry/ShiftShare as APPROVED, "Your shares" on `/dashboard`; public `/shifts/preview` removed | [#24](https://github.com/chenx16/tipfair/issues/24) | see #24 |
+| Reject Google sign-ins with an unverified email: `signIn` callback in `src/server/auth/auth-config.ts` allows only `account.provider === "google"` with `profile.email_verified === true` (other providers fail closed); S1-7 security review Low #1 | [#49](https://github.com/chenx16/tipfair/issues/49) | see #49 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 
 ## Next — Xinlai, Sprint 1
@@ -54,8 +55,12 @@ Shared:
     prerendering` (dev and `next start`), already on `/dashboard` before S1-7. Pages render fine. Likely Auth.js
     or the pg SCRAM handshake running in the Cache Components runtime prefetch; try `await connection()` in
     `requireUser()` before `auth()`.
-  - Invites cannot be revoked yet, and the pending-invites list refreshes only on reload (no `refresh()` after
-    `createInvite`).
+  - Invites cannot be revoked yet, one email can have several live invite links, and the pending-invites list
+    refreshes only on reload (no `refresh()` after `createInvite`) (security review Low #3).
+  - Remaining S1-7 security review Lows (PR #47 comment): validate the bound `token` / `membershipId` server-action
+    args with Zod schemas instead of bare regexes (Low #2); write `AuditLog` rows for invite creation and
+    acceptance (Low #4); make `e2e/helpers/db-task.ts` refuse a non-localhost `DATABASE_URL` (Low #5). Low #1
+    (unverified Google emails) is fixed in #49.
   - The member role form still shows the job-role select when MANAGER is chosen (the server drops it).
   - `toFieldErrors` lives in `shift-preview-schema.ts`; move it to a shared validation module once S1-8 lands
     (not moved in S1-7 to avoid conflicts with the parallel S1-8 branch).

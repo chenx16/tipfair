@@ -57,7 +57,7 @@ Tooling:
   stages 1–5 and the secret scan.
 - **Claude Code hooks** and the **Gitleaks** pre-commit hook (see Non-obvious Configuration).
 - **Skills:** `/add-feature` (Explore → Plan → TDD → Commit → PR) and `/create-pr` (PR with linked issue,
-  test plan, C.L.E.A.R. self-check, AI disclosure) in `.claude/skills/`. Both run only on a direct user request.
+  test plan, C.L.E.A.R. self-check, AI disclosure) in `.claude/skills/`. Both run only on a direct user request (by instruction in the skill, not enforced by tooling).
 - **Agent:** `security-reviewer` (`.claude/agents/`) reviews a diff for OWASP Top 10 issues; `/create-pr` runs it.
 - **MCP:** Playwright MCP server in `.mcp.json`.
 

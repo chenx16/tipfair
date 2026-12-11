@@ -40,6 +40,12 @@ Shared:
   updates CLAUDE.md (or `docs/claude/*.md`) and this file in the same PR. S1-2 should add `requireRole`
   and Auth.js to the CLAUDE.md stack and project state when it lands.
 
+- CSV export (`src/lib/export/split-csv.ts`) neutralises `=`, `+`, `-`, `@` but not cells starting with
+  tab or carriage return; extend the regex to `/^[=+\-@\t\r]/` with a test (security-reviewer, #25).
+- CI preview deploy job sets `VERCEL_TOKEN` at job level; scope it to the deploy steps as #19 did for
+  production. Needs a careful human review (workflow PRs skip the Claude review).
+- Confirm the Vercel Preview environment uses a separate Neon branch, not the production database.
+
 - S1-3 asks for `AUTH_SECRET` and the Google OAuth keys to be set in Vercel. Add them in the Vercel
   project settings as part of S1-2 (#18); they are not set from CI.
 

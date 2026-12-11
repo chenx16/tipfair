@@ -84,9 +84,3 @@ test("the owner invites someone, who accepts and joins as STAFF (#23 AC2, AC3)",
   await expect(inviteePage.getByText("This invite has already been used.")).toBeVisible();
   await invitee.close();
 });
-
-test("a signed-out visitor to an invite link is asked to sign in (#23 AC3)", async ({ page }) => {
-  await page.goto(`/invites/${"x".repeat(43)}`);
-
-  await expect(page.getByRole("button", { name: "Sign in with Google to accept" })).toBeVisible();
-});

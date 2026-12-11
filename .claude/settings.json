@@ -12,7 +12,7 @@
       "Bash(git commit:*)",
       "Bash(git checkout -b:*)"
     ],
-    "ask": ["Bash(npm install:*)", "Bash(git push:*)", "Bash(npx prisma migrate:*)"],
+    "ask": ["Bash(git push:*)", "Bash(npx prisma migrate:*)"],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",

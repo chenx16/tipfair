@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7, S1-8, #49). Keep this file current when
+Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (Sprint 1 retro, Sprint 2 plan). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -20,15 +20,17 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Reject Google sign-ins with an unverified email: `signIn` callback in `src/server/auth/auth-config.ts` allows only `account.provider === "google"` with `profile.email_verified === true` (other providers fail closed); S1-7 security review Low #1 | [#49](https://github.com/chenx16/tipfair/issues/49) | see #49 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 
-## Next — Xinlai, Sprint 1
+## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
-Sprint 1 stories S1-7 (#23) and S1-8 (#24) are done. Pick up Sprint 2 and the shared items below; the
-follow-ups at the end of this file are open for anyone.
-
-## Sprint 2 — Qiong, from Sat Dec 12
+Sprint 1 is done: see the retro in [`sprints/sprint-1-retro.md`](sprints/sprint-1-retro.md).
+**Start with [`sprints/sprint-2-planning.md`](sprints/sprint-2-planning.md)** (backlog, getting started,
+worktrees, Definition of Done); post standups in [`sprints/standups/sprint-2.md`](sprints/standups/sprint-2.md).
 
 - S2-1 to S2-7: [#26](https://github.com/chenx16/tipfair/issues/26), [#27](https://github.com/chenx16/tipfair/issues/27), [#28](https://github.com/chenx16/tipfair/issues/28), [#29](https://github.com/chenx16/tipfair/issues/29), [#30](https://github.com/chenx16/tipfair/issues/30),
   [#31](https://github.com/chenx16/tipfair/issues/31), [#32](https://github.com/chenx16/tipfair/issues/32)
+- [#46](https://github.com/chenx16/tipfair/issues/46) idempotent shift approve; the members and shift pages
+  should show the same "Not allowed" page to STAFF; add `signIn` tests for a missing `account` and
+  `email_verified: 1` (non-boolean)
 
 Shared:
 

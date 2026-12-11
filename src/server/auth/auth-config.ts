@@ -17,6 +17,9 @@ export function buildAuthConfig(prisma: PrismaClient): NextAuthConfig {
     session: { strategy: "database" },
     pages: { signIn: "/" },
     callbacks: {
+      signIn() {
+        return true;
+      },
       session({ session, user }) {
         session.user.id = user.id;
         return session;

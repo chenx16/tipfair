@@ -194,6 +194,7 @@ jobs:
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
 
   # Stage 8: Vercel production deploy on push to main, after stages 1-5 (and the secret scan) pass.
+  # Runs `prisma migrate deploy` against Neon first; a failed migration stops the deploy.
   deploy-production:
     name: Vercel production deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -211,20 +212,26 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Check Vercel secrets
+      # npm ci: the migrate step needs the project's Prisma CLI and prisma.config.ts deps.
+      - uses: ./.github/actions/setup
+      - name: Check deploy secrets
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
         run: |
           missing=""
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID DIRECT_URL; do
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
             echo "::error::Missing repository secrets:$missing"
             exit 1
           fi
+      # Apply pending migrations before the new code goes live. A non-zero exit fails the job,
+      # so a failed migration skips the Vercel deploy below.
+      - name: Run database migrations
+        env:
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+        run: npx prisma migrate deploy
       - run: npm install --global vercel@69
       - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - run: vercel build --prod --token="$VERCEL_TOKEN"

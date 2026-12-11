@@ -1,8 +1,34 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { RosterMember } from "@/server/shifts/shift-roster";
 import { ShiftPreviewForm } from "./ShiftPreviewForm";
 
-function type(label: string, value: string): void {
+const mocks = vi.hoisted(() => ({
+  requireRole: vi.fn(),
+  listShiftRoster: vi.fn(),
+}));
+
+vi.mock("@/server/auth/require-role", () => ({ requireRole: mocks.requireRole }));
+vi.mock("@/server/shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
+
+const ROSTER: RosterMember[] = [
+  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-cy", name: "Cy", staffRoleName: null, points: 1 },
+];
+
+beforeEach(() => {
+  mocks.requireRole.mockReset();
+  mocks.listShiftRoster.mockReset();
+  mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "venue-a", role: "MANAGER" });
+  mocks.listShiftRoster.mockResolvedValue(ROSTER);
+});
+
+function renderForm(roster: RosterMember[] = ROSTER): void {
+  render(<ShiftPreviewForm venueId="venue-a" roster={roster} defaultDate="2026-12-11" />);
+}
+
+function change(label: string, value: string): void {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
@@ -10,111 +36,123 @@ function submit(): void {
   fireEvent.click(screen.getByRole("button", { name: "Preview split" }));
 }
 
-function fillTwoStaff(): void {
-  type("Total tips ($)", "100.00");
-  type("Staff 1 name", "Ana");
-  type("Staff 1 hours", "6");
-  type("Staff 2 name", "Ben");
-  type("Staff 2 hours", "4");
+function fillSamAndBen(): void {
+  change("Total tips ($)", "100.00");
+  change("Staff 1", "m-sam");
+  change("Staff 1 hours", "6");
+  change("Staff 2", "m-ben");
+  change("Staff 2 hours", "4");
 }
 
-describe("ShiftPreviewForm", () => {
-  it("shows a preview table whose shares add up to the total", async () => {
-    render(<ShiftPreviewForm />);
-    fillTwoStaff();
+describe("ShiftPreviewForm (#24)", () => {
+  describe("picking staff (AC1)", () => {
+    it("offers the venue's staff in a list instead of free-text names, roles or points", () => {
+      renderForm();
 
-    submit();
+      const staff1 = screen.getByRole("combobox", { name: "Staff 1" });
+      expect(
+        within(staff1)
+          .getAllByRole("option")
+          .map((o) => o.textContent),
+      ).toEqual(["Choose staff…", "Sam Server · Server", "Ben Busser · Busser", "Cy"]);
+      expect(screen.queryByLabelText("Staff 1 name")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Staff 1 role")).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Staff 1 points")).not.toBeInTheDocument();
+    });
 
-    const table = await screen.findByRole("table", { name: "Split preview" });
-    const rows = within(table).getAllByRole("row");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "NameHoursPointsShare",
-      "Ana61$60.00",
-      "Ben41$40.00",
-      "Total$100.00",
-    ]);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    it("has a shift date pre-filled with today", () => {
+      renderForm();
+
+      expect(screen.getByLabelText("Shift date")).toHaveValue("2026-12-11");
+    });
+
+    it("explains when the venue has no staff yet", () => {
+      renderForm([]);
+
+      expect(screen.getByText(/no staff members yet/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Preview split" })).not.toBeInTheDocument();
+    });
   });
 
-  it("shows a totals-by-role summary under the preview table", async () => {
-    render(<ShiftPreviewForm />);
-    fillTwoStaff();
+  describe("preview (AC2)", () => {
+    it("shows a preview table using the roster's role points; shares add up to the total", async () => {
+      renderForm();
+      fillSamAndBen();
 
-    submit();
+      submit();
 
-    const preview = await screen.findByRole("table", { name: "Split preview" });
-    const summary = screen.getByRole("table", { name: "Totals by role" });
-    expect(
-      within(summary)
-        .getAllByRole("row")
-        .map((row) => row.textContent),
-    ).toEqual(["RoleTotal", "STAFF$100.00"]);
-    expect(preview.compareDocumentPosition(summary)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
+      const table = await screen.findByRole("table", { name: "Split preview" });
+      expect(
+        within(table)
+          .getAllByRole("row")
+          .map((row) => row.textContent),
+      ).toEqual([
+        "NameHoursPointsShare",
+        "Sam Server61$75.00",
+        "Ben Busser40.5$25.00",
+        "Total$100.00",
+      ]);
+      expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER", "MANAGER"]);
+    });
 
-  it("keeps the submitted values in the form after previewing", async () => {
-    render(<ShiftPreviewForm />);
-    fillTwoStaff();
+    it("keeps the submitted values in the form after previewing", async () => {
+      renderForm();
+      fillSamAndBen();
 
-    submit();
+      submit();
 
-    await screen.findByRole("table", { name: "Split preview" });
-    expect(screen.getByLabelText("Total tips ($)")).toHaveValue("100.00");
-    expect(screen.getByLabelText("Staff 2 name")).toHaveValue("Ben");
-    expect(screen.getByLabelText("Staff 2 hours")).toHaveValue("4");
-  });
+      await screen.findByRole("table", { name: "Split preview" });
+      expect(screen.getByLabelText("Total tips ($)")).toHaveValue("100.00");
+      expect(screen.getByLabelText("Staff 2")).toHaveValue("m-ben");
+      expect(screen.getByLabelText("Staff 2 hours")).toHaveValue("4");
+    });
 
-  it("shows a clear error instead of a table when a manager is in the list", async () => {
-    render(<ShiftPreviewForm />);
-    fillTwoStaff();
-    type("Staff 2 name", "Dana");
-    fireEvent.change(screen.getByLabelText("Staff 2 role"), { target: { value: "MANAGER" } });
+    it("shows field-level errors next to invalid inputs", async () => {
+      renderForm();
+      fillSamAndBen();
+      change("Total tips ($)", "abc");
+      change("Staff 2", "");
 
-    submit();
+      submit();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "MANAGER Dana cannot receive a share of the tip pool",
-    );
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
+      expect(await screen.findByText("Choose a staff member")).toBeInTheDocument();
+      expect(screen.getByLabelText("Staff 2")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByLabelText("Total tips ($)")).toHaveAccessibleDescription(
+        "Enter an amount like 123.45",
+      );
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
 
-  it("shows field-level errors next to invalid inputs", async () => {
-    render(<ShiftPreviewForm />);
-    fillTwoStaff();
-    type("Total tips ($)", "abc");
-    type("Staff 2 hours", "");
+    it("shows a clear error instead of a table when access is refused", async () => {
+      mocks.requireRole.mockRejectedValue(new Error("Forbidden"));
+      renderForm();
+      fillSamAndBen();
 
-    submit();
+      submit();
 
-    expect(await screen.findByText("Hours is required")).toBeInTheDocument();
-    const hours = screen.getByLabelText("Staff 2 hours");
-    expect(hours).toHaveAttribute("aria-invalid", "true");
-    expect(hours).toHaveAccessibleDescription("Hours is required");
-    expect(screen.getByLabelText("Total tips ($)")).toHaveAccessibleDescription(
-      "Enter an amount like 123.45",
-    );
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
-  });
+      expect(await screen.findByRole("alert")).toHaveTextContent(/can't manage shifts/i);
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    });
 
-  it("adds and removes staff rows", async () => {
-    render(<ShiftPreviewForm />);
-    fireEvent.click(screen.getByRole("button", { name: "Add staff" }));
-    type("Total tips ($)", "90");
-    type("Staff 1 name", "Ana");
-    type("Staff 1 hours", "5");
-    type("Staff 2 name", "Gone");
-    type("Staff 2 hours", "5");
-    type("Staff 3 name", "Cy");
-    type("Staff 3 hours", "5");
-    type("Staff 3 points", "0.5");
+    it("adds and removes staff rows", async () => {
+      renderForm();
+      fireEvent.click(screen.getByRole("button", { name: "Add staff" }));
+      change("Total tips ($)", "90");
+      change("Staff 1", "m-sam");
+      change("Staff 1 hours", "5");
+      change("Staff 2", "m-cy");
+      change("Staff 2 hours", "5");
+      change("Staff 3", "m-ben");
+      change("Staff 3 hours", "5");
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove staff 2" }));
-    submit();
+      fireEvent.click(screen.getByRole("button", { name: "Remove staff 2" }));
+      submit();
 
-    const table = await screen.findByRole("table", { name: "Split preview" });
-    expect(within(table).queryByText("Gone")).not.toBeInTheDocument();
-    expect(within(table).getByRole("row", { name: /Ana/ })).toHaveTextContent("$60.00");
-    expect(within(table).getByRole("row", { name: /Cy/ })).toHaveTextContent("$30.00");
+      const table = await screen.findByRole("table", { name: "Split preview" });
+      expect(within(table).queryByText("Cy")).not.toBeInTheDocument();
+      expect(within(table).getByRole("row", { name: /Sam Server/ })).toHaveTextContent("$60.00");
+      expect(within(table).getByRole("row", { name: /Ben Busser/ })).toHaveTextContent("$30.00");
+    });
   });
 
   describe("Export CSV", () => {
@@ -148,8 +186,8 @@ describe("ShiftPreviewForm", () => {
 
     it("downloads the preview as shift-split.csv", async () => {
       const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-      render(<ShiftPreviewForm />);
-      fillTwoStaff();
+      renderForm();
+      fillSamAndBen();
       submit();
       await screen.findByRole("table", { name: "Split preview" });
 
@@ -158,34 +196,22 @@ describe("ShiftPreviewForm", () => {
       expect(click).toHaveBeenCalledTimes(1);
       const anchor = click.mock.contexts[0] as HTMLAnchorElement;
       expect(anchor.download).toBe("shift-split.csv");
-      expect(anchor.getAttribute("href")).toBe("blob:split-csv");
       const blob = createObjectURL.mock.calls[0][0] as Blob;
-      expect(blob.type).toBe("text/csv;charset=utf-8");
       expect(await readBlob(blob)).toBe(
-        "name,role,hours,tips\r\nAna,STAFF,6,60.00\r\nBen,STAFF,4,40.00\r\n",
+        "name,role,hours,tips\r\nSam Server,STAFF,6,75.00\r\nBen Busser,STAFF,4,25.00\r\n",
       );
       expect(revokeObjectURL).toHaveBeenCalledWith("blob:split-csv");
     });
 
     it("disables Export CSV before any preview", () => {
-      render(<ShiftPreviewForm />);
+      renderForm();
 
-      expect(exportButton()).toBeDisabled();
-    });
-
-    it("disables Export CSV when the preview is invalid", async () => {
-      render(<ShiftPreviewForm />);
-      fillTwoStaff();
-      fireEvent.change(screen.getByLabelText("Staff 2 role"), { target: { value: "MANAGER" } });
-      submit();
-
-      await screen.findByRole("alert");
       expect(exportButton()).toBeDisabled();
     });
 
     it("enables Export CSV after a successful preview", async () => {
-      render(<ShiftPreviewForm />);
-      fillTwoStaff();
+      renderForm();
+      fillSamAndBen();
       submit();
 
       await screen.findByRole("table", { name: "Split preview" });

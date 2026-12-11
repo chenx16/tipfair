@@ -90,6 +90,15 @@ describe("shiftPreviewSchema (#24 AC1, AC2)", () => {
       );
     });
 
+    it("accepts up to 100 staff rows and rejects more (security-reviewer Low #3)", () => {
+      const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`m-${i}`, "1"));
+
+      expect(shiftPreviewSchema.safeParse(form("10", rows(100))).success).toBe(true);
+      expect(errorsFor(form("10", rows(101)))).toEqual({
+        entries: "A shift can have at most 100 staff members",
+      });
+    });
+
     it("rejects hours with more than 2 decimals (stored as Decimal(5,2)) (#24 AC3)", () => {
       expect(errorsFor(form("10", [row("m-sam", "1.234")]))).toEqual({
         "entries.0.hours": "Hours can have at most 2 decimals",

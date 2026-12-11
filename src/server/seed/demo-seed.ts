@@ -23,5 +23,19 @@ export interface DemoSeed {
 
 /** The demo venue's data: what to write, with no database access. */
 export function buildDemoSeed(): DemoSeed {
-  return { venue: { name: "" }, poolingRuleType: "HOURS_X_POINTS", staffRoles: [], people: [] };
+  return {
+    venue: { name: "Demo Café" },
+    poolingRuleType: "HOURS_X_POINTS",
+    staffRoles: [
+      { name: "Server", points: 1 },
+      { name: "Busser", points: 0.5 },
+    ],
+    people: [
+      { email: "owner@example.com", name: "Olivia Owner", role: "OWNER" },
+      { email: "manager@example.com", name: "Marco Manager", role: "MANAGER" },
+      { email: "sam@example.com", name: "Sam Server", role: "STAFF", staffRole: "Server" },
+      { email: "sky@example.com", name: "Sky Server", role: "STAFF", staffRole: "Server" },
+      { email: "ben@example.com", name: "Ben Busser", role: "STAFF", staffRole: "Busser" },
+    ],
+  };
 }

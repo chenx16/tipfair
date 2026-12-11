@@ -13,13 +13,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-4 GitHub Actions CI/CD pipeline (8 stages) | [#20](https://github.com/chenx16/tipfair/issues/20) | [#36](https://github.com/chenx16/tipfair/pull/36) |
 | S1-5 Claude Code hooks + Gitleaks pre-commit | [#21](https://github.com/chenx16/tipfair/issues/21) | [#37](https://github.com/chenx16/tipfair/pull/37) |
 | S1-6 `/create-pr` skill + `security-reviewer` agent | [#22](https://github.com/chenx16/tipfair/issues/22) | [#38](https://github.com/chenx16/tipfair/pull/38) |
-
-## Mostly done
-
-- **S1-3 Deploy to Vercel — [#19](https://github.com/chenx16/tipfair/issues/19).** Production deploys from CI and is live at
-  https://tipfair-brown.vercel.app. Still missing:
-  - [ ] Run `prisma migrate deploy` in CI before the production deploy.
-  - [x] Production URL in the README (added by the handoff PR).
+| S1-3 Deploy to Vercel (live at https://tipfair-brown.vercel.app; CI runs `prisma migrate deploy` before the production deploy) | [#19](https://github.com/chenx16/tipfair/issues/19) | see #19 |
 
 ## Next — Xinlai, Sprint 1
 
@@ -41,6 +35,9 @@ Shared:
 - S2-9 Final deliverables (README, blog, video, reflections, showcase) — [#34](https://github.com/chenx16/tipfair/issues/34)
 
 ## Known follow-ups
+
+- S1-3 asks for `AUTH_SECRET` and the Google OAuth keys to be set in Vercel. Add them in the Vercel
+  project settings as part of S1-2 (#18); they are not set from CI.
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

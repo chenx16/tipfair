@@ -17,8 +17,10 @@ export function buildAuthConfig(prisma: PrismaClient): NextAuthConfig {
     session: { strategy: "database" },
     pages: { signIn: "/" },
     callbacks: {
-      signIn() {
-        return true;
+      // Invites are accepted by matching the session email (#23), so only verified Google
+      // emails may sign in. Any other provider is rejected (fail closed); Google is the only one.
+      signIn({ account, profile }) {
+        return account?.provider === "google" && profile?.email_verified === true;
       },
       session({ session, user }) {
         session.user.id = user.id;

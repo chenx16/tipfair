@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { MySharesList } from "@/components/MySharesList";
 import { SignOutButton } from "@/components/SignOutButton";
 import { requireUser } from "@/server/auth/current-user";
+import { listMyApprovedShares } from "@/server/shifts/my-shares";
 import { listMyVenues } from "@/server/venues/my-venues";
 
 export const metadata: Metadata = {
@@ -22,7 +24,7 @@ export default function DashboardPage() {
 /** Reads the session, so it streams in behind the Suspense boundary (Cache Components). */
 async function Dashboard() {
   const user = await requireUser();
-  const venues = await listMyVenues();
+  const [venues, shares] = await Promise.all([listMyVenues(), listMyApprovedShares()]);
 
   return (
     <>
@@ -63,6 +65,12 @@ async function Dashboard() {
             ))}
           </ul>
         )}
+      </section>
+      <section aria-labelledby="shares-heading" className="flex flex-col gap-2">
+        <h2 id="shares-heading" className="text-lg font-medium">
+          Your shares
+        </h2>
+        <MySharesList shares={shares} />
       </section>
     </>
   );

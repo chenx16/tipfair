@@ -10,9 +10,28 @@ export interface MyShare {
   amountCents: number;
 }
 
-/** The signed-in user's own shares on APPROVED shifts, newest first. */
+/** The newest shares to show; full history by week and month comes in S2-5. */
+const LIMIT = 50;
+
+/**
+ * The signed-in user's own shares on APPROVED shifts, newest first. Draft shifts never show,
+ * and the user id comes from the session, never from the client.
+ */
 export async function listMyApprovedShares(): Promise<MyShare[]> {
-  await requireUser();
-  void getPrisma;
-  return [];
+  const user = await requireUser();
+  const shares = await getPrisma().shiftShare.findMany({
+    where: { membership: { userId: user.id }, shift: { status: "APPROVED" } },
+    select: {
+      amountCents: true,
+      shift: { select: { id: true, date: true, venue: { select: { name: true } } } },
+    },
+    orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
+    take: LIMIT,
+  });
+  return shares.map(({ amountCents, shift }) => ({
+    shiftId: shift.id,
+    venueName: shift.venue.name,
+    date: shift.date.toISOString().slice(0, 10),
+    amountCents,
+  }));
 }

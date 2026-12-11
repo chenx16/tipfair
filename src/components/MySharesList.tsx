@@ -1,3 +1,4 @@
+import { formatCents } from "@/lib/money/money";
 import type { MyShare } from "@/server/shifts/my-shares";
 
 interface MySharesListProps {
@@ -6,6 +7,35 @@ interface MySharesListProps {
 
 /** The signed-in staff member's shares on approved shifts. */
 export function MySharesList({ shares }: MySharesListProps): React.JSX.Element {
-  void shares;
-  return <></>;
+  if (shares.length === 0) {
+    return <p className="text-zinc-600 dark:text-zinc-400">No approved shifts yet.</p>;
+  }
+
+  return (
+    <table className="w-full border-collapse text-left text-sm">
+      <caption className="sr-only">Your approved shares</caption>
+      <thead>
+        <tr className="border-b border-zinc-300 dark:border-zinc-700">
+          <th scope="col" className="py-2 pr-4">
+            Date
+          </th>
+          <th scope="col" className="py-2 pr-4">
+            Venue
+          </th>
+          <th scope="col" className="py-2 text-right">
+            Share
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {shares.map((share) => (
+          <tr key={share.shiftId} className="border-b border-zinc-200 dark:border-zinc-800">
+            <td className="py-2 pr-4 tabular-nums">{share.date}</td>
+            <td className="py-2 pr-4">{share.venueName}</td>
+            <td className="py-2 text-right tabular-nums">{formatCents(share.amountCents)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }

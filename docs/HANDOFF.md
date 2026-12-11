@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-2). Keep this file current when
+Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-8). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -15,6 +15,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-6 `/create-pr` skill + `security-reviewer` agent | [#22](https://github.com/chenx16/tipfair/issues/22) | [#38](https://github.com/chenx16/tipfair/pull/38) |
 | S1-3 Deploy to Vercel (live at https://tipfair-brown.vercel.app; CI runs `prisma migrate deploy` before the production deploy) | [#19](https://github.com/chenx16/tipfair/issues/19) | see #19 |
 | S1-2 Auth.js Google sign-in (Prisma adapter, database sessions), `requireRole` / `requireUser` guards, landing page, protected `/dashboard`, `auth` migration | [#18](https://github.com/chenx16/tipfair/issues/18) | see #18 |
+| S1-8 Save a shift and approve its split: `/venues/[venueId]/shifts/new` (OWNER/MANAGER, staff picked from the venue roster, hours × StaffRole points, 1.0 if none), server-recomputed approve saving Shift/ShiftEntry/ShiftShare as APPROVED, "Your shares" on `/dashboard`; public `/shifts/preview` removed | [#24](https://github.com/chenx16/tipfair/issues/24) | see #24 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 
 ## Next — Xinlai, Sprint 1
@@ -22,9 +23,9 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 1. **S1-7 Create venue and invite users with roles — [#23](https://github.com/chenx16/tipfair/issues/23).**
    Use `requireUser()` for "create venue" and `requireRole(venueId, ["OWNER"])` for invites and role changes.
    Link from `/dashboard`.
-2. **S1-8 Save a shift and approve its split — [#24](https://github.com/chenx16/tipfair/issues/24).** Add
-   `requireRole(venueId, ["OWNER", "MANAGER"])` to the shift actions and remove `preview-shift-split.ts`
-   from the allow-list in `src/server/server-guard.test.ts`.
+2. **S1-8 follow-up after S1-7 merges:** `e2e/approve-shift.spec.ts` signs in through a placeholder
+   `signInAs()` and its DB tests skip without `DATABASE_URL`. Swap in S1-7's seeded-session helper and
+   confirm the spec runs in CI.
 
 ## Sprint 2 — Qiong, from Sat Dec 12
 
@@ -52,6 +53,11 @@ Shared:
 - CI preview deploy job sets `VERCEL_TOKEN` at job level; scope it to the deploy steps as #19 did for
   production. Needs a careful human review (workflow PRs skip the Claude review).
 - Confirm the Vercel Preview environment uses a separate Neon branch, not the production database.
+
+- S1-8 follow-ups: "Totals by role" now always shows one STAFF row (group by StaffRole name instead,
+  e.g. with S2-1); the shift date defaults to today in UTC (venue time zones are not modelled); the
+  e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and
+  `split-csv.test.ts` still covers it; Approve saves directly as APPROVED (no DRAFT rows yet).
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

@@ -1,6 +1,6 @@
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { connection } from "next/server";
 import { auth } from "./auth";
 
 export interface CurrentUser {
@@ -9,14 +9,22 @@ export interface CurrentUser {
   email: string | null;
 }
 
+/** Auth.js session cookie names over HTTP (dev) and HTTPS (Vercel). */
+const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
+
 /**
  * For protected pages and data functions: returns the signed-in user, or redirects to the
  * sign-in page (/). Cached per request, so several callers share one session lookup.
- * `connection()` marks the render as request-time first: Auth.js uses crypto before it reads
- * the cookie, which Cache Components rejects during prerendering.
+ *
+ * With no session cookie there can be no session, so it redirects without calling Auth.js:
+ * no DB query for anonymous visitors, and no error where AUTH_SECRET/DATABASE_URL are unset
+ * (CI e2e). Reading cookies() also marks the render as request-time, which Cache Components
+ * needs because Auth.js uses crypto before reading the cookie.
  */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
-  await connection();
+  const jar = await cookies();
+  if (!SESSION_COOKIES.some((name) => jar.has(name))) redirect("/");
+
   const session = await auth();
   const user = session?.user;
   if (!user?.id) redirect("/");

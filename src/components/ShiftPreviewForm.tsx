@@ -6,6 +6,7 @@ import type { ShiftRowValues } from "@/lib/validation/shift-preview-schema";
 import { previewShiftSplit } from "@/server/preview-shift-split";
 import { initialPreviewState, type PreviewState } from "@/server/shift-preview-state";
 import type { RosterMember } from "@/server/shifts/shift-roster";
+import { ApproveShiftForm } from "./ApproveShiftForm";
 import { ExportCsvButton } from "./ExportCsvButton";
 import { RoleTotalsTable } from "./RoleTotalsTable";
 import { ShiftPreviewTable } from "./ShiftPreviewTable";
@@ -43,11 +44,13 @@ export function ShiftPreviewForm({
     Array.from({ length: Math.min(2, roster.length) }, () => draftRow()),
   );
   const [syncedState, setSyncedState] = useState<PreviewState>(state);
+  const [previewCount, setPreviewCount] = useState(0);
 
   // After each submission, rebuild rows from what was submitted so React's form reset
   // re-fills the inputs instead of clearing them.
   if (state !== syncedState) {
     setSyncedState(state);
+    setPreviewCount((count) => count + 1);
     if (state.status !== "idle") {
       setRows(state.values.entries.map((values) => draftRow(values)));
     }
@@ -146,6 +149,8 @@ export function ShiftPreviewForm({
         <>
           <ShiftPreviewTable rows={state.rows} />
           <RoleTotalsTable totals={totalsByRole(state.rows)} />
+          {/* A new preview gets a fresh Approve form (keyed), so old results never linger. */}
+          <ApproveShiftForm key={previewCount} values={state.values} />
         </>
       )}
     </div>

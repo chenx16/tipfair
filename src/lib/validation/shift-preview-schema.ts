@@ -3,6 +3,7 @@ import { parseDollarsToCents } from "@/lib/money/money";
 
 const DOLLAR_AMOUNT = /^\d+(\.\d{1,2})?$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
+const AT_MOST_2_DECIMALS = /^-?\d+(\.\d{1,2})?$/; // ShiftEntry.hours is Decimal(5,2)
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_TOTAL_CENTS = 100_000_000; // $1,000,000.00
@@ -38,6 +39,7 @@ const hoursSchema = z
   .trim()
   .min(1, "Hours is required")
   .regex(NUMBER, "Hours must be a number")
+  .regex(AT_MOST_2_DECIMALS, "Hours can have at most 2 decimals")
   .transform(Number)
   .pipe(
     z

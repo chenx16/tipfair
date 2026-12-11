@@ -75,3 +75,32 @@ $ echo '{"stop_hook_active":false}' | .claude/hooks/run-tests.sh | jq .
 $ echo '{"stop_hook_active":true}' | .claude/hooks/run-tests.sh
 [exit 0]
 
+## 4. Gitleaks pre-commit hook (.githooks/pre-commit, enabled by npm's prepare script)
+
+$ git config core.hooksPath
+.githooks
+[exit 0]
+
+# Stage a file holding a fake GitHub token (generated at run time, so it never appears in this log):
+$ echo "GITHUB_TOKEN=ghp_$(openssl rand -hex 18)" > src/fake-secret.ts && git add src/fake-secret.ts
+[exit 0]
+
+$ git commit -m 'test: try to commit a fake secret'
+Finding:     GITHUB_TOKEN=REDACTED
+Secret:      REDACTED
+RuleID:      github-pat
+Entropy:     3.956198
+File:        src/fake-secret.ts
+Line:        1
+Fingerprint: src/fake-secret.ts:github-pat:1
+
+9:51PM INF 0 commits scanned.
+9:51PM INF scanned ~54 bytes (54 bytes) in 46.1ms
+9:51PM WRN leaks found: 1
+[exit 1]
+
+# The commit was refused; HEAD is unchanged:
+$ git log --oneline -1 --format=%s
+chore(claude): add Stop hook that runs npm test and reports failures #21
+[exit 0]
+

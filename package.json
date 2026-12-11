@@ -14,7 +14,8 @@
     "test:coverage": "vitest run --coverage",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

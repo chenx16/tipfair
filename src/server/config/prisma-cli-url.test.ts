@@ -31,9 +31,9 @@ describe("resolveDirectUrl (prisma.config.ts datasource url)", () => {
   });
 
   it("skips global flags before the command", () => {
-    expect(() => resolveDirectUrl({}, ["--config", "prisma.config.ts", "migrate", "status"])).toThrow(
-      /DIRECT_URL is not set/,
-    );
+    expect(() =>
+      resolveDirectUrl({}, ["--config", "prisma.config.ts", "migrate", "status"]),
+    ).toThrow(/DIRECT_URL is not set/);
     expect(resolveDirectUrl({}, ["--config", "prisma.config.ts", "generate"])).toBeUndefined();
   });
 });

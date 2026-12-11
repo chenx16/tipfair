@@ -147,19 +147,22 @@ describe("previewShiftSplit", () => {
       });
     });
 
-    it.each(["MANAGER", "OWNER"])("returns a clear form error for a %s in the list", async (role) => {
-      const state = await preview("100", [
-        { name: "Ana", hours: "6" },
-        { name: "Dana", hours: "4", role },
-      ]);
+    it.each(["MANAGER", "OWNER"])(
+      "returns a clear form error for a %s in the list",
+      async (role) => {
+        const state = await preview("100", [
+          { name: "Ana", hours: "6" },
+          { name: "Dana", hours: "4", role },
+        ]);
 
-      expect(state).toEqual({
-        status: "invalid",
-        values: expect.any(Object),
-        fieldErrors: {},
-        formError: `${role} Dana cannot receive a share of the tip pool`,
-      });
-    });
+        expect(state).toEqual({
+          status: "invalid",
+          values: expect.any(Object),
+          fieldErrors: {},
+          formError: `${role} Dana cannot receive a share of the tip pool`,
+        });
+      },
+    );
 
     it("returns a form error when every weight is zero but the total is positive", async () => {
       const state = await preview("100", [{ name: "Ana", hours: "0" }]);
@@ -172,7 +175,10 @@ describe("previewShiftSplit", () => {
 
     it("ignores the previous state", async () => {
       const first = await preview("100", [{ name: "Ana", hours: "6" }]);
-      const second = await previewShiftSplit(first, shiftForm("abc", [{ name: "Ana", hours: "6" }]));
+      const second = await previewShiftSplit(
+        first,
+        shiftForm("abc", [{ name: "Ana", hours: "6" }]),
+      );
 
       expect(second.status).toBe("invalid");
     });

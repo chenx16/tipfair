@@ -30,7 +30,12 @@ describe("database connection config (AC5)", () => {
   });
 
   it("has no connection string literal in schema, config, client or .env.example", () => {
-    for (const path of ["prisma/schema.prisma", "prisma.config.ts", "src/server/db.ts", ".env.example"]) {
+    for (const path of [
+      "prisma/schema.prisma",
+      "prisma.config.ts",
+      "src/server/db.ts",
+      ".env.example",
+    ]) {
       expect({ path, hasUrl: CONNECTION_STRING.test(read(path)) }).toEqual({ path, hasUrl: false });
     }
     expect(read("prisma/schema.prisma")).not.toMatch(/^\s*url\s*=/m);

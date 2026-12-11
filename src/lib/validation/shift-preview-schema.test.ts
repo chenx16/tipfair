@@ -90,8 +90,9 @@ describe("shiftPreviewSchema", () => {
     });
 
     it.each(["", "  ", "abc", "-1", "25"])("rejects hours %j", (hours) => {
-      expect(errorsFor({ total: "10", entries: [row("Ana", "6"), row("Ben", hours)] }))
-        .toHaveProperty("entries.1.hours");
+      expect(
+        errorsFor({ total: "10", entries: [row("Ana", "6"), row("Ben", hours)] }),
+      ).toHaveProperty("entries.1.hours");
     });
 
     it.each(["", "abc", "-0.5", "11"])("rejects points %j", (points) => {

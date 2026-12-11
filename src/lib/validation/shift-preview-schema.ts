@@ -37,19 +37,12 @@ function numberField(label: string, max: number) {
     .regex(NUMBER, `${label} must be a number`)
     .transform(Number)
     .pipe(
-      z
-        .number()
-        .min(0, `${label} cannot be negative`)
-        .max(max, `${label} must be at most ${max}`),
+      z.number().min(0, `${label} cannot be negative`).max(max, `${label} must be at most ${max}`),
     );
 }
 
 const entrySchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Name is required")
-    .max(60, "Name must be at most 60 characters"),
+  name: z.string().trim().min(1, "Name is required").max(60, "Name must be at most 60 characters"),
   role: z.enum(ROLES, { error: "Choose a role" }),
   hours: numberField("Hours", MAX_HOURS),
   points: numberField("Points", MAX_POINTS),

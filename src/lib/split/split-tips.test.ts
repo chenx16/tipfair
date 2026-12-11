@@ -73,11 +73,31 @@ describe("splitTips", () => {
 
   describe("AC3: shares always sum exactly to the total", () => {
     it.each([
-      { name: "$100.00 across 3 equal entries", totalCents: 10000, entries: [staff("a", 1), staff("b", 1), staff("c", 1)] },
-      { name: "1 cent across 3 entries", totalCents: 1, entries: [staff("a", 2), staff("b", 3), staff("c", 4)] },
-      { name: "mixed hours and points", totalCents: 10001, entries: [staff("a", 7, 1), staff("b", 5, 0.5), staff("c", 3, 0.75)] },
-      { name: "fractional hours", totalCents: 10000, entries: [staff("a", 1.5), staff("b", 2.25), staff("c", 3)] },
-      { name: "seven entries", totalCents: 12345, entries: ["a", "b", "c", "d", "e", "f", "g"].map((id) => staff(id, 1)) },
+      {
+        name: "$100.00 across 3 equal entries",
+        totalCents: 10000,
+        entries: [staff("a", 1), staff("b", 1), staff("c", 1)],
+      },
+      {
+        name: "1 cent across 3 entries",
+        totalCents: 1,
+        entries: [staff("a", 2), staff("b", 3), staff("c", 4)],
+      },
+      {
+        name: "mixed hours and points",
+        totalCents: 10001,
+        entries: [staff("a", 7, 1), staff("b", 5, 0.5), staff("c", 3, 0.75)],
+      },
+      {
+        name: "fractional hours",
+        totalCents: 10000,
+        entries: [staff("a", 1.5), staff("b", 2.25), staff("c", 3)],
+      },
+      {
+        name: "seven entries",
+        totalCents: 12345,
+        entries: ["a", "b", "c", "d", "e", "f", "g"].map((id) => staff(id, 1)),
+      },
     ])("$name", ({ totalCents, entries }) => {
       const shares = splitTips({ totalCents, entries });
 
@@ -214,9 +234,7 @@ describe("splitTips", () => {
 
   describe("AC7: throws for invalid input", () => {
     it("throws for a negative total", () => {
-      expect(() =>
-        splitTips({ totalCents: -100, entries: [staff("a", 1)] }),
-      ).toThrow(/total/i);
+      expect(() => splitTips({ totalCents: -100, entries: [staff("a", 1)] })).toThrow(/total/i);
     });
 
     it("throws for negative hours", () => {
@@ -242,9 +260,7 @@ describe("splitTips", () => {
     });
 
     it("still validates entries when the total is 0", () => {
-      expect(() =>
-        splitTips({ totalCents: 0, entries: [staff("a", -1)] }),
-      ).toThrow(/hours/i);
+      expect(() => splitTips({ totalCents: 0, entries: [staff("a", -1)] })).toThrow(/hours/i);
     });
   });
 

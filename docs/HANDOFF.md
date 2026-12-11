@@ -19,6 +19,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-8 Save a shift and approve its split: `/venues/[venueId]/shifts/new` (OWNER/MANAGER, staff picked from the venue roster, hours × StaffRole points, 1.0 if none), server-recomputed approve saving Shift/ShiftEntry/ShiftShare as APPROVED, "Your shares" on `/dashboard`; public `/shifts/preview` removed | [#24](https://github.com/chenx16/tipfair/issues/24) | see #24 |
 | Reject Google sign-ins with an unverified email: `signIn` callback in `src/server/auth/auth-config.ts` allows only `account.provider === "google"` with `profile.email_verified === true` (other providers fail closed); S1-7 security review Low #1 | [#49](https://github.com/chenx16/tipfair/issues/49) | see #49 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
+| Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -75,6 +76,10 @@ Shared:
   e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and
   `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
   duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
+
+- Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
+  `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise
+  name/email instead of deleting the row) before the first request.
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

@@ -75,3 +75,11 @@ describe("signIn callback rejects unverified Google emails (#49)", () => {
     ).resolves.toBe(false);
   });
 });
+
+describe("signIn callback fails closed for other providers (#49)", () => {
+  it("rejects any provider other than Google, even with a verified email", async () => {
+    await expect(
+      signIn("github", { email: "ana@example.com", email_verified: true }),
+    ).resolves.toBe(false);
+  });
+});

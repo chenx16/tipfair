@@ -1,0 +1,42 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const MIGRATIONS_DIR = join(process.cwd(), "prisma/migrations");
+
+function migrationFolders(): string[] {
+  if (!existsSync(MIGRATIONS_DIR)) return [];
+  return readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+describe("prisma migrations (AC3)", () => {
+  it("has an init migration that creates every table", () => {
+    const [first] = migrationFolders();
+    expect(first).toMatch(/^\d{14}_init$/);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, first, "migration.sql"), "utf8");
+    for (const table of [
+      "User",
+      "Venue",
+      "Membership",
+      "StaffRole",
+      "PoolingRule",
+      "Shift",
+      "ShiftEntry",
+      "ShiftShare",
+      "AuditLog",
+    ]) {
+      expect(sql).toContain(`CREATE TABLE "${table}"`);
+    }
+  });
+
+  it("migration lock file is for postgresql", () => {
+    const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
+    expect(existsSync(lockPath)).toBe(true);
+    expect(readFileSync(lockPath, "utf8")).toMatch(/provider = "postgresql"/);
+  });
+});

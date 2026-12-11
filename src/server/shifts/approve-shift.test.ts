@@ -105,3 +105,64 @@ describe("approveShift access (#24 AC5)", () => {
     expect(mocks.createShift).not.toHaveBeenCalled();
   });
 });
+
+describe("approveShift saves the shift (#24 AC3)", () => {
+  it("saves the shift, entries and shares as APPROVED by the caller", async () => {
+    const state = await approve("100.00", SAM_AND_BEN);
+
+    expect(state).toEqual({ status: "approved", shiftId: "shift-1" });
+    expect(mocks.createShift).toHaveBeenCalledTimes(1);
+    expect(mocks.createShift).toHaveBeenCalledWith({
+      data: {
+        venueId: "venue-a",
+        date: new Date("2026-12-11T00:00:00.000Z"),
+        totalCents: 10000,
+        status: "APPROVED",
+        createdById: "u-mgr",
+        approvedById: "u-mgr",
+        approvedAt: expect.any(Date),
+        entries: {
+          create: [
+            { membershipId: "m-sam", hours: 6, points: 1 },
+            { membershipId: "m-ben", hours: 4, points: 0.5 },
+          ],
+        },
+        shares: {
+          create: [
+            { membershipId: "m-sam", amountCents: 7500 },
+            { membershipId: "m-ben", amountCents: 2500 },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+  });
+
+  it("saves shares that sum to the total exactly", async () => {
+    await approve("100.01", [
+      { membershipId: "m-sam", hours: "3" },
+      { membershipId: "m-ben", hours: "3" },
+    ]);
+
+    const { shares } = mocks.createShift.mock.calls[0][0].data;
+    const sum = shares.create.reduce(
+      (acc: number, s: { amountCents: number }) => acc + s.amountCents,
+      0,
+    );
+    expect(sum).toBe(10001);
+  });
+
+  it("recomputes the split on the server and ignores amounts, points or users sent by the client", async () => {
+    const form = shiftForm("100.00", SAM_AND_BEN);
+    form.set("entries.0.cents", "999999");
+    form.set("entries.0.points", "10");
+    form.set("createdById", "u-someone-else");
+
+    await approveShift({ status: "idle" }, form);
+
+    const { data } = mocks.createShift.mock.calls[0][0];
+    expect(data.createdById).toBe("u-mgr");
+    expect(data.entries.create[0]).toEqual({ membershipId: "m-sam", hours: 6, points: 1 });
+    expect(data.shares.create[0]).toEqual({ membershipId: "m-sam", amountCents: 7500 });
+  });
+});

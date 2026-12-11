@@ -90,6 +90,12 @@ describe("shiftPreviewSchema (#24 AC1, AC2)", () => {
       );
     });
 
+    it("rejects hours with more than 2 decimals (stored as Decimal(5,2)) (#24 AC3)", () => {
+      expect(errorsFor(form("10", [row("m-sam", "1.234")]))).toEqual({
+        "entries.0.hours": "Hours can have at most 2 decimals",
+      });
+    });
+
     it("rejects the same staff member twice on the later row", () => {
       const errors = errorsFor(
         form("10", [row("m-sam", "6"), row("m-ben", "4"), row("m-sam", "2")]),

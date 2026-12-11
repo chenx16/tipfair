@@ -6,10 +6,14 @@ import { ShiftPreviewForm } from "./ShiftPreviewForm";
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   listShiftRoster: vi.fn(),
+  createShift: vi.fn(),
 }));
 
 vi.mock("@/server/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/server/shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
+vi.mock("@/server/prisma", () => ({
+  getPrisma: () => ({ shift: { create: mocks.createShift } }),
+}));
 
 const ROSTER: RosterMember[] = [
   { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
@@ -20,6 +24,8 @@ const ROSTER: RosterMember[] = [
 beforeEach(() => {
   mocks.requireRole.mockReset();
   mocks.listShiftRoster.mockReset();
+  mocks.createShift.mockReset();
+  mocks.createShift.mockResolvedValue({ id: "shift-1" });
   mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "venue-a", role: "MANAGER" });
   mocks.listShiftRoster.mockResolvedValue(ROSTER);
 });
@@ -152,6 +158,53 @@ describe("ShiftPreviewForm (#24)", () => {
       expect(within(table).queryByText("Cy")).not.toBeInTheDocument();
       expect(within(table).getByRole("row", { name: /Sam Server/ })).toHaveTextContent("$60.00");
       expect(within(table).getByRole("row", { name: /Ben Busser/ })).toHaveTextContent("$30.00");
+    });
+  });
+
+  describe("approve (AC3)", () => {
+    function approveButton(): HTMLElement | null {
+      return screen.queryByRole("button", { name: "Approve split" });
+    }
+
+    it("offers Approve only after a valid preview", async () => {
+      renderForm();
+      expect(approveButton()).not.toBeInTheDocument();
+
+      fillSamAndBen();
+      submit();
+
+      await screen.findByRole("table", { name: "Split preview" });
+      expect(approveButton()).toBeInTheDocument();
+    });
+
+    it("approves exactly the previewed values, even if the form was edited afterwards", async () => {
+      renderForm();
+      fillSamAndBen();
+      submit();
+      await screen.findByRole("table", { name: "Split preview" });
+      change("Total tips ($)", "999.00");
+
+      fireEvent.click(approveButton()!);
+
+      expect(await screen.findByRole("status")).toHaveTextContent(
+        "Shift approved. Staff can now see their shares.",
+      );
+      expect(mocks.createShift).toHaveBeenCalledTimes(1);
+      expect(mocks.createShift.mock.calls[0][0].data.totalCents).toBe(10000);
+      expect(approveButton()).not.toBeInTheDocument();
+    });
+
+    it("shows the error when approving is refused", async () => {
+      renderForm();
+      fillSamAndBen();
+      submit();
+      await screen.findByRole("table", { name: "Split preview" });
+      mocks.requireRole.mockRejectedValue(new Error("Forbidden"));
+
+      fireEvent.click(approveButton()!);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(/can't manage shifts/i);
+      expect(mocks.createShift).not.toHaveBeenCalled();
     });
   });
 

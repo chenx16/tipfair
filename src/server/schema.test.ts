@@ -108,6 +108,27 @@ describe("Auth.js adapter models (#18 AC1)", () => {
   });
 });
 
+describe("Invite model (#23 AC0)", () => {
+  it("stores a venue invite with an email, a role and an optional job role", () => {
+    expect(modelNames()).toContain("Invite");
+    expect(fieldType("Invite", "venueId")).toBe("String");
+    expect(fieldType("Invite", "email")).toBe("String");
+    expect(fieldType("Invite", "role")).toBe("MembershipRole");
+    expect(fieldType("Invite", "staffRoleId")).toBe("String");
+  });
+
+  it("keeps only a unique token hash, never the token itself", () => {
+    expect(blockBody("model", "Invite")).toMatch(/tokenHash\s+String\s+@unique/);
+    expect(fieldsOf("Invite").map((f) => f.name)).not.toContain("token");
+  });
+
+  it("expires, is single-use and records who invited", () => {
+    expect(fieldType("Invite", "expiresAt")).toBe("DateTime");
+    expect(fieldType("Invite", "acceptedAt")).toBe("DateTime");
+    expect(fieldType("Invite", "invitedById")).toBe("String");
+  });
+});
+
 describe("prisma schema money fields (AC2)", () => {
   const allFields = (): Array<Field & { model: string }> =>
     modelNames().flatMap((model) => fieldsOf(model).map((f) => ({ ...f, model })));

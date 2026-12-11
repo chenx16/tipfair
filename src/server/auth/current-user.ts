@@ -13,6 +13,15 @@ export interface CurrentUser {
 const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"];
 
 /**
+ * Whether the request carries an Auth.js session cookie, for pages that show a sign-in prompt
+ * instead of redirecting (e.g. an invite link). It proves nothing: call requireUser() for data.
+ */
+export async function hasSessionCookie(): Promise<boolean> {
+  const jar = await cookies();
+  return SESSION_COOKIES.some((name) => jar.has(name));
+}
+
+/**
  * For protected pages and data functions: returns the signed-in user, or redirects to the
  * sign-in page (/). Cached per request, so several callers share one session lookup.
  *
@@ -22,8 +31,7 @@ const SESSION_COOKIES = ["authjs.session-token", "__Secure-authjs.session-token"
  * needs because Auth.js uses crypto before reading the cookie.
  */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
-  const jar = await cookies();
-  if (!SESSION_COOKIES.some((name) => jar.has(name))) redirect("/");
+  if (!(await hasSessionCookie())) redirect("/");
 
   const session = await auth();
   const user = session?.user;

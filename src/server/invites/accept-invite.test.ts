@@ -42,6 +42,7 @@ const INVITE = {
   staffRoleId: "sr-server",
   expiresAt: new Date("2026-12-18T12:00:00Z"),
   acceptedAt: null,
+  venue: { name: "Corner Café" },
 };
 
 const accept = (token = TOKEN) => acceptInvite(token, initialAcceptInviteState, new FormData());

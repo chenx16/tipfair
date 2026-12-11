@@ -13,8 +13,8 @@ import type { PreviewRow, PreviewState } from "./shift-preview-state";
 /**
  * Validates a shift's tips and hours and previews the split. Persists nothing.
  *
- * TODO(auth): require the caller to be a MANAGER of the venue once Auth.js lands
- * (PRD security Definition of Done). There is no auth in the app yet.
+ * TODO(S1-8, #24): call `requireRole(venueId, ["OWNER", "MANAGER"])` first once the shift
+ * belongs to a venue. Until then it is allow-listed in src/server/server-guard.test.ts.
  */
 export async function previewShiftSplit(
   _prevState: PreviewState,

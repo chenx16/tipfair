@@ -135,7 +135,7 @@ The rule builder is deterministic and uses no AI: each block maps directly to ru
 5. Unit tests (written first) for block → rule conversion.
 
 ## Later Features (P3 sprints)
-- Auth + roles, venue setup and invites (Story 1; sign-in and the role guard are S1-2, #18)
+- Auth + roles, venue setup and invites (Story 1; sign-in and the role guard shipped in S1-2, #18)
 - Saved pooling rules per venue (Stories 2–3)
 - Shift approval, staff history view, audit log of corrections (Stories 4–8)
 - Rule builder with templates, plain-language sentence blocks and a live preview; the owner approves

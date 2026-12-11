@@ -75,6 +75,39 @@ describe("prisma schema models (AC1)", () => {
   });
 });
 
+describe("Auth.js adapter models (#18 AC1)", () => {
+  it("defines the Auth.js Account, Session and VerificationToken models", () => {
+    expect(modelNames()).toEqual(
+      expect.arrayContaining(["Account", "Session", "VerificationToken"]),
+    );
+  });
+
+  it("Account links a user to a provider account", () => {
+    for (const field of ["userId", "type", "provider", "providerAccountId"]) {
+      expect({ field, type: fieldType("Account", field) }).toEqual({ field, type: "String" });
+    }
+    expect(fieldType("Account", "expires_at")).toBe("Int");
+    expect(blockBody("model", "Account")).toMatch(/@@id\(\[provider, providerAccountId\]\)/);
+  });
+
+  it("Session stores a unique token, its user and an expiry", () => {
+    expect(fieldType("Session", "sessionToken")).toBe("String");
+    expect(blockBody("model", "Session")).toMatch(/sessionToken\s+String\s+@unique/);
+    expect(fieldType("Session", "userId")).toBe("String");
+    expect(fieldType("Session", "expires")).toBe("DateTime");
+  });
+
+  it("VerificationToken is keyed by identifier and token", () => {
+    expect(fieldType("VerificationToken", "expires")).toBe("DateTime");
+    expect(blockBody("model", "VerificationToken")).toMatch(/@@id\(\[identifier, token\]\)/);
+  });
+
+  it("User has accounts and sessions", () => {
+    expect(fieldType("User", "accounts")).toBe("Account");
+    expect(fieldType("User", "sessions")).toBe("Session");
+  });
+});
+
 describe("prisma schema money fields (AC2)", () => {
   const allFields = (): Array<Field & { model: string }> =>
     modelNames().flatMap((model) => fieldsOf(model).map((f) => ({ ...f, model })));

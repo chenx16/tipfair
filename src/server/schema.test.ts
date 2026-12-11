@@ -73,3 +73,33 @@ describe("prisma schema models (AC1)", () => {
     expect(fieldType("StaffRole", "points")).toBe("Decimal");
   });
 });
+
+describe("prisma schema money fields (AC2)", () => {
+  const allFields = (): Array<Field & { model: string }> =>
+    modelNames().flatMap((model) => fieldsOf(model).map((f) => ({ ...f, model })));
+
+  it("stores shift totals and shares as integer cents", () => {
+    expect(fieldType("Shift", "totalCents")).toBe("Int");
+    expect(fieldType("ShiftShare", "amountCents")).toBe("Int");
+  });
+
+  it("every *Cents field is Int", () => {
+    const centsFields = allFields().filter((f) => f.name.endsWith("Cents"));
+    expect(centsFields.length).toBeGreaterThan(0);
+    for (const f of centsFields) {
+      expect({ field: `${f.model}.${f.name}`, type: f.type }).toEqual({
+        field: `${f.model}.${f.name}`,
+        type: "Int",
+      });
+    }
+  });
+
+  it("has no Float fields and uses Decimal only for points and hours", () => {
+    const fractional = allFields()
+      .filter((f) => f.type === "Float" || f.type === "Decimal")
+      .map((f) => `${f.model}.${f.name}:${f.type}`);
+    expect(fractional.sort()).toEqual(
+      ["ShiftEntry.hours:Decimal", "ShiftEntry.points:Decimal", "StaffRole.points:Decimal"].sort(),
+    );
+  });
+});

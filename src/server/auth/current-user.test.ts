@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./auth", () => ({ auth: mocks.auth }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 
 beforeEach(() => {
   mocks.auth.mockReset();

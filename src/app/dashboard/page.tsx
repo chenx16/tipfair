@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { SignOutButton } from "@/components/SignOutButton";
+import { requireUser } from "@/server/auth/current-user";
+import { listMyVenues } from "@/server/venues/my-venues";
+
+export const metadata: Metadata = {
+  title: "Dashboard · TipFair",
+};
+
+export default function DashboardPage() {
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
+      <Suspense fallback={<p className="text-zinc-500">Loading your dashboard…</p>}>
+        <Dashboard />
+      </Suspense>
+    </main>
+  );
+}
+
+/** Reads the session, so it streams in behind the Suspense boundary (Cache Components). */
+async function Dashboard() {
+  const user = await requireUser();
+  const venues = await listMyVenues();
+
+  return (
+    <>
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <p className="text-zinc-600 dark:text-zinc-400">
+            Signed in as {user.name ?? user.email ?? "you"}
+          </p>
+        </div>
+        <SignOutButton />
+      </header>
+      <section aria-labelledby="venues-heading" className="flex flex-col gap-2">
+        <h2 id="venues-heading" className="text-lg font-medium">
+          Your venues
+        </h2>
+        {venues.length === 0 ? (
+          <p className="text-zinc-600 dark:text-zinc-400">
+            You are not a member of any venue yet. Ask an owner for an invite.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {venues.map((venue) => (
+              <li key={venue.venueId}>
+                {venue.venueName} <span className="text-zinc-500">· {venue.role}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

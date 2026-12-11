@@ -53,3 +53,25 @@ Blocked edit to protected file 'package-lock.json': package-lock.json is generat
 $ echo '{"tool_name":"Edit","tool_input":{"file_path":"src/lib/split/split.ts"}}' | .claude/hooks/protect-files.sh
 [exit 0]
 
+## 3. Stop -> .claude/hooks/run-tests.sh
+# Passing suite: the hook stays silent and Claude may stop.
+
+$ echo '{"stop_hook_active":false}' | .claude/hooks/run-tests.sh
+[exit 0]
+
+# Add a deliberately failing test (removed afterwards):
+$ printf 'it("hook demo", () => { expect(1 + 1).toBe(3); });\n' > src/hook-demo.test.ts
+[exit 0]
+
+# Failing suite: the hook returns decision=block with the failures, so Claude keeps working.
+$ echo '{"stop_hook_active":false}' | .claude/hooks/run-tests.sh | jq .
+{
+  "decision": "block",
+  "reason": "npm test failed. Fix the failing tests before finishing (do not edit a test unless it is wrong):\n   × hook demo 18ms\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯\n FAIL  src/hook-demo.test.ts > hook demo\nAssertionError: expected 2 to be 3 // Object.is equality\n- Expected\n+ Received\n Test Files  1 failed | 14 passed (15)\n      Tests  1 failed | 174 passed (175)"
+}
+[exit 0]
+
+# Loop guard: if Claude is already continuing because of this hook, it is allowed to stop.
+$ echo '{"stop_hook_active":true}' | .claude/hooks/run-tests.sh
+[exit 0]
+

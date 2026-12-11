@@ -104,3 +104,24 @@ $ git log --oneline -1 --format=%s
 chore(claude): add Stop hook that runs npm test and reports failures #21
 [exit 0]
 
+## 5. Live Claude Code session (hooks loaded from .claude/settings.json)
+
+PreToolUse: Claude called Write on prisma/migrations/hooktest/migration.sql:
+  PreToolUse:Write hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/protect-files.sh]:
+  Blocked edit to protected file 'prisma/migrations/hooktest/migration.sql': Prisma migrations
+  are immutable; create a new migration with prisma migrate.
+  -> the file was not created.
+
+(A Write to .env.hooktest was already refused by the older permissions rule Read(./.env.*),
+ before the hook ran; the .env* case of the hook is shown in section 2.)
+
+PostToolUse: Claude called Write on src/hook-live-demo.ts with
+  export const   total = 100
+  let cents: number = total*100;export const shown=cents
+Claude Code reported "PostToolUse hook modified src/hook-live-demo.ts after your edit"; the file then read
+  export const total = 100;
+  const cents: number = total * 100;
+  export const shown = cents;
+(the demo file was then deleted)
+
+Stop: runs at the end of every Claude turn; see section 3 for the failing-test case.

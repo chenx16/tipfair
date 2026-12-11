@@ -13,7 +13,20 @@ export interface RosterMember {
 
 /** The venue's STAFF members for the shift form. OWNER or MANAGER only. */
 export async function listShiftRoster(venueId: string): Promise<RosterMember[]> {
-  await requireRole(venueId, ["OWNER", "MANAGER"]);
-  void getPrisma;
-  return [];
+  const membership = await requireRole(venueId, ["OWNER", "MANAGER"]);
+  const staff = await getPrisma().membership.findMany({
+    where: { venueId: membership.venueId, role: "STAFF" },
+    select: {
+      id: true,
+      user: { select: { name: true, email: true } },
+      staffRole: { select: { name: true, points: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return staff.map((member) => ({
+    membershipId: member.id,
+    name: member.user.name ?? member.user.email,
+    staffRoleName: member.staffRole?.name ?? null,
+    points: member.staffRole ? member.staffRole.points.toNumber() : 1,
+  }));
 }

@@ -1,0 +1,12 @@
+name: Setup Node and dependencies
+description: Install Node from .nvmrc and run npm ci (postinstall runs prisma generate, which needs no database).
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - name: Install dependencies
+      shell: bash
+      run: npm ci

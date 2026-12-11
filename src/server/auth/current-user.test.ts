@@ -4,6 +4,7 @@ import { requireUser } from "./current-user";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
+  cookieNames: [] as string[],
   redirect: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
@@ -12,10 +13,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./auth", () => ({ auth: mocks.auth }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ has: (name: string) => mocks.cookieNames.includes(name) }),
+}));
 
 beforeEach(() => {
   mocks.auth.mockReset();
   mocks.redirect.mockClear();
+  mocks.cookieNames = ["authjs.session-token"];
 });
 
 describe("requireUser for protected pages (#18 AC4)", () => {
@@ -44,5 +49,19 @@ describe("requireUser for protected pages (#18 AC4)", () => {
       email: "ana@example.com",
     });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("redirects without calling Auth.js when there is no session cookie", async () => {
+    mocks.cookieNames = [];
+
+    await expect(requireUser()).rejects.toThrow("NEXT_REDIRECT /");
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("reads the session when the secure (HTTPS) session cookie is set", async () => {
+    mocks.cookieNames = ["__Secure-authjs.session-token"];
+    mocks.auth.mockResolvedValue({ user: { id: "u-1" }, expires: "2027-01-01" });
+
+    await expect(requireUser()).resolves.toMatchObject({ id: "u-1" });
   });
 });

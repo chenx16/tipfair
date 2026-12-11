@@ -13,13 +13,31 @@ export interface ShiftSplitInput {
   entries: ShiftSplitEntry[];
 }
 
+/** A split problem the manager can fix. Its message is fixed text, safe to show. */
+export class ShiftSplitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShiftSplitError";
+  }
+}
+
 /** Thrown when a submitted row is not one of the venue's STAFF members. */
-export class NotOnRosterError extends Error {
+export class NotOnRosterError extends ShiftSplitError {
   constructor() {
     super("Pick each staff member from this venue's staff list");
     this.name = "NotOnRosterError";
   }
 }
+
+/** Thrown when there are tips to split but no one has any weight (hours × points). */
+export class NoWeightError extends ShiftSplitError {
+  constructor() {
+    super("Every weight is zero: enter hours for at least one staff member");
+    this.name = "NoWeightError";
+  }
+}
+
+const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
 
 /**
  * Splits a shift by hours × role points. Points and names come from the venue's roster,
@@ -32,6 +50,8 @@ export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput
     if (!member) throw new NotOnRosterError();
     return { member, hours: entry.hours };
   });
+  const totalWeight = picked.reduce((acc, { member, hours }) => acc + hours * member.points, 0);
+  if (input.totalCents > 0 && totalWeight === 0) throw new NoWeightError();
 
   const shares = splitTips({
     totalCents: input.totalCents,
@@ -53,7 +73,10 @@ export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput
   }));
 }
 
-/** Split-engine and roster errors are safe to show: they name no ids or internals. */
+/**
+ * The message to show for a failed split. Only our own ShiftSplitError messages are shown;
+ * anything else (e.g. split-engine messages, which name staff ids) gets a generic message.
+ */
 export function splitErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Could not split the tips for this shift";
+  return error instanceof ShiftSplitError ? error.message : GENERIC_SPLIT_ERROR;
 }

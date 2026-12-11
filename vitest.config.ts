@@ -9,7 +9,13 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
-    coverage: { provider: "v8", include: ["src/**"], exclude: ["src/server/generated/**"] },
+    coverage: {
+      provider: "v8",
+      include: ["src/**"],
+      exclude: ["src/server/generated/**"],
+      // json-summary feeds the coverage table in the CI job summary.
+      reporter: ["text", "html", "json-summary"],
+    },
   },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

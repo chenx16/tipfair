@@ -55,11 +55,11 @@ export function createRequireRole<M extends GuardMembership>(
   deps: RoleGuardDeps<M>,
 ): RequireRole<M> {
   return async (venueId, roles) => {
+    const userId = await deps.getSessionUserId();
+    if (!userId) throw new NotSignedInError();
+
     const input = requireRoleInput.safeParse({ venueId, roles });
     if (!input.success) throw new ForbiddenError();
-
-    const userId = await deps.getSessionUserId();
-    if (!userId) throw new ForbiddenError();
 
     const membership = await deps.findMembership(userId, input.data.venueId);
     if (!membership || !input.data.roles.includes(membership.role)) {

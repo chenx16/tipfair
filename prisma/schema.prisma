@@ -1,0 +1,11 @@
+// TipFair data model. All money is integer cents (Int), never Float/Decimal dollars.
+// Connection URLs live in prisma.config.ts (CLI) and src/server/db.ts (app), read from env.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

@@ -3,7 +3,7 @@ import type { PreviewRow } from "@/server/shift-preview-state";
 const COLUMNS = ["name", "role", "hours", "tips"] as const;
 const LINE_END = "\r\n";
 /** Characters that make spreadsheets treat a cell as a formula. */
-const FORMULA_START = /^[=+\-@]/;
+const FORMULA_START = /^[=+\-@\t\r]/;
 const NEEDS_QUOTES = /[",\r\n]/;
 
 /** Converts preview rows to CSV with columns name, role, hours, tips (RFC 4180, CRLF). */

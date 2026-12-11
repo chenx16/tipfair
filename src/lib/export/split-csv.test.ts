@@ -63,5 +63,20 @@ describe("toSplitCsv", () => {
     ])("prefixes names that start with = + - @ with a quote: $name", ({ name, field }) => {
       expect(toSplitCsv([row({ name })])).toBe(`${HEADER}${field},STAFF,6,60.00\r\n`);
     });
+
+    // Names now come from staff members' own profiles (#24), so guard every formula start.
+    it.each([
+      { name: "\t=1+1", field: "'\t=1+1" },
+      { name: "\r=1+1", field: `"'\r=1+1"` },
+      {
+        name: '=HYPERLINK("http://x.test","pay")',
+        field: `"'=HYPERLINK(""http://x.test"",""pay"")"`,
+      },
+    ])(
+      "neutralises names starting with tab or CR, and roster-style formulas: $name",
+      ({ name, field }) => {
+        expect(toSplitCsv([row({ name })])).toBe(`${HEADER}${field},STAFF,6,60.00\r\n`);
+      },
+    );
   });
 });

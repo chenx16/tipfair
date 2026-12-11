@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-8). Keep this file current when
+Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7, S1-8). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -15,17 +15,14 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-6 `/create-pr` skill + `security-reviewer` agent | [#22](https://github.com/chenx16/tipfair/issues/22) | [#38](https://github.com/chenx16/tipfair/pull/38) |
 | S1-3 Deploy to Vercel (live at https://tipfair-brown.vercel.app; CI runs `prisma migrate deploy` before the production deploy) | [#19](https://github.com/chenx16/tipfair/issues/19) | see #19 |
 | S1-2 Auth.js Google sign-in (Prisma adapter, database sessions), `requireRole` / `requireUser` guards, landing page, protected `/dashboard`, `auth` migration | [#18](https://github.com/chenx16/tipfair/issues/18) | see #18 |
+| S1-7 Create venue (creator becomes OWNER, default job roles Server 1.0 / Busser 0.5 + HOURS_X_POINTS rule), owner-only invites by email (hashed single-use 7-day demo links, `Invite` model + `invites` migration), accept invite, owner-only MANAGER ↔ STAFF role changes (audited), members page for OWNER/MANAGER; signed-in e2e with a Postgres service in CI; `next-auth` pinned to `5.0.0-beta.32` | [#23](https://github.com/chenx16/tipfair/issues/23) | see #23 |
 | S1-8 Save a shift and approve its split: `/venues/[venueId]/shifts/new` (OWNER/MANAGER, staff picked from the venue roster, hours × StaffRole points, 1.0 if none), server-recomputed approve saving Shift/ShiftEntry/ShiftShare as APPROVED, "Your shares" on `/dashboard`; public `/shifts/preview` removed | [#24](https://github.com/chenx16/tipfair/issues/24) | see #24 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 
 ## Next — Xinlai, Sprint 1
 
-1. **S1-7 Create venue and invite users with roles — [#23](https://github.com/chenx16/tipfair/issues/23).**
-   Use `requireUser()` for "create venue" and `requireRole(venueId, ["OWNER"])` for invites and role changes.
-   Link from `/dashboard`.
-2. **S1-8 follow-up after S1-7 merges:** `e2e/approve-shift.spec.ts` signs in through a placeholder
-   `signInAs()` and its DB tests skip without `DATABASE_URL`. Swap in S1-7's seeded-session helper and
-   confirm the spec runs in CI.
+Sprint 1 stories S1-7 (#23) and S1-8 (#24) are done. Pick up Sprint 2 and the shared items below; the
+follow-ups at the end of this file are open for anyone.
 
 ## Sprint 2 — Qiong, from Sat Dec 12
 
@@ -52,6 +49,20 @@ Shared:
   production. Needs a careful human review (workflow PRs skip the Claude review).
 - Confirm the Vercel Preview environment uses a separate Neon branch, not the production database.
 
+- **S1-7 follow-ups:**
+  - Signed-in pages log `Route "...": Next.js encountered the unstable value crypto.getRandomValues() while
+    prerendering` (dev and `next start`), already on `/dashboard` before S1-7. Pages render fine. Likely Auth.js
+    or the pg SCRAM handshake running in the Cache Components runtime prefetch; try `await connection()` in
+    `requireUser()` before `auth()`.
+  - Invites cannot be revoked yet, and the pending-invites list refreshes only on reload (no `refresh()` after
+    `createInvite`).
+  - The member role form still shows the job-role select when MANAGER is chosen (the server drops it).
+  - `toFieldErrors` lives in `shift-preview-schema.ts`; move it to a shared validation module once S1-8 lands
+    (not moved in S1-7 to avoid conflicts with the parallel S1-8 branch).
+  - `prisma/seed.ts` still has its own copy of the default job roles; it could use
+    `src/server/venues/default-venue-setup.ts`.
+  - Workflow change (`ci.yml` e2e job: Postgres service, migrate + seed, generated `AUTH_SECRET`) needs a human
+    review: workflow PRs skip the Claude review.
 - S1-8 follow-ups: "Totals by role" now always shows one STAFF row (group by StaffRole name instead,
   e.g. with S2-1); the shift date defaults to today in UTC (venue time zones are not modelled); the
   e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and

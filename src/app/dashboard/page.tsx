@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { CreateVenueForm } from "@/components/CreateVenueForm";
 import { MySharesList } from "@/components/MySharesList";
 import { SignOutButton } from "@/components/SignOutButton";
 import { requireUser } from "@/server/auth/current-user";
@@ -43,7 +44,7 @@ async function Dashboard() {
         </h2>
         {venues.length === 0 ? (
           <p className="text-zinc-600 dark:text-zinc-400">
-            You are not a member of any venue yet. Ask an owner for an invite.
+            You are not a member of any venue yet. Create one below, or ask an owner for an invite.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
@@ -52,10 +53,19 @@ async function Dashboard() {
                 {venue.venueName} <span className="text-zinc-500">· {venue.role}</span>
                 {venue.role !== "STAFF" && (
                   <>
-                    {" "}
+                    {" · "}
+                    <Link
+                      href={`/venues/${venue.venueId}/members`}
+                      aria-label={`Members of ${venue.venueName}`}
+                      className="underline"
+                    >
+                      Members
+                    </Link>
+                    {" · "}
                     <Link
                       href={`/venues/${venue.venueId}/shifts/new`}
-                      className="text-sm underline"
+                      aria-label={`Enter a shift for ${venue.venueName}`}
+                      className="underline"
                     >
                       Enter a shift
                     </Link>
@@ -71,6 +81,15 @@ async function Dashboard() {
           Your shares
         </h2>
         <MySharesList shares={shares} />
+      </section>
+      <section aria-labelledby="create-venue-heading" className="flex flex-col gap-2">
+        <h2 id="create-venue-heading" className="text-lg font-medium">
+          Create a venue
+        </h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          You become its owner and can invite managers and staff.
+        </p>
+        <CreateVenueForm />
       </section>
     </>
   );

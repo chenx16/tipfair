@@ -45,6 +45,18 @@ describe("prisma migrations (AC3)", () => {
     }
   });
 
+  it("has an invites migration after auth that creates Invite (#23)", () => {
+    const folders = migrationFolders();
+    const invites = folders.find((name) => /^\d{14}_invites$/.test(name));
+    const auth = folders.find((name) => /^\d{14}_auth$/.test(name));
+    expect(invites).toBeDefined();
+    expect(invites! > auth!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, invites!, "migration.sql"), "utf8");
+    expect(sql).toContain('CREATE TABLE "Invite"');
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "Invite_tokenHash_key"/);
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

@@ -31,6 +31,7 @@ npx vitest run src/path/to/file.test.tsx   # run one test file
 npx vitest run -t "test name"              # run tests matching a name
 
 npm run test:e2e       # Playwright e2e tests in e2e/ (reuses a running dev server, else starts one)
+                       # signed-in specs skip unless DATABASE_URL is exported (a local DB, never Neon)
 ```
 
 ## Tech Stack
@@ -39,7 +40,7 @@ Installed now:
 - Next.js 16 (App Router under `src/app/`) + React 19 + TypeScript (strict mode)
 - Tailwind CSS v4
 - Zod 4 for input validation
-- **Auth.js v5** (`next-auth@5` beta) with Google sign-in, the `@auth/prisma-adapter` and **database
+- **Auth.js v5** (`next-auth`, pinned to exactly `5.0.0-beta.32`: betas can break between releases) with Google sign-in, the `@auth/prisma-adapter` and **database
   sessions** (`Account`, `Session`, `VerificationToken` tables). Config: `src/server/auth/auth-config.ts`;
   instance (`auth`, `signIn`, `signOut`, `handlers`): `src/server/auth/auth.ts`; endpoints:
   `src/app/api/auth/[...nextauth]/route.ts`. Env: `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`.
@@ -55,7 +56,7 @@ Ask before adding any other dependency.
 
 Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
-  4 Playwright e2e, 5 `npm audit --audit-level=high` (5b Gitleaks secret scan), 6 Claude PR review
+  4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan), 6 Claude PR review
   (advisory), 7 Vercel preview deploy (PRs), 8 Vercel production deploy (`main`). Both deploys wait for
   stages 1–5 and the secret scan.
 - **Claude Code hooks** and the **Gitleaks** pre-commit hook (see Non-obvious Configuration).
@@ -67,10 +68,14 @@ Tooling:
 Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager
 shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
-ShiftEntry, ShiftShare, AuditLog, plus the Auth.js Account, Session, VerificationToken), migrations
-(`init`, `auth`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
+(`init`, `auth`, `invites`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
-`/dashboard` is the first protected page (your venues and roles, your approved shares, sign out).
+`/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
+invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
+HOURS_X_POINTS rule (`src/server/venues/`); `/venues/[venueId]/members` is for OWNER/MANAGER (STAFF see
+"Not allowed"), where the OWNER invites by email (demo link, no email sent) and switches members between
+MANAGER and STAFF (audited); `/invites/[token]` accepts an invite (`src/server/invites/`).
 Shifts (S1-8): OWNER/MANAGER open `/venues/[venueId]/shifts/new`, pick STAFF members from the venue's
 roster (`src/server/shifts/shift-roster.ts`; points from their StaffRole, 1.0 if none), preview
 (`src/server/preview-shift-split.ts`) and approve (`src/server/shifts/approve-shift.ts`), which
@@ -90,6 +95,8 @@ date, the total and hours; names, points and cents are never taken from the clie
     `["OWNER", "MANAGER"]` when owners may also do it. Pure logic + tests in `role-guard.ts`.
   - `requireUser()` (`src/server/auth/current-user.ts`) is for protected pages and per-user data functions:
     returns the user or redirects to `/`.
+  - Only two actions use `requireUser()` instead of `requireRole`, because the caller has no membership yet:
+    `createVenue` and `acceptInvite`. Everything venue-scoped uses `requireRole` with an explicit list.
   - `src/server/server-guard.test.ts` fails if a server action, route handler or module that calls
     `getPrisma()` does not call one of them; exceptions go on its allow-list with a reason.
 - Validate every external input with a Zod schema at the server boundary.
@@ -130,6 +137,13 @@ docs/claude/      # CLAUDE.md imports (security, testing)
   CI applies them to production with `prisma migrate deploy` on merge to `main`.
 - **Tailwind is wired through a Turbopack loader rule** (`@tailwindcss/turbopack` on `*.css` in `next.config.ts`),
   not PostCSS — there is no `postcss.config`. Theme tokens live in `src/app/globals.css` via `@theme inline`.
+- **Signed-in e2e tests** (`e2e/venue-members.spec.ts`) cannot use Google sign-in: `e2e/helpers/session.ts`
+  adds an Auth.js `Session` row for a seeded user and sets the `authjs.session-token` cookie. The DB work runs
+  through `tsx e2e/helpers/db-task.ts` because Playwright loads specs as CommonJS and the generated Prisma 7
+  client is ESM-only. CI's e2e job runs a `postgres:17-alpine` service, `prisma migrate deploy` and the seed,
+  with a per-run `AUTH_SECRET` and `AUTH_TRUST_HOST=true`. Locally: start a throwaway Postgres, export
+  `DATABASE_URL`/`DIRECT_URL` (and `AUTH_SECRET`) in the shell so they win over `.env`, migrate + seed, and run
+  the dev server with the same env.
 - Vitest uses jsdom, `globals: true`, and loads jest-dom matchers in `vitest.setup.ts`. Only files matching
   `src/**/*.test.{ts,tsx}` are picked up, so colocate unit tests under `src/` (Playwright tests in `e2e/`
   are intentionally outside that glob).

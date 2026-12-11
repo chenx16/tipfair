@@ -34,6 +34,17 @@ describe("prisma migrations (AC3)", () => {
     }
   });
 
+  it("has an auth migration after init that creates Account, Session, VerificationToken (#18)", () => {
+    const auth = migrationFolders().find((name) => /^\d{14}_auth$/.test(name));
+    expect(auth).toBeDefined();
+    expect(auth! > migrationFolders()[0]).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, auth!, "migration.sql"), "utf8");
+    for (const table of ["Account", "Session", "VerificationToken"]) {
+      expect(sql).toContain(`CREATE TABLE "${table}"`);
+    }
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

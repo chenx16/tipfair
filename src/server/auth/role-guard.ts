@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { MembershipRole } from "../generated/prisma/enums";
 
 /** The fields of a Membership the guard needs. The real caller passes the Prisma row. */
@@ -33,10 +34,37 @@ export class ForbiddenError extends Error {
   }
 }
 
+/**
+ * venueId comes from the client (form data, params), so it is validated before any lookup.
+ * Ids are cuids or short slugs like the seed's "demo-venue".
+ */
+const requireRoleInput = z.object({
+  venueId: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z0-9_-]+$/),
+  roles: z.array(z.enum(MembershipRole)).min(1),
+});
+
+/**
+ * Builds `requireRole(venueId, roles)`: resolves to the caller's membership in the venue when its
+ * role is in `roles` (an exact list: OWNER does not imply MANAGER), and throws otherwise.
+ */
 export function createRequireRole<M extends GuardMembership>(
-  _deps: RoleGuardDeps<M>,
+  deps: RoleGuardDeps<M>,
 ): RequireRole<M> {
-  return async () => {
-    throw new Error("not implemented");
+  return async (venueId, roles) => {
+    const input = requireRoleInput.safeParse({ venueId, roles });
+    if (!input.success) throw new ForbiddenError();
+
+    const userId = await deps.getSessionUserId();
+    if (!userId) throw new ForbiddenError();
+
+    const membership = await deps.findMembership(userId, input.data.venueId);
+    if (!membership || !input.data.roles.includes(membership.role)) {
+      throw new ForbiddenError();
+    }
+    return membership;
   };
 }

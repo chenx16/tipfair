@@ -1,51 +1,48 @@
 "use server";
 
-import { splitTips, type Share } from "@/lib/split/split-tips";
 import {
   formDataToShiftInput,
   shiftPreviewSchema,
   toFieldErrors,
-  toSplitInput,
-  type ShiftPreview,
 } from "@/lib/validation/shift-preview-schema";
-import type { PreviewRow, PreviewState } from "./shift-preview-state";
+import { requireRole } from "./auth/require-role";
+import type { PreviewState } from "./shift-preview-state";
+import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shifts/shift-access";
+import { listShiftRoster } from "./shifts/shift-roster";
+import { computeShiftSplit } from "./shifts/shift-split";
 
 /**
- * Validates a shift's tips and hours and previews the split. Persists nothing.
- *
- * TODO(S1-8, #24): call `requireRole(venueId, ["OWNER", "MANAGER"])` first once the shift
- * belongs to a venue. Until then it is allow-listed in src/server/server-guard.test.ts.
+ * Previews a shift's split for the manager. Persists nothing.
+ * OWNER or MANAGER of the submitted venue only; names and points come from the venue's roster.
  */
 export async function previewShiftSplit(
   _prevState: PreviewState,
   formData: FormData,
 ): Promise<PreviewState> {
   const values = formDataToShiftInput(formData);
+
+  let venueId: string;
+  try {
+    venueId = (await requireRole(values.venueId, SHIFT_MANAGER_ROLES)).venueId;
+  } catch (error) {
+    return { status: "invalid", values, fieldErrors: {}, formError: accessErrorMessage(error) };
+  }
+
   const parsed = shiftPreviewSchema.safeParse(values);
   if (!parsed.success) {
     return { status: "invalid", values, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  let shares: Share[];
+  const roster = await listShiftRoster(venueId);
   try {
-    shares = splitTips(toSplitInput(parsed.data));
+    const rows = computeShiftSplit(roster, parsed.data);
+    return { status: "ok", values, totalCents: parsed.data.totalCents, rows };
   } catch (error) {
-    return { status: "invalid", values, fieldErrors: {}, formError: errorMessage(error) };
+    return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };
   }
-
-  return {
-    status: "ok",
-    values,
-    totalCents: parsed.data.totalCents,
-    rows: toPreviewRows(parsed.data, shares),
-  };
 }
 
-/** Pairs each validated entry with its share; the engine returns shares in input order. */
-function toPreviewRows(preview: ShiftPreview, shares: Share[]): PreviewRow[] {
-  return preview.entries.map((entry, i) => ({ ...entry, cents: shares[i].cents }));
-}
-
-function errorMessage(error: unknown): string {
+/** Split-engine and roster errors are safe to show: they name no ids or internals. */
+function splitErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Could not split the tips for this shift";
 }

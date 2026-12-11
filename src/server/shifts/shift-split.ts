@@ -8,9 +8,6 @@ export interface ShiftSplitEntry {
   hours: number;
 }
 
-/** A preview row tied to the membership that receives the share. */
-export type ShiftSplitRow = PreviewRow & { membershipId: string };
-
 export interface ShiftSplitInput {
   totalCents: number;
   entries: ShiftSplitEntry[];
@@ -28,7 +25,7 @@ export class NotOnRosterError extends Error {
  * Splits a shift by hours × role points. Points and names come from the venue's roster,
  * never from the client. Pure: no I/O.
  */
-export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput): ShiftSplitRow[] {
+export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput): PreviewRow[] {
   const byId = new Map(roster.map((member) => [member.membershipId, member]));
   const picked = input.entries.map((entry) => {
     const member = byId.get(entry.membershipId);

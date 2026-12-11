@@ -3,7 +3,15 @@ import type { PreviewRow } from "@/server/shift-preview-state";
 import { toSplitCsv } from "./split-csv";
 
 function row(values: Partial<PreviewRow> = {}): PreviewRow {
-  return { name: "Ana", role: "STAFF", hours: 6, points: 1, cents: 6000, ...values };
+  return {
+    membershipId: "m-ana",
+    name: "Ana",
+    role: "STAFF",
+    hours: 6,
+    points: 1,
+    cents: 6000,
+    ...values,
+  };
 }
 
 const HEADER = "name,role,hours,tips\r\n";

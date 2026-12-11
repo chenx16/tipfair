@@ -1,5 +1,6 @@
 import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
+import { SHIFT_MANAGER_ROLES } from "./shift-access";
 
 /** A STAFF member a manager can pick for a shift, with the points their job role carries. */
 export interface RosterMember {
@@ -13,7 +14,7 @@ export interface RosterMember {
 
 /** The venue's STAFF members for the shift form. OWNER or MANAGER only. */
 export async function listShiftRoster(venueId: string): Promise<RosterMember[]> {
-  const membership = await requireRole(venueId, ["OWNER", "MANAGER"]);
+  const membership = await requireRole(venueId, SHIFT_MANAGER_ROLES);
   const staff = await getPrisma().membership.findMany({
     where: { venueId: membership.venueId, role: "STAFF" },
     select: {

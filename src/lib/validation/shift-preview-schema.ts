@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { parseDollarsToCents } from "@/lib/money/money";
-import type { Role, SplitInput } from "@/lib/split/split-tips";
 
-const ROLES = ["STAFF", "MANAGER", "OWNER"] as const satisfies readonly Role[];
 const DOLLAR_AMOUNT = /^\d+(\.\d{1,2})?$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_TOTAL_CENTS = 100_000_000; // $1,000,000.00
 const MAX_HOURS = 24;
-const MAX_POINTS = 10;
-const ROW_FIELDS = ["name", "role", "hours", "points"] as const;
+const MIN_YEAR = 2000;
+const MAX_YEAR = 2100;
+const ROW_FIELDS = ["membershipId", "hours"] as const;
 const ROW_KEY = new RegExp(`^entries\\.(\\d+)\\.(${ROW_FIELDS.join("|")})$`);
 
 type RowField = (typeof ROW_FIELDS)[number];
@@ -18,6 +19,9 @@ export type ShiftRowValues = Record<RowField, string>;
 
 /** Raw string values of the whole form, as submitted. */
 export interface ShiftFormValues {
+  venueId: string;
+  /** YYYY-MM-DD. */
+  date: string;
   total: string;
   entries: ShiftRowValues[];
 }
@@ -29,46 +33,57 @@ const totalSchema = z
   .transform(parseDollarsToCents)
   .pipe(z.number().max(MAX_TOTAL_CENTS, "Total must be at most $1,000,000.00"));
 
-function numberField(label: string, max: number) {
-  return z
-    .string()
-    .trim()
-    .min(1, `${label} is required`)
-    .regex(NUMBER, `${label} must be a number`)
-    .transform(Number)
-    .pipe(
-      z.number().min(0, `${label} cannot be negative`).max(max, `${label} must be at most ${max}`),
-    );
-}
+const hoursSchema = z
+  .string()
+  .trim()
+  .min(1, "Hours is required")
+  .regex(NUMBER, "Hours must be a number")
+  .transform(Number)
+  .pipe(
+    z
+      .number()
+      .min(0, "Hours cannot be negative")
+      .max(MAX_HOURS, `Hours must be at most ${MAX_HOURS}`),
+  );
+
+/** A real calendar date, YYYY-MM-DD, between 2000 and 2100. */
+const dateSchema = z.string().refine(isPlausibleDate, "Enter the shift date");
 
 const entrySchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(60, "Name must be at most 60 characters"),
-  role: z.enum(ROLES, { error: "Choose a role" }),
-  hours: numberField("Hours", MAX_HOURS),
-  points: numberField("Points", MAX_POINTS),
+  membershipId: z.string().regex(ID, "Choose a staff member"),
+  hours: hoursSchema,
 });
 
-/** Validates a shift preview form and converts the total to integer cents. */
+/**
+ * Validates the shift form and converts the total to integer cents. Only ids and numbers
+ * come from the client: names and points are looked up on the server from the venue's roster.
+ */
 export const shiftPreviewSchema = z
   .object({
+    venueId: z.string().regex(ID, "Unknown venue"),
+    date: dateSchema,
     total: totalSchema,
     entries: z.array(entrySchema).min(1, "Add at least one staff member"),
   })
   .superRefine(({ entries }, ctx) => {
     const seen = new Set<string>();
     entries.forEach((entry, i) => {
-      const key = entry.name.toLowerCase();
-      if (seen.has(key)) {
+      if (seen.has(entry.membershipId)) {
         ctx.addIssue({
           code: "custom",
-          path: ["entries", i, "name"],
-          message: "Each name must be unique",
+          path: ["entries", i, "membershipId"],
+          message: "Each staff member can appear only once",
         });
       }
-      seen.add(key);
+      seen.add(entry.membershipId);
     });
   })
-  .transform(({ total, entries }) => ({ totalCents: total, entries }));
+  .transform(({ venueId, date, total, entries }) => ({
+    venueId,
+    date,
+    totalCents: total,
+    entries,
+  }));
 
 export type ShiftPreview = z.output<typeof shiftPreviewSchema>;
 
@@ -84,32 +99,33 @@ export function toFieldErrors(error: z.ZodError): Record<string, string> {
   return errors;
 }
 
-/** Rebuilds `{ total, entries }` from flat `entries.N.field` form keys, ordered by N. */
+/** Rebuilds the form values from flat `entries.N.field` keys, ordered by N. */
 export function formDataToShiftInput(formData: FormData): ShiftFormValues {
   const rows = new Map<number, ShiftRowValues>();
   for (const [key, value] of formData.entries()) {
     const match = ROW_KEY.exec(key);
     if (!match || typeof value !== "string") continue;
     const index = Number(match[1]);
-    const row = rows.get(index) ?? { name: "", role: "", hours: "", points: "" };
+    const row = rows.get(index) ?? { membershipId: "", hours: "" };
     row[match[2] as RowField] = value;
     rows.set(index, row);
   }
   const entries = [...rows.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
-  return { total: stringValue(formData.get("total")), entries };
+  return {
+    venueId: stringValue(formData.get("venueId")),
+    date: stringValue(formData.get("date")),
+    total: stringValue(formData.get("total")),
+    entries,
+  };
 }
 
-/** Converts a validated preview into split-engine input; the name is the staffId. */
-export function toSplitInput(preview: ShiftPreview): SplitInput {
-  return {
-    totalCents: preview.totalCents,
-    entries: preview.entries.map(({ name, role, hours, points }) => ({
-      staffId: name,
-      role,
-      hours,
-      points,
-    })),
-  };
+function isPlausibleDate(text: string): boolean {
+  const match = ISO_DATE.exec(text);
+  if (!match) return false;
+  const [year, month, day] = match.slice(1).map(Number);
+  if (year < MIN_YEAR || year > MAX_YEAR) return false;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 function stringValue(value: FormDataEntryValue | null): string {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { SignOutButton } from "@/components/SignOutButton";
 import { requireUser } from "@/server/auth/current-user";
@@ -47,6 +48,17 @@ async function Dashboard() {
             {venues.map((venue) => (
               <li key={venue.venueId}>
                 {venue.venueName} <span className="text-zinc-500">· {venue.role}</span>
+                {venue.role !== "STAFF" && (
+                  <>
+                    {" "}
+                    <Link
+                      href={`/venues/${venue.venueId}/shifts/new`}
+                      className="text-sm underline"
+                    >
+                      Enter a shift
+                    </Link>
+                  </>
+                )}
               </li>
             ))}
           </ul>

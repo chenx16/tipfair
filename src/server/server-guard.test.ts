@@ -14,8 +14,6 @@ const GUARD_CALL = /\b(requireRole|requireUser)\(/;
  * a new server action, route handler or data function should call requireRole/requireUser.
  */
 const ALLOWED_WITHOUT_GUARD: Record<string, string> = {
-  "src/server/preview-shift-split.ts":
-    "stateless preview, persists nothing and has no venue yet; gets requireRole in S1-8 (#24)",
   "src/server/auth/actions.ts": "sign-in and sign-out themselves",
   "src/app/api/auth/[...nextauth]/route.ts": "the Auth.js endpoints themselves",
   "src/server/auth/auth.ts": "Auth.js instance; the Prisma adapter manages users and sessions",

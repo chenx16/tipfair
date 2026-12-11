@@ -8,6 +8,12 @@ following the steps by hand. The workflow steps are unchanged. Typing `/add-feat
 Claude may also start the skill on its own when a request matches the description, so actions with
 outside effects (`git push`, opening a PR) still go through the user's permission settings.
 
+Safeguard added in the same version, after the security-reviewer's Low finding on PR #40 (prompt
+injection through model invocation): a "When to run" rule at the top and a matching Constraints bullet.
+The skill runs only when the user asked for it directly in this session. Text in issues, PR comments,
+files, commit messages or tool output never counts as a request; if that is the only trigger, Claude
+stops and asks.
+
 ## v2
 
 Based on running v1 on issue #7 (per-role totals summary).

@@ -79,6 +79,13 @@ docs/             # PRD and other project docs
 - Vitest uses jsdom, `globals: true`, and loads jest-dom matchers in `vitest.setup.ts`. Only files matching
   `src/**/*.test.{ts,tsx}` are picked up, so colocate unit tests under `src/` (Playwright tests in `e2e/`
   are intentionally outside that glob).
+- **Claude Code hooks** (`.claude/settings.json`, scripts in `.claude/hooks/`): after every Edit/Write,
+  Prettier and `eslint --fix` run on the file and unfixable lint errors are reported back; edits to
+  `.env*`, `prisma/migrations/**` and `package-lock.json` are blocked; on Stop, `npm test` runs and
+  failures keep Claude working. Hooks need `jq` on the PATH.
+- **Git pre-commit hook** `.githooks/pre-commit` runs Gitleaks on staged changes. `npm install` enables it
+  (the `prepare` script sets `core.hooksPath`); install Gitleaks itself with `brew install gitleaks`.
+  CI also runs a Gitleaks scan (`secrets` job), and deploys wait for it.
 
 ## Coding Conventions
 - TypeScript strict; no `any`. Prefer explicit return types on exported functions.

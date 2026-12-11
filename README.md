@@ -1,24 +1,41 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TipFair
 
-## Getting Started
+Split pooled tips fairly and transparently for small restaurants and cafés. Product requirements:
+[docs/PRD.md](docs/PRD.md). Current project status and what to pick up next:
+[docs/HANDOFF.md](docs/HANDOFF.md).
 
-First, run the development server:
+## Getting started
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+**Production:** https://tipfair-brown.vercel.app (current feature page:
+[/shifts/preview](https://tipfair-brown.vercel.app/shifts/preview))
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Prerequisites (in this order)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Node 24** — run `nvm use` in the repo root (version comes from `.nvmrc`).
+2. **npm 11.19.1** — `npm install -g npm@11.19.1`. Older npm versions drop the Linux-only packages from
+   `package-lock.json`, which breaks CI. Never commit a lockfile change you didn't intend.
+3. **Gitleaks** — `brew install gitleaks` **before** `npm install`. `npm install` enables the
+   pre-commit hook, and the hook refuses every commit if Gitleaks is missing.
+4. `npm install`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Local setup
+
+1. Copy `.env.example` to `.env` and ask Xinlai for `DATABASE_URL` and `DIRECT_URL`. (The `AUTH_*`
+   variables arrive with S1-2.) Never commit `.env`.
+2. Seed the database: `npx prisma db seed`
+3. Start the dev server: `npm run dev` → http://localhost:3000
+
+### Workflow
+
+- One branch (or git worktree) per issue, e.g. `feat/18-auth-roles`. Never commit to `main`.
+- Build with `/add-feature` in Claude Code.
+- Open PRs with `/create-pr`: it runs the `security-reviewer` agent and fills in the AI disclosure.
+- CI has 8 stages (lint, typecheck, unit + coverage, e2e, audit, secret scan, Claude review, deploy).
+  Production deploys when a PR merges to `main`.
+- The Claude PR review is skipped on any PR that changes `.github/workflows/ci.yml` (the action only
+  runs when the workflow file matches `main`), so those PRs need a careful human review.
+
+See [CLAUDE.md](CLAUDE.md) for commands, architecture rules and coding conventions.
 
 ## Learn More
 

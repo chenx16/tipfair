@@ -10,6 +10,8 @@ Product requirements and acceptance criteria: @docs/PRD.md
 
 Next.js version rules (read before writing any Next-specific code): @AGENTS.md
 
+Current status and what to pick up next (read at the start of every session): @docs/HANDOFF.md
+
 ## Commands
 
 ```bash

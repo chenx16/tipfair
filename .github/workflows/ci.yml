@@ -88,6 +88,23 @@ jobs:
           node-version-file: .nvmrc
       - run: npm audit --audit-level=high
 
+  # Stage 5b: secret scan over the full history of the pushed commits.
+  # gitleaks-action needs a license only for organization-owned repos.
+  secrets:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # the action lists the PR's commits
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_COMMENTS: false
+
   # Stage 6: AI review comment. Advisory only; deploys do not wait for it.
   # Skipped for drafts and for forks/Dependabot, which get no secrets.
   ai-review:
@@ -135,14 +152,14 @@ jobs:
           claude_args: |
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
 
-  # Stage 7: Vercel preview deploy for PRs from this repo, after stages 1-5 pass.
+  # Stage 7: Vercel preview deploy for PRs from this repo, after stages 1-5 (and the secret scan) pass.
   deploy-preview:
     name: Vercel preview deploy
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
-    needs: [lint, typecheck, unit, e2e, audit]
+    needs: [lint, typecheck, unit, e2e, audit, secrets]
     runs-on: ubuntu-latest
     environment:
       name: preview
@@ -176,11 +193,11 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
 
-  # Stage 8: Vercel production deploy on push to main, after stages 1-5 pass.
+  # Stage 8: Vercel production deploy on push to main, after stages 1-5 (and the secret scan) pass.
   deploy-production:
     name: Vercel production deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, typecheck, unit, e2e, audit]
+    needs: [lint, typecheck, unit, e2e, audit, secrets]
     runs-on: ubuntu-latest
     concurrency:
       group: deploy-production

@@ -2,10 +2,9 @@
 name: create-pr
 description: Open a TipFair pull request for the current branch with a linked issue, summary, test plan, C.L.E.A.R. self-check and a filled-in AI disclosure block (including the "Human review" line, written from what the user actually did in this session). Use when asked to open, create or raise a PR in TipFair.
 argument-hint: "[issue number, e.g. 22]  (defaults to the number in the branch name)"
-disable-model-invocation: true
 ---
 
-# /create-pr (v2)
+# /create-pr (v2.1)
 
 Input: **$ARGUMENTS**
 

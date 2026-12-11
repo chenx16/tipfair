@@ -2,10 +2,9 @@
 name: add-feature
 description: Add a new TipFair feature from a GitHub issue using the team's Explore → Plan → TDD (red-green-refactor) → Commit → PR workflow. Use when asked to add, build, or implement a feature or GitHub issue in TipFair.
 argument-hint: "<issue number, e.g. 12>  or  <short feature description>"
-disable-model-invocation: true
 ---
 
-# /add-feature (v2)
+# /add-feature (v2.1)
 
 Input: **$ARGUMENTS**
 

@@ -1,5 +1,13 @@
 # /create-pr skill — changelog
 
+## v2.1
+
+Removed `disable-model-invocation: true` from the frontmatter, so Claude can invoke `/create-pr` itself
+through the Skill tool (for example, to open the PR at the end of a task the user asked for) instead of
+following the steps by hand. The workflow steps are unchanged. Typing `/create-pr` still works as before.
+Claude may also start the skill on its own when a request matches the description, so actions with
+outside effects (`git push`, opening a PR) still go through the user's permission settings.
+
 ## v2
 
 Based on the reviews on PR #38: the security-reviewer reports (Low #2 in both runs) and the Claude Code review comment.

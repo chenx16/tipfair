@@ -8,6 +8,7 @@ const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_TOTAL_CENTS = 100_000_000; // $1,000,000.00
 const MAX_HOURS = 24;
+const MAX_ENTRIES = 100;
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 const ROW_FIELDS = ["membershipId", "hours"] as const;
@@ -65,7 +66,10 @@ export const shiftPreviewSchema = z
     venueId: z.string().regex(ID, "Unknown venue"),
     date: dateSchema,
     total: totalSchema,
-    entries: z.array(entrySchema).min(1, "Add at least one staff member"),
+    entries: z
+      .array(entrySchema)
+      .min(1, "Add at least one staff member")
+      .max(MAX_ENTRIES, `A shift can have at most ${MAX_ENTRIES} staff members`),
   })
   .superRefine(({ entries }, ctx) => {
     const seen = new Set<string>();

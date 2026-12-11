@@ -39,6 +39,10 @@ Installed now:
 - Next.js 16 (App Router under `src/app/`) + React 19 + TypeScript (strict mode)
 - Tailwind CSS v4
 - Zod 4 for input validation
+- **Auth.js v5** (`next-auth@5` beta) with Google sign-in, the `@auth/prisma-adapter` and **database
+  sessions** (`Account`, `Session`, `VerificationToken` tables). Config: `src/server/auth/auth-config.ts`;
+  instance (`auth`, `signIn`, `signOut`, `handlers`): `src/server/auth/auth.ts`; endpoints:
+  `src/app/api/auth/[...nextauth]/route.ts`. Env: `AUTH_SECRET`, `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`.
 - PostgreSQL on Neon (free tier) + **Prisma 7** (`prisma-client` generator → `src/server/generated/prisma`,
   `@prisma/adapter-pg` driver adapter, CLI config in `prisma.config.ts`). The app uses the pooled
   `DATABASE_URL`; migrations use `DIRECT_URL`. Seed: `npx prisma db seed`.
@@ -47,8 +51,7 @@ Installed now:
 - Vercel hosting: https://tipfair-brown.vercel.app. Deploys run from GitHub Actions, not the Vercel Git
   integration: a preview deploy per PR, production on merge to `main` after `prisma migrate deploy`.
 
-Next (S1-2, #18): Auth.js (NextAuth v5) with Google sign-in, Prisma adapter, and the
-`requireRole(venueId, roles[])` server guard. Ask before adding any other dependency.
+Ask before adding any other dependency.
 
 Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
@@ -64,16 +67,25 @@ Tooling:
 Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager
 shift split preview at `/shifts/preview`, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
-ShiftEntry, ShiftShare, AuditLog), first migration, demo seed and Prisma client (`src/server/db.ts`) are
-in place, but no page reads or writes the database yet: the shift preview is still stateless. There is
-no sign-in yet (S1-2). See @docs/HANDOFF.md for what is next.
+ShiftEntry, ShiftShare, AuditLog, plus the Auth.js Account, Session, VerificationToken), migrations
+(`init`, `auth`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
+`/dashboard` is the first protected page (your venues and roles, sign out). The shift preview is still
+stateless and public until S1-8 (#24). See @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.
 - **The split engine is a pure function** in `src/lib/split/` with no database or framework imports.
   It is the most important code in the project and must stay fully unit-tested.
 - Database access happens only in `src/server/` (server actions and data functions). Components never import Prisma.
-- Role-based access (OWNER, MANAGER, STAFF) is checked on the server for every action, never only in the UI.
+- Role-based access (OWNER, MANAGER, STAFF) is checked on the server for every action, never only in the UI:
+  - `requireRole(venueId, roles)` (`src/server/auth/require-role.ts`) returns the caller's `Membership` or throws
+    `NotSignedInError` / `ForbiddenError`. The role list is **exact** (OWNER does not imply MANAGER): pass
+    `["OWNER", "MANAGER"]` when owners may also do it. Pure logic + tests in `role-guard.ts`.
+  - `requireUser()` (`src/server/auth/current-user.ts`) is for protected pages and per-user data functions:
+    returns the user or redirects to `/`.
+  - `src/server/server-guard.test.ts` fails if a server action, route handler or module that calls
+    `getPrisma()` does not call one of them; exceptions go on its allow-list with a reason.
 - Validate every external input with a Zod schema at the server boundary.
 
 ## Folder Structure
@@ -100,6 +112,16 @@ docs/claude/      # CLAUDE.md imports (security, testing)
 - `next.config.ts` enables **`cacheComponents`** and **`partialPrefetching`**. Cache Components changes
   data-fetching/caching semantics (dynamic-by-default, `"use cache"`, Suspense boundaries for uncached data) —
   read the relevant docs before adding data fetching or route segment config.
+- **Auth + Cache Components:** read the session only inside a `<Suspense>` boundary (see
+  `src/app/dashboard/page.tsx`). `requireUser()` reads `cookies()` first and skips Auth.js when there is no
+  session cookie; that makes the render request-time (Auth.js uses crypto before reading the cookie, which
+  prerendering rejects) and lets CI e2e run signed-out pages without `AUTH_SECRET` or `DATABASE_URL`.
+- **Auth.js is built lazily** (`NextAuth(() => buildAuthConfig(getPrisma()))`), so `next build` needs no
+  auth or database env vars. Our Prisma client is generated to a custom path, so `auth-config.ts` casts it
+  for `PrismaAdapter`.
+- **New migrations** can be generated offline: `npx prisma migrate diff --from-schema <old schema copy>
+  --to-schema prisma/schema.prisma --script > prisma/migrations/<UTC timestamp>_<name>/migration.sql`.
+  CI applies them to production with `prisma migrate deploy` on merge to `main`.
 - **Tailwind is wired through a Turbopack loader rule** (`@tailwindcss/turbopack` on `*.css` in `next.config.ts`),
   not PostCSS — there is no `postcss.config`. Theme tokens live in `src/app/globals.css` via `@theme inline`.
 - Vitest uses jsdom, `globals: true`, and loads jest-dom matchers in `vitest.setup.ts`. Only files matching

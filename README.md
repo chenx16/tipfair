@@ -20,8 +20,9 @@ Split pooled tips fairly and transparently for small restaurants and cafés. Pro
 
 ### Local setup
 
-1. Copy `.env.example` to `.env` and ask Xinlai for `DATABASE_URL` and `DIRECT_URL`. (The `AUTH_*`
-   variables arrive with S1-2.) Never commit `.env`.
+1. Copy `.env.example` to `.env` and ask Xinlai for `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`,
+   `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET`. Never commit `.env`. Google sign-in on localhost needs
+   `http://localhost:3000/api/auth/callback/google` in the OAuth client's authorized redirect URIs.
 2. Seed the database: `npx prisma db seed`
 3. Start the dev server: `npm run dev` → http://localhost:3000
 

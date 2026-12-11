@@ -77,5 +77,9 @@ Shared:
   `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
   duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
 
+- Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
+  `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise
+  name/email instead of deleting the row) before the first request.
+
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

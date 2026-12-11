@@ -17,23 +17,25 @@ export default function PrivacyPage() {
       <ul>
         <li>
           <strong>Google sign-in:</strong> we use your Google name and email address to sign you in
-          and show who you are to your venue. Google also sends a profile picture link and sign-in
-          tokens; our sign-in library stores them, but TipFair does not use them for anything else.
+          and show who you are to your venue. Google also sends your Google account ID, a profile
+          picture link and sign-in tokens; our sign-in library stores them to link your account, but
+          TipFair does not use them for anything else.
         </li>
         <li>
           <strong>What you enter:</strong> venues, memberships and roles, invites, shifts, hours,
           tip totals and the resulting shares, plus an audit log of changes.
         </li>
         <li>
-          <strong>Sessions:</strong> a cookie that keeps you signed in. We use no analytics or
-          advertising cookies.
+          <strong>Cookies:</strong> only the ones needed for sign-in and security (your session and
+          CSRF protection). We use no analytics or advertising cookies.
         </li>
       </ul>
 
       <h2>Where it is stored</h2>
       <p>
-        Data is stored in a PostgreSQL database hosted by Neon, and the app runs on Vercel. We do
-        not sell or share your data with anyone else.
+        Data is stored in a PostgreSQL database hosted by Neon, and the app runs on Vercel, which
+        keeps short-lived request logs (such as IP address and browser). We do not sell or share
+        your data with anyone else.
       </p>
 
       <h2>Who can see it</h2>

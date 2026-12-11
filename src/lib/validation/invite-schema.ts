@@ -1,7 +1,6 @@
 import { z } from "zod";
+import { jobRoleFor, requireJobRoleForStaff, roleFields } from "./member-role-schema";
 
-const INVITE_ROLES = ["MANAGER", "STAFF"] as const;
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_EMAIL = 254;
 const EMAIL_MESSAGE = "Enter a valid email address";
 
@@ -18,22 +17,13 @@ export const createInviteSchema = z
       .toLowerCase()
       .max(MAX_EMAIL, EMAIL_MESSAGE)
       .pipe(z.email({ error: EMAIL_MESSAGE })),
-    role: z.enum(INVITE_ROLES, { error: "Choose MANAGER or STAFF" }),
-    staffRoleId: z.string().nullable().optional(),
+    ...roleFields,
   })
-  .superRefine(({ role, staffRoleId }, ctx) => {
-    if (role === "STAFF" && !(staffRoleId && ID.test(staffRoleId))) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["staffRoleId"],
-        message: "Choose a job role for staff",
-      });
-    }
-  })
-  .transform(({ email, role, staffRoleId }) => ({
-    email,
-    role,
-    staffRoleId: role === "STAFF" ? (staffRoleId ?? null) : null,
+  .superRefine(requireJobRoleForStaff)
+  .transform((values) => ({
+    email: values.email,
+    role: values.role,
+    staffRoleId: jobRoleFor(values),
   }));
 
 export type CreateInviteInput = z.output<typeof createInviteSchema>;

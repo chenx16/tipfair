@@ -12,6 +12,10 @@ Next.js version rules (read before writing any Next-specific code): @AGENTS.md
 
 Current status and what to pick up next (read at the start of every session): @docs/HANDOFF.md
 
+Security rules (OWASP Top 10 mapped to TipFair, security Definition of Done): @docs/claude/security.md
+
+Testing rules (TDD red → green commits, Vitest/Playwright, coverage): @docs/claude/testing.md
+
 ## Commands
 
 ```bash
@@ -35,17 +39,34 @@ Installed now:
 - Next.js 16 (App Router under `src/app/`) + React 19 + TypeScript (strict mode)
 - Tailwind CSS v4
 - Zod 4 for input validation
+- PostgreSQL on Neon (free tier) + **Prisma 7** (`prisma-client` generator → `src/server/generated/prisma`,
+  `@prisma/adapter-pg` driver adapter, CLI config in `prisma.config.ts`). The app uses the pooled
+  `DATABASE_URL`; migrations use `DIRECT_URL`. Seed: `npx prisma db seed`.
 - Vitest 5 + React Testing Library (jsdom) for unit and integration tests
 - Playwright for end-to-end tests (`playwright.config.ts`, Chromium only)
+- Vercel hosting: https://tipfair-brown.vercel.app. Deploys run from GitHub Actions, not the Vercel Git
+  integration: a preview deploy per PR, production on merge to `main` after `prisma migrate deploy`.
 
-Planned (not installed yet — ask before adding, per the Do list):
-- PostgreSQL (Neon free tier) + Prisma ORM
-- Auth.js (NextAuth v5) with Google sign-in
-- Deployed on Vercel (preview deploy per PR, production on merge to main)
+Next (S1-2, #18): Auth.js (NextAuth v5) with Google sign-in, Prisma adapter, and the
+`requireRole(venueId, roles[])` server guard. Ask before adding any other dependency.
+
+Tooling:
+- **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
+  4 Playwright e2e, 5 `npm audit --audit-level=high` (5b Gitleaks secret scan), 6 Claude PR review
+  (advisory), 7 Vercel preview deploy (PRs), 8 Vercel production deploy (`main`). Both deploys wait for
+  stages 1–5 and the secret scan.
+- **Claude Code hooks** and the **Gitleaks** pre-commit hook (see Non-obvious Configuration).
+- **Skills:** `/add-feature` (Explore → Plan → TDD → Commit → PR) and `/create-pr` (PR with linked issue,
+  test plan, C.L.E.A.R. self-check, AI disclosure) in `.claude/skills/`. Both run only on a direct user request (by instruction in the skill, not enforced by tooling).
+- **Agent:** `security-reviewer` (`.claude/agents/`) reviews a diff for OWASP Top 10 issues; `/create-pr` runs it.
+- **MCP:** Playwright MCP server in `.mcp.json`.
 
 Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager
 shift split preview at `/shifts/preview`, with totals by role and CSV export (`src/lib/export/`).
-Unit tests are colocated under `src/`; e2e tests live in `e2e/`. No database, auth or persistence yet.
+The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
+ShiftEntry, ShiftShare, AuditLog), first migration, demo seed and Prisma client (`src/server/db.ts`) are
+in place, but no page reads or writes the database yet: the shift preview is still stateless. There is
+no sign-in yet (S1-2). See @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.
@@ -65,7 +86,10 @@ src/
   server/         # server actions and DB access
 prisma/           # schema and migrations
 e2e/              # Playwright tests
-docs/             # PRD and other project docs
+docs/             # PRD, HANDOFF, sprints, evidence
+docs/claude/      # CLAUDE.md imports (security, testing)
+.claude/          # settings + hooks, skills, agents
+.githooks/        # git pre-commit (Gitleaks)
 ```
 
 ## Non-obvious Configuration
@@ -98,21 +122,24 @@ docs/             # PRD and other project docs
   During TDD, mark the phase: `test(split): ... [red]`, `feat(split): ... [green]`, `refactor(split): ... [refactor]`.
 
 ## Testing Strategy
-- **TDD is required for business logic**: write a failing test, commit it, then write the minimum code to pass.
-- Unit tests sit next to the code: `foo.ts` → `foo.test.ts`.
-- Every split rule needs tests for: normal case, rounding leftovers, zero/empty input, invalid input.
-- Key invariant: the sum of all shares must always equal the total, to the cent.
-- Run `npm test` before every commit. Target 70%+ coverage.
+TDD is required for business logic. Full rules: @docs/claude/testing.md
+
+## Keeping This File Current
+Any PR that changes the stack, conventions, data model or security rules must update CLAUDE.md (or the
+imported `docs/claude/*.md`) **and** `docs/HANDOFF.md` in the same PR. Reviewers should reject a PR
+that leaves them stale.
 
 ## Do
 - Do read the relevant files and the PRD before changing code.
 - Do write or update tests in the same change as the code.
 - Do keep the split engine pure and deterministic (same input → same output).
 - Do ask before adding a new dependency.
+- Do update CLAUDE.md / `docs/claude/*.md` and `docs/HANDOFF.md` in the same PR when the stack, conventions,
+  data model or security rules change.
 
 ## Don't
 - Don't use floats for money.
-- Don't read or print `.env` files or any secrets.
+- Don't read or print `.env` files or any secrets (see @docs/claude/security.md).
 - Don't let MANAGER or OWNER roles receive a share of the tip pool (federal tip-pool rule).
 - Don't edit a test to make it pass unless the test itself is wrong — explain why first.
 - Don't commit directly to `main`; use a feature branch.

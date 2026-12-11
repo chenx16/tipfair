@@ -5,7 +5,7 @@ argument-hint: "[issue number, e.g. 22]  (defaults to the number in the branch n
 disable-model-invocation: true
 ---
 
-# /create-pr
+# /create-pr (v2)
 
 Input: **$ARGUMENTS**
 
@@ -120,15 +120,28 @@ Closes #<n> (<sprint id, e.g. S1-6, if the issue has one>)
 
 ## Step 7 — Post the security review
 
-Post the security-reviewer report from Step 4 as a PR comment, unchanged:
+1. Save the security-reviewer report from Step 4 to a scratchpad file, unchanged.
+2. **Scan it for secrets before posting.** This pattern matches the shapes of real secrets (keys,
+   tokens, connection strings, a long value assigned to a secret-like name), not the words "secret" or
+   "token" in the report's prose:
 
-```bash
-gh pr comment <pr-number> --body-file <report-file>
-```
+   ```bash
+   grep -nEi '(BEGIN [A-Z ]*PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|gh[ousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|postgres(ql)?://[^ :]+:[^ @]+@|(api[_-]?key|secret|token|password|passwd)["'"'"']?[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9_./+=-]{16,})' <report-file> | cut -c1-12
+   ```
+
+   - **If anything matches, stop. Do not post the comment.** Tell the user the line numbers (the `cut`
+     keeps only the line number and first few characters; never print a full match), and wait for them
+     to decide. Never edit the report to hide a match and then post it.
+   - If nothing matches (exit status 1), say "secrets scan: 0 matches" and continue.
+3. Post it as a PR comment:
+
+   ```bash
+   gh pr comment <pr-number> --body-file <report-file>
+   ```
 
 ## Step 8 — Report back
 
-Print the PR URL, the comment URL, the security verdict, and any check you could not run. **Never merge
+Print the PR URL, the comment URL, the security verdict, the secrets-scan result, and any check you could not run. **Never merge
 the PR**; the user merges it after CI is green.
 
 ## Constraints

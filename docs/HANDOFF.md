@@ -55,7 +55,8 @@ Shared:
 - S1-8 follow-ups: "Totals by role" now always shows one STAFF row (group by StaffRole name instead,
   e.g. with S2-1); the shift date defaults to today in UTC (venue time zones are not modelled); the
   e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and
-  `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet).
+  `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
+  duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

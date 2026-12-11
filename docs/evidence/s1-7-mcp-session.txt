@@ -1,0 +1,3155 @@
+▗ ▗   ▖ ▖  Claude Code v2.1.345
+           Opus 5.5 · Claude Enterprise
+ ▘▘   ▝▝   ~/tipfair-venue
+
+
+❯ /add-feature Issue #23 (S1-7, Story 1): create a venue and invite users with  
+roles. Acceptance criteria are in docs/sprints/issues.md under "S1-7". You own  
+this sprint's schema change: add an Invite model in a new migration (another    
+worktree is building S1-8 in parallel and won't touch the schema). Invites are  
+demo links, no email sending. Every server action uses requireRole with an      
+explicit role list. Also pin next-auth to its exact installed version. Once the 
+UI works, use the Playwright MCP server to open the new pages and check them,   
+and report what you saw. Follow CLAUDE.md, including CLAUDE.md and HANDOFF.md   
+updates. When done, use /create-pr to open the PR that closes #23, and merge it 
+with a merge commit once CI is green.                                           
+
+  Ran 6 shell commands (ctrl+o to expand)
+
+⏺ Still in Explore: the issue, schema, auth guards, dashboard, CI e2e job and
+  the other worktree are all read, and the feat/24 worktree looks low-risk for
+  conflicts. Before planning I still need answers to the open questions listed
+  below. · summary
+
+⏺ Answered Claude's questions:
+  ⎿  · AC5 needs an e2e test showing STAFF can't open owner/manager pages. The 
+     CI e2e job has no database or AUTH_SECRET, and Google sign-in can't be 
+     automated. How should the e2e test work? → Postgres in CI (Recommended)
+     · Who counts as an 'owner or manager page' for AC5? Right now there are no 
+     manager pages (S1-8 is building them in parallel), and /shifts/preview 
+     stays public until S1-8. → New members page only (Recommended)
+     · S1-8 needs STAFF members to have a job role with points (StaffRole). 
+     Should S1-7 set that up? → Seed defaults + pick on invite (Recommended)
+
+⏺ Got it: Postgres in CI, the members page is the gated page, and new venues get
+  default job roles. Next I'm checking the seed, the DB config and the CI setup
+  action so the plan is concrete.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Plan below. Per /add-feature I'll wait for your approval before writing any
+  code.
+
+  Plan — #23 S1-7 Create venue and invite users with roles
+
+  Design
+  - Invite model (new migration <ts>_invites): venueId, email, role 
+    (MembershipRole), staffRoleId?, tokenHash @unique, invitedById, expiresAt, 
+    acceptedAt?, createdAt. The token comes from crypto.randomBytes(32)
+    (base64url) and only its SHA-256 is stored. It expires after 7 days, can be
+    used once, and only by the invited email. The role comes from the stored
+    invite, never from the URL. The owner sees the demo link /invites/<token>
+    once, right after creating the invite.
+  - Guards: createInvite and changeMemberRole call requireRole(venueId, 
+    ["OWNER"]). getVenueMembers calls requireRole(venueId, ["OWNER", 
+    "MANAGER"]). Two actions can't use requireRole because the caller has no
+    membership yet: createVenue and acceptInvite. They use requireUser(), which
+    CLAUDE.md allows for per-user actions with no venue.
+  - Creating a venue runs one transaction: Venue + OWNER membership + default
+    StaffRoles (Server 1.0, Busser 0.5) + an HOURS_X_POINTS PoolingRule. STAFF
+    invites pick one of those job roles.
+  - Changing a role: MANAGER ↔ STAFF only. The membership is loaded with where: 
+    { id, venueId } (IDOR check). OWNER memberships can't be changed, and a
+    STAFF role needs a job role from the same venue. Each change writes an
+    AuditLog row.
+  - Pages: /dashboard gets a create-venue form and a "Members" link for
+    OWNER/MANAGER. /venues/[venueId]/members lists members; the invite form and
+    role controls are for OWNER only, and STAFF see a "Not allowed" page.
+    /invites/[token] accepts the invite. Signed-out visitors get a "Sign in with
+    Google" button that brings them back to the invite link; the token format
+    is checked with Zod before redirecting.
+  - CI e2e: add a postgres:17 service to the e2e job, then run prisma migrate 
+    deploy and the seed. AUTH_SECRET is generated per run with openssl rand, and
+    AUTH_TRUST_HOST=true is set. A Playwright helper adds a Session row for a
+    seeded user and sets the authjs.session-token cookie. Locally these specs
+    skip unless DATABASE_URL is exported; in CI they fail instead of skipping.
+  - next-auth: npm install --save-exact next-auth@5.0.0-beta.32, in its own
+    chore(deps) commit.
+
+  Acceptance criteria → tests
+
+  AC: AC0 Invite model + migration
+  Tests: src/server/schema.test.ts adds "Invite stores a token hash, role,
+    expiry, single-use"; src/server/migrations.test.ts adds "invites migration
+    creates Invite" (new tests only)
+  Fails first?: red
+  ────────────────────────────────────────
+  AC: AC1 Signed-in user creates a venue and becomes OWNER
+  Tests: src/server/venues/create-venue.test.ts: creates venue + OWNER
+    membership + default roles + rule; invalid name → field error, no write;
+    signed out → no write. src/lib/validation/venue-schema.test.ts
+  Fails first?: red
+  ────────────────────────────────────────
+  AC: AC2 Owner invites by email as MANAGER/STAFF, gets a link
+  Tests: src/server/invites/invite-token.test.ts (length, base64url, hash ≠
+    token, deterministic hash); src/lib/validation/invite-schema.test.ts
+    (email lowercased, OWNER rejected, STAFF needs job role);
+    src/server/invites/create-invite.test.ts (stores hash only, expires in 7d,
+    returns link, job role from another venue rejected, existing member
+    rejected); src/components/InviteForm.test.tsx (shows link and field
+    errors)
+  Fails first?: red
+  ────────────────────────────────────────
+  AC: AC3 Accepting creates a membership with that role
+  Tests: src/server/invites/invite-rules.test.ts (pure: expired, used, wrong
+    email, already member); src/server/invites/accept-invite.test.ts (creates
+    membership with invite's role + job role, marks used atomically, rejects a
+    reused token)
+  Fails first?: red
+  ────────────────────────────────────────
+  AC: AC4 Only OWNER invites / changes roles
+  Tests: create-invite.test.ts: MANAGER, STAFF, other venue, signed out
+    rejected, guard called with exactly ["OWNER"]. These pass once AC2 is
+    green, so they're guard tests.
+    src/server/venues/change-member-role.test.ts: same rejections, plus IDOR,
+    OWNER target, cross-venue job role, AuditLog written
+  Fails first?: guard / red
+  ────────────────────────────────────────
+  AC: AC5 STAFF can't open owner/manager pages
+  Tests: src/server/venues/venue-members.test.ts (guard ["OWNER","MANAGER"],
+    STAFF forbidden); e2e/venue-members.spec.ts: STAFF sees "Not allowed" with
+    no invite form; OWNER sees the form; owner invites → new user accepts →
+    dashboard shows the venue with role STAFF
+  Fails first?: red
+
+  Files: prisma/schema.prisma, prisma/migrations/<ts>_invites/, prisma/seed.ts
+  (reuse defaults if natural), src/lib/validation/{venue,invite}-schema.ts,
+  src/server/venues/{create-venue,change-member-role,venue-members,default-venue
+  -setup}.ts,
+  src/server/invites/{invite-token,invite-rules,create-invite,accept-invite}.ts,
+  src/server/auth/actions.ts (+ signInToAcceptInvite),
+  src/components/{CreateVenueForm,InviteForm,MemberRoleForm}.tsx,
+  src/app/dashboard/page.tsx, src/app/venues/[venueId]/members/page.tsx,
+  src/app/invites/[token]/page.tsx, e2e/helpers/session.ts,
+  e2e/venue-members.spec.ts, .github/workflows/ci.yml (e2e job only),
+  package.json + lock, CLAUDE.md, docs/HANDOFF.md, docs/claude/security.md.
+
+  Existing tests at risk: none expected. Invite adds no Decimal/Float fields,
+  e2e/auth.spec.ts only covers the landing page, and server-guard.test.ts will
+  find the new actions, all of which are guarded. No existing assertions will
+  change.
+
+  Out of scope: sending real email; revoking invites; transferring ownership;
+  editing job roles and points (S2-1); gating /shifts/preview (S1-8).
+
+  Checking it in the browser: I'll run the dev server on port 3100 against a
+  local Postgres. I'll set DATABASE_URL in the shell so .env and Neon aren't
+  used, seed it, add sessions with the same helper, then open the pages with
+  Playwright MCP as OWNER, STAFF and the invitee.
+
+  Do you approve this plan so I can start the TDD loop?
+
+✻ Baked for 2m 16s · done 1:46 AM
+
+❯ Approved. For the browser check: if no local Postgres is running, tell me     
+  before using anything else, and never point the dev server at the Neon        
+  database in .env.                                                             
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Answered Claude's questions:
+  ⎿  · There's no TipFair Postgres running locally. Port 5432 is taken by a 
+     Docker container from another project (<other-project-container>, 
+     postgres:17-alpine), and Homebrew's postgresql@14 service is in an error 
+     state. I won't touch either one. What should I use for the browser check? →
+     New Docker container (Recommended)
+
+⏺ Starting with the pin chore and AC0 (schema).
+
+  No result recorded for 1 call (ctrl+o to expand)
+  ⎿  $ npm install --save-exact next-auth@5.0.0-beta.32 2>&1 | tail -3 && git diff --stat && grep -n '"next-auth"' package.json package-lock.json | head
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Sorry, I pressed Esc by accident. Continue where you left off: re-run the     
+  next-auth pin install, then carry on with the approved plan.                  
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ AC0 red: schema + migration tests.
+
+⏺ Bash(python3 - <<'EOF'
+      p='src/server/schema.test.ts'…)
+  ⎿       × has an invites migration after auth that creates Invite (#23) 4
+     ms
+          × stores a venue invite with an email, a role and an optional job
+     … +13 lines (ctrl+o to expand)
+  ⎿  Updated src/server/migrations.test.ts +12
+      45      }
+      46    });
+      47 
+      48 +  it("has an invites migration after auth that creates Invite (
+         +#23)", () => {                                                 
+      49 +    const folders = migrationFolders();                        
+      50 +    const invites = folders.find((name) => /^\d{14}_invites$/.t
+         +est(name));                                                    
+      51 +    const auth = folders.find((name) => /^\d{14}_auth$/.test(na
+         +me));                                                          
+      52 +    expect(invites).toBeDefined();                             
+      53 +    expect(invites! > auth!).toBe(true);                       
+      54 +                                                               
+      55 +    const sql = readFileSync(join(MIGRATIONS_DIR, invites!, "mi
+         +gration.sql"), "utf8");                                        
+      56 +    expect(sql).toContain('CREATE TABLE "Invite"');            
+      57 +    expect(sql).toMatch(/CREATE UNIQUE INDEX "Invite_tokenHash_
+         +key"/);                                                        
+      58 +  });                                                          
+      59 +                                                               
+      60    it("migration lock file is for postgresql", () => {
+      61      const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml"
+          );
+      62      expect(existsSync(lockPath)).toBe(true);
+  ⎿  Updated src/server/schema.test.ts +21
+      108    });
+      109  });
+      110 
+      111 +describe("Invite model (#23 AC0)", () => {                    
+      112 +  it("stores a venue invite with an email, a role and an optio
+          +nal job role", () => {                                        
+      113 +    expect(modelNames()).toContain("Invite");                 
+      114 +    expect(fieldType("Invite", "venueId")).toBe("String");    
+      115 +    expect(fieldType("Invite", "email")).toBe("String");      
+      116 +    expect(fieldType("Invite", "role")).toBe("MembershipRole")
+          +;                                                             
+      117 +    expect(fieldType("Invite", "staffRoleId")).toBe("String");
+      118 +  });                                                         
+      119 +                                                              
+      120 +  it("keeps only a unique token hash, never the token itself",
+          + () => {                                                      
+      121 +    expect(blockBody("model", "Invite")).toMatch(/tokenHash\s+
+          +String\s+@unique/);                                           
+      122 +    expect(fieldsOf("Invite").map((f) => f.name)).not.toContai
+          +n("token");                                                   
+      123 +  });                                                         
+      124 +                                                              
+      125 +  it("expires, is single-use and records who invited", () => {
+      126 +    expect(fieldType("Invite", "expiresAt")).toBe("DateTime");
+      127 +    expect(fieldType("Invite", "acceptedAt")).toBe("DateTime")
+          +;                                                             
+      128 +    expect(fieldType("Invite", "invitedById")).toBe("String");
+      129 +  });                                                         
+      130 +});                                                           
+      131 +                                                              
+      132  describe("prisma schema money fields (AC2)", () => {
+      133    const allFields = (): Array<Field & { model: string }> =>
+      134      modelNames().flatMap((model) => fieldsOf(model).map((f) =>
+            ({ ...f, model })));
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Now the schema change.
+
+⏺ Bash(python3 - <<'EOF'
+      p='prisma/schema.prisma'…)
+  ⎿  The schema at prisma/schema.prisma is valid 🚀
+      prisma/schema.prisma | 25 +++++++++++++++++++++++++
+      1 file changed, 25 insertions(+)
+  ⎿  Updated prisma/schema.prisma +25
+      45    shiftsCreated  Shift[]      @relation("ShiftCreatedBy")
+      46    shiftsApproved Shift[]      @relation("ShiftApprovedBy")
+      47    auditLogs      AuditLog[]
+      48 +  invitesSent    Invite[]                                      
+      49  }
+      50 
+      51  // Auth.js Prisma adapter models (S1-2, #18). Field names follo
+          w the adapter, including the
+     ...
+      102    poolingRule PoolingRule?
+      103    shifts      Shift[]
+      104    auditLogs   AuditLog[]
+      105 +  invites     Invite[]                                        
+      106  }
+      107 
+      108  // A user's role in one venue. STAFF memberships carry a job r
+           ole (StaffRole) with points.
+     ...
+      125    @@index([venueId])
+      126  }
+      127 
+      128 +// An owner's invite to join a venue (S1-7, #23). Demo: the ow
+          +ner shares the link, no email is sent.                        
+      129 +// Only the SHA-256 of the token is stored. The invite expires
+          +, is single-use (acceptedAt) and                              
+      130 +// can be accepted only by a signed-in user with the invited e
+          +mail. The role comes from this row.                           
+      131 +model Invite {                                                
+      132 +  id          String         @id @default(cuid())             
+      133 +  venueId     String                                          
+      134 +  email       String                                          
+      135 +  role        MembershipRole                                  
+      136 +  staffRoleId String?                                         
+      137 +  tokenHash   String         @unique                          
+      138 +  invitedById String                                          
+      139 +  expiresAt   DateTime                                        
+      140 +  acceptedAt  DateTime?                                       
+      141 +  createdAt   DateTime       @default(now())                  
+      142 +                                                              
+      143 +  venue     Venue      @relation(fields: [venueId], references
+          +: [id], onDelete: Cascade)                                    
+      144 +  staffRole StaffRole? @relation(fields: [staffRoleId], refere
+          +nces: [id], onDelete: SetNull)                                
+      145 +  invitedBy User       @relation(fields: [invitedById], refere
+          +nces: [id])                                                   
+      146 +                                                              
+      147 +  @@index([venueId])                                          
+      148 +}                                                             
+      149 +                                                              
+      150  // A job role within a venue, e.g. Server 1.0, Busser 0.5.
+     … +9 lines (ctrl+o to expand)
+
+⏺ Bash(TS=$(date -u +%Y%m%d%H%M%S) && mkdir -p prisma/migrations/${TS}_invites
+      && npx prisma migrate diff --from-schema
+      /private/tmp/claude-501/s/226070420427/scratchp…)
+  ⎿  Loaded Prisma config from prisma.config.ts.
+
+     -- CreateTable
+     … +31 lines (ctrl+o to expand)
+  ⎿  Created prisma/migrations/20261211095142_invites/migration.sql +31
+       1 +-- CreateTable                                                 
+       2 +CREATE TABLE "Invite" (                                        
+       3 +    "id" TEXT NOT NULL,                                        
+       4 +    "venueId" TEXT NOT NULL,                                   
+       5 +    "email" TEXT NOT NULL,                                     
+       6 +    "role" "MembershipRole" NOT NULL,                          
+       7 +    "staffRoleId" TEXT,                                        
+       8 +    "tokenHash" TEXT NOT NULL,                                 
+       9 +    "invitedById" TEXT NOT NULL,                               
+      10 +    "expiresAt" TIMESTAMP(3) NOT NULL,                         
+      11 +    "acceptedAt" TIMESTAMP(3),                                 
+      12 +    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+         +,                                                              
+      13 +                                                               
+      14 +    CONSTRAINT "Invite_pkey" PRIMARY KEY ("id")                
+      15 +);                                                             
+      16 +                                                               
+      17 +-- CreateIndex                                                 
+      18 +CREATE UNIQUE INDEX "Invite_tokenHash_key" ON "Invite"("tokenHa
+         +sh");                                                          
+      19 +                                                               
+      20 +-- CreateIndex                                                 
+      21 +CREATE INDEX "Invite_venueId_idx" ON "Invite"("venueId");      
+      22 +                                                               
+      23 +-- AddForeignKey                                               
+      24 +ALTER TABLE "Invite" ADD CONSTRAINT "Invite_venueId_fkey" FOREI
+         +GN KEY ("venueId") REFERENCES "Venue"("id") ON DELETE CASCADE O
+         +N UPDATE CASCADE;                                              
+      25 +                                                               
+      26 +-- AddForeignKey                                               
+      27 +ALTER TABLE "Invite" ADD CONSTRAINT "Invite_staffRoleId_fkey" F
+         +OREIGN KEY ("staffRoleId") REFERENCES "StaffRole"("id") ON DELE
+         +TE SET NULL ON UPDATE CASCADE;                                 
+      28 +                                                               
+      29 +-- AddForeignKey                                               
+      30 +ALTER TABLE "Invite" ADD CONSTRAINT "Invite_invitedById_fkey" F
+         +OREIGN KEY ("invitedById") REFERENCES "User"("id") ON DELETE RE
+         +STRICT ON UPDATE CASCADE;                                      
+      31 +                                                               
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ AC1: create venue. Checking the existing validation pattern first.
+
+  Listed 1 directory, ran 1 shell command (ctrl+o to expand)
+
+⏺ Writing AC1 stubs and tests.
+
+⏺ Bash(mkdir -p src/server/venues && cat > src/lib/validation/venue-schema.ts
+      <<'EOF'
+      import { z } from "zod";…)
+  ⎿       × creates the venue with the signed-in user as OWNER and opens it
+     s members page 65ms
+          × seeds the default job roles (Server 1.0, Busser 0.5) and an hou
+     … +15 lines (ctrl+o to expand)
+  ⎿  Created src/lib/validation/venue-schema.test.ts +26
+       1 +import { describe, expect, it } from "vitest";                 
+       2 +import { createVenueSchema } from "./venue-schema";            
+       3 +                                                               
+       4 +describe("createVenueSchema (#23 AC1)", () => {                
+       5 +  it("accepts a venue name and trims it", () => {              
+       6 +    expect(createVenueSchema.parse({ name: "  Corner Café  " })
+         +).toEqual({ name: "Corner Café" });                            
+       7 +  });                                                          
+       8 +                                                               
+       9 +  it("rejects an empty or blank name", () => {                 
+      10 +    const result = createVenueSchema.safeParse({ name: "   " })
+         +;                                                              
+      11 +    expect(result.success).toBe(false);                        
+      12 +    expect(result.error?.issues[0].message).toBe("Venue name is
+         + required");                                                   
+      13 +  });                                                          
+      14 +                                                               
+      15 +  it("rejects a name longer than 80 characters", () => {       
+      16 +    const result = createVenueSchema.safeParse({ name: "x".repe
+         +at(81) });                                                     
+      17 +    expect(result.success).toBe(false);                        
+      18 +    expect(result.error?.issues[0].message).toBe("Venue name mu
+         +st be at most 80 characters");                                 
+      19 +  });                                                          
+      20 +                                                               
+      21 +  it("drops fields that are not part of the form", () => {     
+      22 +    expect(createVenueSchema.parse({ name: "Bistro", role: "OWN
+         +ER", userId: "u-9" })).toEqual({                               
+      23 +      name: "Bistro",                                          
+      24 +    });                                                        
+      25 +  });                                                          
+      26 +});                                                            
+  ⎿  Created src/lib/validation/venue-schema.ts +6
+      1 +import { z } from "zod";                                        
+      2 +                                                                
+      3 +/** Validates the "create venue" form. */                       
+      4 +export const createVenueSchema = z.object({ name: z.string() });
+      5 +                                                                
+      6 +export type CreateVenueInput = z.output<typeof createVenueSchema
+        +>;                                                              
+  ⎿  Created src/server/venues/create-venue-state.ts +13
+       1 +/** State returned by the `createVenue` server action to `useAc
+         +tionState`. */                                                 
+       2 +export type CreateVenueState =                                 
+       3 +  | { status: "idle" }                                         
+       4 +  | {                                                          
+       5 +      status: "invalid";                                       
+       6 +      values: { name: string };                                
+       7 +      /** Keyed by form field name, e.g. "name". */            
+       8 +      fieldErrors: Record<string, string>;                     
+       9 +      /** A whole-form error, e.g. the database was unreachable
+         +. */                                                           
+      10 +      formError?: string;                                      
+      11 +    };                                                         
+      12 +                                                               
+      13 +export const initialCreateVenueState: CreateVenueState = { stat
+         +us: "idle" };                                                  
+  ⎿  Created src/server/venues/create-venue.test.ts +100
+        1 +// @vitest-environment node                                   
+        2 +import { beforeEach, describe, expect, it, vi } from "vitest";
+        3 +import { createVenue } from "./create-venue";                 
+        4 +import { initialCreateVenueState } from "./create-venue-state"
+          +;                                                             
+        5 +                                                              
+        6 +const mocks = vi.hoisted(() => ({                             
+        7 +  requireUser: vi.fn(),                                       
+        8 +  venueCreate: vi.fn(),                                       
+        9 +  redirect: vi.fn((path: string) => {                         
+       10 +    throw new Error(`NEXT_REDIRECT ${path}`);                 
+       11 +  }),                                                         
+       12 +}));                                                          
+       13 +                                                              
+       14 +vi.mock("../auth/current-user", () => ({ requireUser: mocks.re
+          +quireUser }));                                                
+       15 +vi.mock("../prisma", () => ({ getPrisma: () => ({ venue: { cre
+          +ate: mocks.venueCreate } }) }));                              
+       16 +vi.mock("next/navigation", () => ({ redirect: mocks.redirect }
+          +));                                                           
+       17 +                                                              
+       18 +const USER = { id: "u-1", name: "Olivia", email: "olivia@examp
+          +le.com" };                                                    
+       19 +                                                              
+       20 +function form(fields: Record<string, string>): FormData {     
+       21 +  const data = new FormData();                                
+       22 +  for (const [key, value] of Object.entries(fields)) data.set(
+          +key, value);                                                  
+       23 +  return data;                                                
+       24 +}                                                             
+       25 +                                                              
+       26 +beforeEach(() => {                                            
+       27 +  vi.clearAllMocks();                                         
+       28 +  vi.spyOn(console, "error").mockImplementation(() => {});    
+       29 +  mocks.requireUser.mockResolvedValue(USER);                  
+       30 +  mocks.venueCreate.mockResolvedValue({ id: "v-new" });       
+       31 +});                                                           
+       32 +                                                              
+       33 +describe("createVenue (#23 AC1)", () => {                     
+       34 +  it("creates the venue with the signed-in user as OWNER and o
+          +pens its members page", async () => {                         
+       35 +    await expect(                                             
+       36 +      createVenue(initialCreateVenueState, form({ name: " Corn
+          +er Café " })),                                                
+       37 +    ).rejects.toThrow("NEXT_REDIRECT /venues/v-new/members"); 
+       38 +                                                              
+       39 +    expect(mocks.venueCreate).toHaveBeenCalledTimes(1);       
+       40 +    const { data } = mocks.venueCreate.mock.calls[0][0];      
+     … +60 lines (ctrl+o to expand)
+  ⎿  Created src/server/venues/create-venue.ts +11
+       1 +"use server";                                                  
+       2 +                                                               
+       3 +import type { CreateVenueState } from "./create-venue-state";  
+       4 +                                                               
+       5 +/** Creates a venue owned by the signed-in user, then opens its
+         + members page. */                                              
+       6 +export async function createVenue(                             
+       7 +  _prevState: CreateVenueState,                                
+       8 +  _formData: FormData,                                         
+       9 +): Promise<CreateVenueState> {                                 
+      10 +  return { status: "idle" };                                   
+      11 +}                                                              
+  ⎿  … +1 file changed
+     src/server/venues/default-venue-setup.ts
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cat > src/lib/validation/venue-schema.ts <<'EOF'
+      import { z } from "zod";…)
+  ⎿   Test Files  25 passed (25)
+           Tests  223 passed (223)
+  ⎿  Updated src/lib/validation/venue-schema.ts +10 -2
+       1  import { z } from "zod";
+       2 
+       3 -/** Validates the "create venue" form. */                      
+       4 -export const createVenueSchema = z.object({ name: z.string() })
+         -;                                                              
+       3 +const MAX_VENUE_NAME = 80;                                     
+       4 +                                                               
+       5 +/** Validates the "create venue" form. Unknown fields (e.g. a u
+         +serId or role) are dropped. */                                 
+       6 +export const createVenueSchema = z.object({                    
+       7 +  name: z                                                      
+       8 +    .string()                                                  
+       9 +    .trim()                                                    
+      10 +    .min(1, "Venue name is required")                          
+      11 +    .max(MAX_VENUE_NAME, `Venue name must be at most ${MAX_VENU
+         +E_NAME} characters`),                                          
+      12 +});                                                            
+      13 
+      14  export type CreateVenueInput = z.output<typeof createVenueSchem
+          a>;
+  ⎿  Updated src/server/venues/create-venue.ts +43 -3
+       1  "use server";
+       2 
+       3 +import { redirect } from "next/navigation";                    
+       4 +import { toFieldErrors } from "@/lib/validation/shift-preview-s
+         +chema";                                                        
+       5 +import { createVenueSchema } from "@/lib/validation/venue-schem
+         +a";                                                            
+       6 +import { requireUser } from "../auth/current-user";            
+       7 +import { getPrisma } from "../prisma";                         
+       8  import type { CreateVenueState } from "./create-venue-state";
+       9 +import { DEFAULT_POOLING_RULE_TYPE, DEFAULT_STAFF_ROLES } from 
+         +"./default-venue-setup";                                       
+      10 
+       5 -/** Creates a venue owned by the signed-in user, then opens its
+         - members page. */                                              
+      11 +/**                                                            
+      12 + * Creates a venue owned by the signed-in user, with the defaul
+         +t job roles and pooling rule,                                  
+      13 + * then opens its members page. Uses requireUser, not requireRo
+         +le: the caller has no                                          
+      14 + * membership until the venue exists. The owner always comes fr
+         +om the session.                                                
+      15 + */                                                            
+      16  export async function createVenue(
+      17    _prevState: CreateVenueState,
+       8 -  _formData: FormData,                                         
+      18 +  formData: FormData,                                          
+      19  ): Promise<CreateVenueState> {
+      10 -  return { status: "idle" };                                   
+      20 +  const user = await requireUser();                            
+      21 +                                                               
+      22 +  const values = { name: String(formData.get("name") ?? "") }; 
+      23 +  const parsed = createVenueSchema.safeParse(values);          
+      24 +  if (!parsed.success) {                                       
+      25 +    return { status: "invalid", values, fieldErrors: toFieldErr
+         +ors(parsed.error) };                                           
+      26 +  }                                                            
+      27 +                                                               
+      28 +  let venueId: string;                                         
+      29 +  try {                                                        
+      30 +    const venue = await getPrisma().venue.create({             
+      31 +      data: {                                                  
+      32 +        name: parsed.data.name,                                
+      33 +        memberships: { create: { userId: user.id, role: "OWNER"
+         + } },                                                          
+      34 +        staffRoles: { create: DEFAULT_STAFF_ROLES.map(({ name, 
+         +points }) => ({ name, points })) },                            
+      35 +        poolingRule: { create: { type: DEFAULT_POOLING_RULE_TYP
+         +E } },                                                         
+      36 +      },                                                       
+      37 +      select: { id: true },                                    
+     … +14 lines (ctrl+o to expand)
+  ⎿  Updated src/server/venues/default-venue-setup.ts +5 -2
+       7  }
+       8 
+       9  /** Job roles every new venue starts with; owners edit them in 
+          S2-1 (#26). */
+      10 -export const DEFAULT_STAFF_ROLES: readonly DefaultStaffRole[] =
+         - [];                                                           
+      10 +export const DEFAULT_STAFF_ROLES: readonly DefaultStaffRole[] =
+         + [                                                             
+      11 +  { name: "Server", points: 1 },                               
+      12 +  { name: "Busser", points: 0.5 },                             
+      13 +];                                                             
+      14 
+      15  /** Pooling rule every new venue starts with. */
+      13 -export const DEFAULT_POOLING_RULE_TYPE: PoolingRuleType = "HOUR
+         -S";                                                            
+      16 +export const DEFAULT_POOLING_RULE_TYPE: PoolingRuleType = "HOUR
+         +S_X_POINTS";                                                   
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ AC2: invites. Checking how the existing form test mocks its server action.
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(mkdir -p src/server/invites && cat > src/server/invites/invite-token.ts
+      <<'EOF'
+      /** Invite links expire this many days after they are created. */…)
+  ⎿       × creates a STAFF invite and returns a one-time /invites/<token>
+     link 108ms
+          × stores only the token hash, never the token 1ms
+     … +22 lines (ctrl+o to expand)
+  ⎿  Created src/components/InviteForm.test.tsx +69
+       1 +import { beforeEach, describe, expect, it, vi } from "vitest"; 
+       2 +import { fireEvent, render, screen } from "@testing-library/rea
+         +ct";                                                           
+       3 +import { InviteForm } from "./InviteForm";                     
+       4 +                                                               
+       5 +const mocks = vi.hoisted(() => ({ createInvite: vi.fn() }));   
+       6 +vi.mock("@/server/invites/create-invite", () => ({ createInvite
+         +: mocks.createInvite }));                                      
+       7 +                                                               
+       8 +const STAFF_ROLES = [                                          
+       9 +  { id: "sr-server", name: "Server" },                         
+      10 +  { id: "sr-busser", name: "Busser" },                         
+      11 +];                                                             
+      12 +                                                               
+      13 +beforeEach(() => {                                             
+      14 +  mocks.createInvite.mockReset();                              
+      15 +});                                                            
+      16 +                                                               
+      17 +function submit(): void {                                      
+      18 +  fireEvent.click(screen.getByRole("button", { name: "Create in
+         +vite link" }));                                                
+      19 +}                                                              
+      20 +                                                               
+      21 +describe("InviteForm (#23 AC2)", () => {                       
+      22 +  it("lets the owner pick MANAGER or STAFF and a job role", () 
+         +=> {                                                           
+      23 +    render(<InviteForm venueId="venue-a" staffRoles={STAFF_ROLE
+         +S} />);                                                        
+      24 +                                                               
+      25 +    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+      26 +    const role = screen.getByLabelText("Role");                
+      27 +    expect([...role.querySelectorAll("option")].map((o) => o.te
+         +xtContent)).toEqual([                                          
+      28 +      "STAFF",                                                 
+      29 +      "MANAGER",                                               
+      30 +    ]);                                                        
+      31 +    const job = screen.getByLabelText("Job role (staff only)");
+      32 +    expect([...job.querySelectorAll("option")].map((o) => o.tex
+         +tContent)).toEqual([                                           
+      33 +      "Server",                                                
+      34 +      "Busser",                                                
+      35 +    ]);                                                        
+      36 +  });                                                          
+      37 +                                                               
+      38 +  it("calls createInvite for this venue and shows the invite li
+         +nk once created", async () => {                                
+      39 +    mocks.createInvite.mockResolvedValue({                     
+      40 +      status: "created",                                       
+     … +29 lines (ctrl+o to expand)
+  ⎿  Created src/components/InviteForm.tsx +11
+       1 +"use client";                                                  
+       2 +                                                               
+       3 +export interface InviteFormProps {                             
+       4 +  venueId: string;                                             
+       5 +  staffRoles: Array<{ id: string; name: string }>;             
+       6 +}                                                              
+       7 +                                                               
+       8 +/** Owner form: invite someone by email as MANAGER or STAFF; sh
+         +ows the invite link once. */                                   
+       9 +export function InviteForm(_props: InviteFormProps): React.JSX.
+         +Element {                                                      
+      10 +  return <form />;                                             
+      11 +}                                                              
+  ⎿  Created src/lib/validation/invite-schema.test.ts +46
+       1 +import { describe, expect, it } from "vitest";                 
+       2 +import { createInviteSchema } from "./invite-schema";          
+       3 +                                                               
+       4 +function errorsOf(input: unknown): Record<string, string> {    
+       5 +  const result = createInviteSchema.safeParse(input);          
+       6 +  if (result.success) return {};                               
+       7 +  return Object.fromEntries(result.error.issues.map((i) => [i.p
+         +ath.join("."), i.message]));                                   
+       8 +}                                                              
+       9 +                                                               
+      10 +describe("createInviteSchema (#23 AC2)", () => {               
+      11 +  it("accepts a STAFF invite with a job role and lowercases the
+         + email", () => {                                               
+      12 +    expect(                                                    
+      13 +      createInviteSchema.parse({ email: " Sam@Example.COM ", ro
+         +le: "STAFF", staffRoleId: "sr-1" }),                           
+      14 +    ).toEqual({ email: "sam@example.com", role: "STAFF", staffR
+         +oleId: "sr-1" });                                              
+      15 +  });                                                          
+      16 +                                                               
+      17 +  it("accepts a MANAGER invite and drops any job role (managers
+         + get no tip points)", () => {                                  
+      18 +    expect(                                                    
+      19 +      createInviteSchema.parse({ email: "m@example.com", role: 
+         +"MANAGER", staffRoleId: "sr-1" }),                             
+      20 +    ).toEqual({ email: "m@example.com", role: "MANAGER", staffR
+         +oleId: null });                                                
+      21 +  });                                                          
+      22 +                                                               
+      23 +  it("rejects an invalid email", () => {                       
+      24 +    expect(errorsOf({ email: "not-an-email", role: "STAFF", sta
+         +ffRoleId: "sr-1" })).toEqual({                                 
+      25 +      email: "Enter a valid email address",                    
+      26 +    });                                                        
+      27 +  });                                                          
+      28 +                                                               
+      29 +  it("only allows MANAGER or STAFF, never OWNER", () => {      
+      30 +    expect(errorsOf({ email: "a@example.com", role: "OWNER", st
+         +affRoleId: null })).toEqual({                                  
+      31 +      role: "Choose MANAGER or STAFF",                         
+      32 +    });                                                        
+      33 +  });                                                          
+      34 +                                                               
+      35 +  it("requires a job role for STAFF", () => {                  
+      36 +    expect(errorsOf({ email: "a@example.com", role: "STAFF", st
+         +affRoleId: "" })).toEqual({                                    
+      37 +      staffRoleId: "Choose a job role for staff",              
+      38 +    });                                                        
+      39 +  });                                                          
+      40 +                                                               
+     … +6 lines (ctrl+o to expand)
+  ⎿  Created src/lib/validation/invite-schema.ts +10
+       1 +import { z } from "zod";                                       
+       2 +                                                               
+       3 +/** Validates the owner's "invite someone" form. */            
+       4 +export const createInviteSchema = z.object({                   
+       5 +  email: z.string(),                                           
+       6 +  role: z.string(),                                            
+       7 +  staffRoleId: z.string().nullable(),                          
+       8 +});                                                            
+       9 +                                                               
+      10 +export type CreateInviteInput = z.output<typeof createInviteSch
+         +ema>;                                                          
+  ⎿  Created src/server/invites/create-invite-state.ts +27
+       1 +import type { MembershipRole } from "../generated/prisma/enums"
+         +;                                                              
+       2 +                                                               
+       3 +/** Raw values of the invite form, as submitted. */            
+       4 +export interface InviteFormValues {                            
+       5 +  email: string;                                               
+       6 +  role: string;                                                
+       7 +  staffRoleId: string;                                         
+       8 +}                                                              
+       9 +                                                               
+      10 +/** State returned by the `createInvite` server action to `useA
+         +ctionState`. */                                                
+      11 +export type CreateInviteState =                                
+      12 +  | { status: "idle" }                                         
+      13 +  | {                                                          
+      14 +      status: "invalid";                                       
+      15 +      values: InviteFormValues;                                
+      16 +      fieldErrors: Record<string, string>;                     
+      17 +      formError?: string;                                      
+      18 +    }                                                          
+      19 +  | {                                                          
+      20 +      status: "created";                                       
+      21 +      email: string;                                           
+      22 +      role: MembershipRole;                                    
+      23 +      /** Path of the invite link, e.g. /invites/<token>. Shown
+         + once; only its hash is stored. */                             
+      24 +      link: string;                                            
+      25 +    };                                                         
+      26 +                                                               
+      27 +export const initialCreateInviteState: CreateInviteState = { st
+         +atus: "idle" };                                                
+  ⎿  … +4 files changed
+     src/server/invites/create-invite.test.ts
+     src/server/invites/create-invite.ts
+     src/server/invites/invite-token.test.ts
+     +1 more
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cat > src/server/invites/invite-token.ts <<'EOF'
+      import { createHash, randomBytes } from "node:crypto";…)
+  ⎿   Test Files  29 passed (29)
+           Tests  244 passed (244)
+  ⎿  Updated src/components/InviteForm.tsx +114 -2
+        1  "use client";
+        2 
+        3 +import { useActionState } from "react";                       
+        4 +import { createInvite } from "@/server/invites/create-invite";
+        5 +import { initialCreateInviteState } from "@/server/invites/cre
+          +ate-invite-state";                                            
+        6 +import { FieldError, errorProps, inputClass } from "./form-fie
+          +lds";                                                         
+        7 +                                                              
+        8  export interface InviteFormProps {
+        9    venueId: string;
+       10    staffRoles: Array<{ id: string; name: string }>;
+       11  }
+       12 
+       13 +const ROLES = ["STAFF", "MANAGER"] as const;                  
+       14 +                                                              
+       15  /** Owner form: invite someone by email as MANAGER or STAFF; s
+           hows the invite link once. */
+        9 -export function InviteForm(_props: InviteFormProps): React.JSX
+          -.Element {                                                    
+       10 -  return <form />;                                            
+       16 +export function InviteForm({ venueId, staffRoles }: InviteForm
+          +Props): React.JSX.Element {                                   
+       17 +  const [state, formAction, pending] = useActionState(        
+       18 +    createInvite.bind(null, venueId),                         
+       19 +    initialCreateInviteState,                                 
+       20 +  );                                                          
+       21 +  const values = state.status === "invalid" ? state.values : u
+          +ndefined;                                                     
+       22 +  const errors = state.status === "invalid" ? state.fieldError
+          +s : {};                                                       
+       23 +                                                              
+       24 +  return (                                                    
+       25 +    <div className="flex flex-col gap-4">                     
+       26 +      <form action={formAction} noValidate className="grid gap
+          +-3 sm:grid-cols-3 sm:items-start">                            
+       27 +        <div className="flex flex-col gap-1">                 
+       28 +          <label htmlFor="invite-email" className="text-sm fon
+          +t-medium">                                                    
+       29 +            Email                                             
+       30 +          </label>                                            
+       31 +          <input                                              
+       32 +            id="invite-email"                                 
+       33 +            name="email"                                      
+       34 +            type="email"                                      
+       35 +            autoComplete="off"                                
+       36 +            defaultValue={values?.email ?? ""}                
+       37 +            className={inputClass}                            
+       38 +            {...errorProps("email", errors)}                  
+     … +85 lines (ctrl+o to expand)
+  ⎿  Created src/components/form-fields.tsx +30
+       1 +export const inputClass =                                      
+       2 +  "w-full rounded border border-zinc-300 bg-transparent px-2 py
+         +-1 aria-[invalid=true]:border-red-600 dark:border-zinc-700";   
+       3 +                                                               
+       4 +function errorId(name: string): string {                       
+       5 +  return `${name.replaceAll(".", "-")}-error`;                 
+       6 +}                                                              
+       7 +                                                               
+       8 +/** aria props linking an invalid input to its error message. *
+         +/                                                              
+       9 +export function errorProps(                                    
+      10 +  name: string,                                                
+      11 +  errors: Record<string, string>,                              
+      12 +): { "aria-invalid": true; "aria-describedby": string } | Recor
+         +d<string, never> {                                             
+      13 +  return name in errors ? { "aria-invalid": true, "aria-describ
+         +edby": errorId(name) } : {};                                   
+      14 +}                                                              
+      15 +                                                               
+      16 +interface FieldErrorProps {                                    
+      17 +  name: string;                                                
+      18 +  errors: Record<string, string>;                              
+      19 +}                                                              
+      20 +                                                               
+      21 +/** The field's error message, or nothing. */                  
+      22 +export function FieldError({ name, errors }: FieldErrorProps): 
+         +React.JSX.Element | null {                                     
+      23 +  const message = errors[name];                                
+      24 +  if (!message) return null;                                   
+      25 +  return (                                                     
+      26 +    <p id={errorId(name)} className="text-sm text-red-700 dark:
+         +text-red-400">                                                 
+      27 +      {message}                                                
+      28 +    </p>                                                       
+      29 +  );                                                           
+      30 +}                                                              
+  ⎿  Updated src/lib/validation/invite-schema.ts +35 -6
+       1  import { z } from "zod";
+       2 
+       3 -/** Validates the owner's "invite someone" form. */            
+       4 -export const createInviteSchema = z.object({                   
+       5 -  email: z.string(),                                           
+       6 -  role: z.string(),                                            
+       7 -  staffRoleId: z.string().nullable(),                          
+       8 -});                                                            
+       3 +const INVITE_ROLES = ["MANAGER", "STAFF"] as const;            
+       4 +const ID = /^[A-Za-z0-9_-]{1,64}$/;                            
+       5 +const MAX_EMAIL = 254;                                         
+       6 +const EMAIL_MESSAGE = "Enter a valid email address";           
+       7 +                                                               
+       8 +/**                                                            
+       9 + * Validates the owner's "invite someone" form. The role is MAN
+         +AGER or STAFF (never OWNER);                                   
+      10 + * STAFF need a job role, and MANAGER invites drop any job role
+         + (managers get no tip points).                                 
+      11 + * Emails are lowercased so they can be matched to the signed-i
+         +n user's email.                                                
+      12 + */                                                            
+      13 +export const createInviteSchema = z                            
+      14 +  .object({                                                    
+      15 +    email: z                                                   
+      16 +      .string()                                                
+      17 +      .trim()                                                  
+      18 +      .toLowerCase()                                           
+      19 +      .max(MAX_EMAIL, EMAIL_MESSAGE)                           
+      20 +      .pipe(z.email({ error: EMAIL_MESSAGE })),                
+      21 +    role: z.enum(INVITE_ROLES, { error: "Choose MANAGER or STAF
+         +F" }),                                                         
+      22 +    staffRoleId: z.string().nullable().optional(),             
+      23 +  })                                                           
+      24 +  .superRefine(({ role, staffRoleId }, ctx) => {               
+      25 +    if (role === "STAFF" && !(staffRoleId && ID.test(staffRoleI
+         +d))) {                                                         
+      26 +      ctx.addIssue({                                           
+      27 +        code: "custom",                                        
+      28 +        path: ["staffRoleId"],                                 
+      29 +        message: "Choose a job role for staff",                
+      30 +      });                                                      
+      31 +    }                                                          
+      32 +  })                                                           
+      33 +  .transform(({ email, role, staffRoleId }) => ({              
+      34 +    email,                                                     
+     … +5 lines (ctrl+o to expand)
+  ⎿  Updated src/server/invites/create-invite.ts +81 -5
+       1  "use server";
+       2 
+       3 -import type { CreateInviteState } from "./create-invite-state";
+       3 +import { createInviteSchema, type CreateInviteInput } from "@/l
+         +ib/validation/invite-schema";                                  
+       4 +import { toFieldErrors } from "@/lib/validation/shift-preview-s
+         +chema";                                                        
+       5 +import { requireRole } from "../auth/require-role";            
+       6 +import { getPrisma } from "../prisma";                         
+       7 +import type { CreateInviteState, InviteFormValues } from "./cre
+         +ate-invite-state";                                             
+       8 +import { generateInviteToken, hashInviteToken, inviteExpiresAt 
+         +} from "./invite-token";                                       
+       9 
+       5 -/** Owner-only: invites an email to the venue as MANAGER or STA
+         -FF and returns the demo link. */                               
+      10 +/**                                                            
+      11 + * Owner-only: invites an email to the venue as MANAGER or STAF
+         +F and returns the demo link.                                   
+      12 + * `venueId` is bound by the page but still comes from the clie
+         +nt, so requireRole checks it.                                  
+      13 + * Only the token's hash is stored; the link is returned once a
+         +nd never shown again.                                          
+      14 + */                                                            
+      15  export async function createInvite(
+       7 -  _venueId: string,                                            
+      16 +  venueId: string,                                             
+      17    _prevState: CreateInviteState,
+       9 -  _formData: FormData,                                         
+      18 +  formData: FormData,                                          
+      19  ): Promise<CreateInviteState> {
+      11 -  return { status: "idle" };                                   
+      20 +  const owner = await requireRole(venueId, ["OWNER"]);         
+      21 +                                                               
+      22 +  const values = readValues(formData);                         
+      23 +  const parsed = createInviteSchema.safeParse(values);         
+      24 +  if (!parsed.success) {                                       
+      25 +    return { status: "invalid", values, fieldErrors: toFieldErr
+         +ors(parsed.error) };                                           
+      26 +  }                                                            
+      27 +                                                               
+      28 +  const fieldErrors = await checkAgainstVenue(owner.venueId, pa
+         +rsed.data);                                                    
+      29 +  if (fieldErrors) return { status: "invalid", values, fieldErr
+         +ors };                                                         
+      30 +                                                               
+      31 +  const token = generateInviteToken();                         
+      32 +  try {                                                        
+      33 +    await getPrisma().invite.create({                          
+      34 +      data: {                                                  
+      35 +        venueId: owner.venueId,                                
+     … +53 lines (ctrl+o to expand)
+  ⎿  Updated src/server/invites/invite-token.ts +10 -5
+       1 +import { createHash, randomBytes } from "node:crypto";         
+       2 +                                                               
+       3  /** Invite links expire this many days after they are created. 
+          */
+       4  export const INVITE_TTL_DAYS = 7;
+       5 
+       6 +const TOKEN_BYTES = 32;                                        
+       7 +const DAY_MS = 24 * 60 * 60 * 1000;                            
+       8 +                                                               
+       9  /** A token as generateInviteToken makes it: 32 random bytes in
+           base64url (43 characters). */
+       5 -export const INVITE_TOKEN_PATTERN = /^$/;                      
+      10 +export const INVITE_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;     
+      11 
+      12  /** A new random invite token. Only its hash is stored; the own
+          er sees the token once. */
+      13  export function generateInviteToken(): string {
+       9 -  return "";                                                   
+      14 +  return randomBytes(TOKEN_BYTES).toString("base64url");       
+      15  }
+      16 
+      17  /** SHA-256 of a token (hex), the only form of it the database 
+          keeps. */
+      13 -export function hashInviteToken(_token: string): string {      
+      14 -  return "";                                                   
+      18 +export function hashInviteToken(token: string): string {       
+      19 +  return createHash("sha256").update(token).digest("hex");     
+      20  }
+      21 
+      22  /** When an invite created at `now` stops working. */
+      23  export function inviteExpiresAt(now: Date): Date {
+      19 -  return now;                                                  
+      24 +  return new Date(now.getTime() + INVITE_TTL_DAYS * DAY_MS);   
+      25  }
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Now on AC3 (accepting an invite): writing the red tests for the pure rules,
+  the accept action, the invite-details data function and the
+  sign-in-then-return action.
+
+⏺ Bash(cat > src/server/invites/invite-rules.ts <<'EOF'
+      /** Why an invite cannot be accepted. */…)
+  ⎿       × shows the venue and role of a valid invite, looked up by token
+     hash 82ms
+          × does not reveal the venue of an invite for someone else 2ms
+     … +21 lines (ctrl+o to expand)
+  ⎿  Created src/server/auth/actions.test.ts +23
+       1 +// @vitest-environment node                                    
+       2 +import { beforeEach, describe, expect, it, vi } from "vitest"; 
+       3 +import { signInToAcceptInvite } from "./actions";              
+       4 +                                                               
+       5 +const mocks = vi.hoisted(() => ({ signIn: vi.fn(), signOut: vi.
+         +fn() }));                                                      
+       6 +vi.mock("./auth", () => ({ signIn: mocks.signIn, signOut: mocks
+         +.signOut }));                                                  
+       7 +                                                               
+       8 +beforeEach(() => {                                             
+       9 +  mocks.signIn.mockReset();                                    
+      10 +});                                                            
+      11 +                                                               
+      12 +describe("signInToAcceptInvite (#23 AC3)", () => {             
+      13 +  it("signs in with Google and comes back to the invite link", 
+         +async () => {                                                  
+      14 +    const token = "c".repeat(43);                              
+      15 +    await signInToAcceptInvite(token);                         
+      16 +    expect(mocks.signIn).toHaveBeenCalledWith("google", { redir
+         +ectTo: `/invites/${token}` });                                 
+      17 +  });                                                          
+      18 +                                                               
+      19 +  it("never redirects to anything but an invite path (no open r
+         +edirect)", async () => {                                       
+      20 +    await signInToAcceptInvite("https://evil.example/x");      
+      21 +    expect(mocks.signIn).toHaveBeenCalledWith("google", { redir
+         +ectTo: "/dashboard" });                                        
+      22 +  });                                                          
+      23 +});                                                            
+  ⎿  Updated src/server/auth/actions.ts +3
+      11  export async function signOutOfTipFair(): Promise<void> {
+      12    await signOut({ redirectTo: "/" });
+      13  }
+      14 +                                                               
+      15 +/** Starts Google sign-in from an invite link, then returns to 
+         +that invite. */                                                
+      16 +export async function signInToAcceptInvite(_token: string): Pro
+         +mise<void> {}                                                  
+  ⎿  Created src/server/invites/accept-invite-state.ts +4
+      1 +/** State returned by the `acceptInvite` server action to `useAc
+        +tionState`. */                                                  
+      2 +export type AcceptInviteState = { status: "idle" } | { status: "
+        +error"; message: string };                                      
+      3 +                                                                
+      4 +export const initialAcceptInviteState: AcceptInviteState = { sta
+        +tus: "idle" };                                                  
+  ⎿  Created src/server/invites/accept-invite.test.ts +151
+        1 +// @vitest-environment node                                   
+        2 +import { afterEach, beforeEach, describe, expect, it, vi } fro
+          +m "vitest";                                                   
+        3 +import { acceptInvite } from "./accept-invite";               
+        4 +import { initialAcceptInviteState } from "./accept-invite-stat
+          +e";                                                           
+        5 +import { hashInviteToken } from "./invite-token";             
+        6 +                                                              
+        7 +const mocks = vi.hoisted(() => ({                             
+        8 +  requireUser: vi.fn(),                                       
+        9 +  inviteFindUnique: vi.fn(),                                  
+       10 +  membershipFindUnique: vi.fn(),                              
+       11 +  inviteUpdateMany: vi.fn(),                                  
+       12 +  membershipCreate: vi.fn(),                                  
+       13 +  redirect: vi.fn((path: string) => {                         
+       14 +    throw new Error(`NEXT_REDIRECT ${path}`);                 
+       15 +  }),                                                         
+       16 +}));                                                          
+       17 +                                                              
+       18 +vi.mock("../auth/current-user", () => ({ requireUser: mocks.re
+          +quireUser }));                                                
+       19 +vi.mock("next/navigation", () => ({ redirect: mocks.redirect }
+          +));                                                           
+       20 +vi.mock("../prisma", () => {                                  
+       21 +  const tx = {                                                
+       22 +    invite: { updateMany: mocks.inviteUpdateMany },           
+       23 +    membership: { create: mocks.membershipCreate },           
+       24 +  };                                                          
+       25 +  return {                                                    
+       26 +    getPrisma: () => ({                                       
+       27 +      invite: { findUnique: mocks.inviteFindUnique },         
+       28 +      membership: { findUnique: mocks.membershipFindUnique }, 
+       29 +      $transaction: (fn: (t: typeof tx) => Promise<unknown>) =
+          +> fn(tx),                                                     
+       30 +    }),                                                       
+       31 +  };                                                          
+       32 +});                                                           
+       33 +                                                              
+       34 +const TOKEN = "a".repeat(43);                                 
+       35 +const NOW = new Date("2026-12-11T12:00:00Z");                 
+       36 +const USER = { id: "u-sam", name: "Sam", email: "sam@example.c
+          +om" };                                                        
+       37 +const INVITE = {                                              
+       38 +  id: "inv-1",                                                
+       39 +  venueId: "venue-a",                                         
+       40 +  email: "sam@example.com",                                   
+     … +111 lines (ctrl+o to expand)
+  ⎿  Created src/server/invites/accept-invite.ts +12
+       1 +"use server";                                                  
+       2 +                                                               
+       3 +import type { AcceptInviteState } from "./accept-invite-state";
+       4 +                                                               
+       5 +/** Accepts an invite for the signed-in user: creates their mem
+         +bership with the invite's role. */                             
+       6 +export async function acceptInvite(                            
+       7 +  _token: string,                                              
+       8 +  _prevState: AcceptInviteState,                               
+       9 +  _formData: FormData,                                         
+      10 +): Promise<AcceptInviteState> {                                
+      11 +  return { status: "idle" };                                   
+      12 +}                                                              
+  ⎿  … +4 files changed
+     src/server/invites/invite-details.test.ts
+     src/server/invites/invite-details.ts
+     src/server/invites/invite-rules.test.ts
+     +1 more
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cat > src/server/invites/invite-rules.ts <<'EOF'
+      /** Why an invite cannot be accepted. */…)
+  ⎿       × creates a membership with the invite's role and job role, then
+     opens the dashboard 58ms
+          × claims the invite atomically so it can be used only once 11ms
+     … +15 lines (ctrl+o to expand)
+  ⎿  Updated src/server/auth/actions.ts +9 -2
+      1  "use server";
+      2 
+      3 +import { INVITE_TOKEN_PATTERN } from "../invites/invite-token"; 
+      4  import { signIn, signOut } from "./auth";
+      5 
+      6  /** Starts Google sign-in, then returns to the dashboard. */
+     ...
+      13    await signOut({ redirectTo: "/" });
+      14  }
+      15 
+      15 -/** Starts Google sign-in from an invite link, then returns to 
+         -that invite. */                                                
+      16 -export async function signInToAcceptInvite(_token: string): Pro
+         -mise<void> {}                                                  
+      16 +/**                                                            
+      17 + * Starts Google sign-in from an invite link, then returns to t
+         +hat invite. The token comes from                               
+      18 + * the client, so only a well-formed token becomes a redirect p
+         +ath (no open redirect).                                        
+      19 + */                                                            
+      20 +export async function signInToAcceptInvite(token: string): Prom
+         +ise<void> {                                                    
+      21 +  const redirectTo = INVITE_TOKEN_PATTERN.test(token) ? `/invit
+         +es/${token}` : "/dashboard";                                   
+      22 +  await signIn("google", { redirectTo });                      
+      23 +}                                                              
+  ⎿  Updated src/server/invites/accept-invite.ts +47 -3
+       1  "use server";
+       2 
+       3 +import { redirect } from "next/navigation";                    
+       4 +import { requireUser } from "../auth/current-user";            
+       5 +import { getPrisma } from "../prisma";                         
+       6  import type { AcceptInviteState } from "./accept-invite-state";
+       7 +import { lookupInvite, type AcceptableInvite } from "./invite-d
+         +etails";                                                       
+       8 +import { INVITE_PROBLEM_MESSAGES } from "./invite-rules";      
+       9 
+       5 -/** Accepts an invite for the signed-in user: creates their mem
+         -bership with the invite's role. */                             
+      10 +class InviteAlreadyUsedError extends Error {}                  
+      11 +                                                               
+      12 +/**                                                            
+      13 + * Accepts an invite for the signed-in user: creates their memb
+         +ership with the role and job role                              
+      14 + * stored on the invite (never from the client), then opens the
+         + dashboard. Uses requireUser, not                              
+      15 + * requireRole: the caller is not a member of the venue yet. Th
+         +e token is bound by the page.                                  
+      16 + */                                                            
+      17  export async function acceptInvite(
+       7 -  _token: string,                                              
+      18 +  token: string,                                               
+      19    _prevState: AcceptInviteState,
+      20    _formData: FormData,
+      21  ): Promise<AcceptInviteState> {
+      11 -  return { status: "idle" };                                   
+      22 +  const user = await requireUser();                            
+      23 +  const now = new Date();                                      
+      24 +                                                               
+      25 +  const result = await lookupInvite(token, user, now);         
+      26 +  if (result.status === "problem") {                           
+      27 +    return { status: "error", message: INVITE_PROBLEM_MESSAGES[
+         +result.problem] };                                             
+      28 +  }                                                            
+      29 +                                                               
+      30 +  try {                                                        
+      31 +    await claimInvite(result.invite, user.id, now);            
+      32 +  } catch (error) {                                            
+      33 +    if (error instanceof InviteAlreadyUsedError) {             
+      34 +      return { status: "error", message: INVITE_PROBLEM_MESSAGE
+         +S.used };                                                      
+      35 +    }                                                          
+      36 +    console.error("acceptInvite failed", error);               
+      37 +    return { status: "error", message: "Could not accept the in
+         +vite. Please try again." };                                    
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated src/server/invites/invite-details.ts +75 -3
+       1  import type { MembershipRole } from "../generated/prisma/enums"
+          ;
+       2 -import type { InviteProblem } from "./invite-rules";           
+       2 +import { requireUser, type CurrentUser } from "../auth/current-
+         +user";                                                         
+       3 +import { getPrisma } from "../prisma";                         
+       4 +import { checkInvite, type InviteProblem } from "./invite-rules
+         +";                                                             
+       5 +import { INVITE_TOKEN_PATTERN, hashInviteToken } from "./invite
+         +-token";                                                       
+       6 
+       7  /** What the invite page shows before the invitee clicks Accept
+          . */
+       8  export type InviteDetails =
+       9    | { status: "ok"; venueName: string; role: MembershipRole; em
+          ail: string }
+      10    | { status: "problem"; problem: InviteProblem };
+      11 
+      12 +export interface AcceptableInvite {                            
+      13 +  id: string;                                                  
+      14 +  venueId: string;                                             
+      15 +  venueName: string;                                           
+      16 +  email: string;                                               
+      17 +  role: MembershipRole;                                        
+      18 +  staffRoleId: string | null;                                  
+      19 +}                                                              
+      20 +                                                               
+      21 +export type InviteLookup =                                     
+      22 +  { status: "ok"; invite: AcceptableInvite } | { status: "probl
+         +em"; problem: InviteProblem };                                 
+      23 +                                                               
+      24 +/**                                                            
+      25 + * Finds the invite for a token (by its hash) and checks the gi
+         +ven user may accept it.                                        
+      26 + * Callers must pass the user from requireUser(); the token com
+         +es from the URL.                                               
+      27 + */                                                            
+      28 +export async function lookupInvite(                            
+      29 +  token: string,                                               
+      30 +  user: CurrentUser,                                           
+      31 +  now: Date,                                                   
+      32 +): Promise<InviteLookup> {                                     
+      33 +  if (!INVITE_TOKEN_PATTERN.test(token)) return { status: "prob
+         +lem", problem: "not_found" };                                  
+      34 +                                                               
+      35 +  const prisma = getPrisma();                                  
+      36 +  const invite = await prisma.invite.findUnique({              
+      37 +    where: { tokenHash: hashInviteToken(token) },              
+      38 +    select: {                                                  
+      39 +      id: true,                                                
+     … +47 lines (ctrl+o to expand)
+  ⎿  Updated src/server/invites/invite-rules.ts +21 -7
+      17 
+      18  /** Messages shown to the invitee for each problem. */
+      19  export const INVITE_PROBLEM_MESSAGES: Record<InviteProblem, str
+          ing> = {
+      20 -  not_found: "",                                               
+      21 -  used: "",                                                    
+      22 -  expired: "",                                                 
+      23 -  wrong_email: "",                                             
+      24 -  already_member: "",                                          
+      20 +  not_found: "This invite link is not valid. Ask the owner for 
+         +a new one.",                                                   
+      21 +  used: "This invite has already been used.",                  
+      22 +  expired: "This invite has expired. Ask the owner for a new on
+         +e.",                                                           
+      23 +  wrong_email:                                                 
+      24 +    "This invite was sent to a different email. Sign in with th
+         +e invited Google account.",                                    
+      25 +  already_member: "You are already a member of this venue.",   
+      26  };
+      27 
+      27 -/** Returns why the signed-in user cannot accept this invite, o
+         -r null if they can. */                                         
+      28 -export function checkInvite(_input: InviteCheckInput): InvitePr
+         -oblem | null {                                                 
+      28 +/**                                                            
+      29 + * Returns why the signed-in user cannot accept this invite, or
+         + null if they can.                                             
+      30 + * An invite is valid until (not at) expiresAt, works once, and
+         + only for the invited email.                                   
+      31 + */                                                            
+      32 +export function checkInvite({                                  
+      33 +  invite,                                                      
+      34 +  userEmail,                                                   
+      35 +  alreadyMember,                                               
+      36 +  now,                                                         
+      37 +}: InviteCheckInput): InviteProblem | null {                   
+      38 +  if (!invite) return "not_found";                             
+      39 +  if (invite.acceptedAt) return "used";                        
+      40 +  if (now.getTime() >= invite.expiresAt.getTime()) return "expi
+         +red";                                                          
+      41 +  if (!userEmail || userEmail.toLowerCase() !== invite.email.to
+         +LowerCase()) return "wrong_email";                             
+      42 +  if (alreadyMember) return "already_member";                  
+      43    return null;
+      44  }
+
+⏺ The four failures come from a missing venue fixture in my red test, not from
+  the code, so I'm adding venue: { name } to the mock row. · summary
+
+⏺ Bash(python3 - <<'EOF'
+      p='src/server/invites/accept-invite.test.ts'…)
+  ⎿   Test Files  33 passed (33)
+           Tests  267 passed (267)
+  ⎿  Updated src/server/invites/accept-invite.test.ts +1
+      42    staffRoleId: "sr-server",
+      43    expiresAt: new Date("2026-12-18T12:00:00Z"),
+      44    acceptedAt: null,
+      45 +  venue: { name: "Corner Café" },                              
+      46  };
+      47 
+      48  const accept = (token = TOKEN) => acceptInvite(token, initialAc
+          ceptInviteState, new FormData());
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ AC4: guard tests for createInvite, then red tests for changeMemberRole.
+
+⏺ Bash(cat >> src/server/invites/create-invite.test.ts <<'EOF'…)
+  ⎿        Tests  13 passed (13)
+  ⎿  Updated src/server/invites/create-invite.test.ts +36
+      3  import { createInvite } from "./create-invite";
+      4  import { initialCreateInviteState } from "./create-invite-state"
+         ;
+      5  import { hashInviteToken } from "./invite-token";
+      6 +import { ForbiddenError, NotSignedInError } from "../auth/role-g
+        +uard";                                                          
+      7 
+      8  const mocks = vi.hoisted(() => ({
+      9    requireRole: vi.fn(),
+     ...
+      157      });
+      158    });
+      159  });
+      160 +                                                              
+      161 +describe("createInvite is owner-only (#23 AC4)", () => {      
+      162 +  it("asks requireRole for exactly the OWNER role in the given
+          + venue", async () => {                                        
+      163 +    await createInvite("venue-a", initialCreateInviteState, fo
+          +rm(STAFF_FORM));                                              
+      164 +    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", 
+          +["OWNER"]);                                                   
+      165 +  });                                                         
+      166 +                                                              
+      167 +  it.each([                                                   
+      168 +    ["a MANAGER", new ForbiddenError()],                      
+      169 +    ["a STAFF member", new ForbiddenError()],                 
+      170 +    ["an owner of another venue", new ForbiddenError()],      
+      171 +    ["a signed-out user", new NotSignedInError()],            
+      172 +  ])("rejects %s and writes nothing", async (_who, error) => {
+      173 +    mocks.requireRole.mockRejectedValue(error);               
+      174 +                                                              
+      175 +    await expect(                                             
+      176 +      createInvite("venue-a", initialCreateInviteState, form(S
+          +TAFF_FORM)),                                                  
+      177 +    ).rejects.toThrow(error.constructor as new () => Error);  
+      178 +    expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();  
+      179 +    expect(mocks.membershipFindFirst).not.toHaveBeenCalled(); 
+      180 +    expect(mocks.inviteCreate).not.toHaveBeenCalled();        
+      181 +  });                                                         
+      182 +                                                              
+      183 +  it("uses the venue from the checked membership, not a venueI
+          +d in the form", async () => {                                 
+      184 +    await createInvite(                                       
+      185 +      "venue-a",                                              
+      186 +      initialCreateInviteState,                               
+      187 +      form({ ...STAFF_FORM, venueId: "venue-b", invitedById: "
+          +u-x" }),                                                      
+      188 +    );                                                        
+      189 +    expect(mocks.inviteCreate.mock.calls[0][0].data).toMatchOb
+          +ject({                                                        
+     … +5 lines (ctrl+o to expand)
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Bash(cat > src/server/venues/change-member-role-state.ts <<'EOF'
+      /** State returned by the `changeMemberRole` server action to
+      `useActionState`. */…)
+  ⎿       × promotes STAFF to MANAGER, clears the job role and writes an au
+     dit row 171ms
+          × changes a member's job role within this venue 2ms
+     … +14 lines (ctrl+o to expand)
+  ⎿  Created src/server/venues/change-member-role-state.ts +7
+      1 +/** State returned by the `changeMemberRole` server action to `u
+        +seActionState`. */                                              
+      2 +export type ChangeMemberRoleState =                             
+      3 +  | { status: "idle" }                                          
+      4 +  | { status: "saved" }                                         
+      5 +  | { status: "invalid"; fieldErrors: Record<string, string>; fo
+        +rmError?: string };                                             
+      6 +                                                                
+      7 +export const initialChangeMemberRoleState: ChangeMemberRoleState
+        + = { status: "idle" };                                          
+  ⎿  Created src/server/venues/change-member-role.test.ts +180
+        1 +// @vitest-environment node                                   
+        2 +import { beforeEach, describe, expect, it, vi } from "vitest";
+        3 +import { ForbiddenError, NotSignedInError } from "../auth/role
+          +-guard";                                                      
+        4 +import { changeMemberRole } from "./change-member-role";      
+        5 +import { initialChangeMemberRoleState } from "./change-member-
+          +role-state";                                                  
+        6 +                                                              
+        7 +const mocks = vi.hoisted(() => ({                             
+        8 +  requireRole: vi.fn(),                                       
+        9 +  membershipFindFirst: vi.fn(),                               
+       10 +  staffRoleFindFirst: vi.fn(),                                
+       11 +  membershipUpdate: vi.fn(),                                  
+       12 +  auditLogCreate: vi.fn(),                                    
+       13 +  refresh: vi.fn(),                                           
+       14 +}));                                                          
+       15 +                                                              
+       16 +vi.mock("../auth/require-role", () => ({ requireRole: mocks.re
+          +quireRole }));                                                
+       17 +vi.mock("next/cache", () => ({ refresh: mocks.refresh }));    
+       18 +vi.mock("../prisma", () => {                                  
+       19 +  const tx = {                                                
+       20 +    membership: { update: mocks.membershipUpdate },           
+       21 +    auditLog: { create: mocks.auditLogCreate },               
+       22 +  };                                                          
+       23 +  return {                                                    
+       24 +    getPrisma: () => ({                                       
+       25 +      membership: { findFirst: mocks.membershipFindFirst },   
+       26 +      staffRole: { findFirst: mocks.staffRoleFindFirst },     
+       27 +      $transaction: (fn: (t: typeof tx) => Promise<unknown>) =
+          +> fn(tx),                                                     
+       28 +    }),                                                       
+       29 +  };                                                          
+       30 +});                                                           
+       31 +                                                              
+       32 +const OWNER = { id: "m-owner", userId: "u-owner", venueId: "ve
+          +nue-a", role: "OWNER" };                                      
+       33 +const SAM = { id: "m-sam", role: "STAFF", staffRoleId: "sr-ser
+          +ver" };                                                       
+       34 +                                                              
+       35 +function form(fields: Record<string, string>): FormData {     
+       36 +  const data = new FormData();                                
+       37 +  for (const [key, value] of Object.entries(fields)) data.set(
+          +key, value);                                                  
+       38 +  return data;                                                
+       39 +}                                                             
+       40 +                                                              
+     … +140 lines (ctrl+o to expand)
+  ⎿  Created src/server/venues/change-member-role.ts +13
+       1 +"use server";                                                  
+       2 +                                                               
+       3 +import type { ChangeMemberRoleState } from "./change-member-rol
+         +e-state";                                                      
+       4 +                                                               
+       5 +/** Owner-only: changes a member between MANAGER and STAFF (wit
+         +h a job role) and audits it. */                                
+       6 +export async function changeMemberRole(                        
+       7 +  _venueId: string,                                            
+       8 +  _membershipId: string,                                       
+       9 +  _prevState: ChangeMemberRoleState,                           
+      10 +  _formData: FormData,                                         
+      11 +): Promise<ChangeMemberRoleState> {                            
+      12 +  return { status: "idle" };                                   
+      13 +}                                                              
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Bash(cat > src/lib/validation/member-role-schema.ts <<'EOF'
+      import { z } from "zod";…)
+  ⎿   Test Files  34 passed (34)
+           Tests  286 passed (286)
+  ⎿  Created src/lib/validation/member-role-schema.ts +38
+       1 +import { z } from "zod";                                       
+       2 +                                                               
+       3 +/** Roles an owner can give: MANAGER or STAFF. OWNER is only ev
+         +er set by creating a venue. */                                 
+       4 +export const ASSIGNABLE_ROLES = ["MANAGER", "STAFF"] as const; 
+       5 +                                                               
+       6 +/** Ids from the client (cuids or seed slugs) before any lookup
+         +. */                                                           
+       7 +export const RECORD_ID = /^[A-Za-z0-9_-]{1,64}$/;              
+       8 +                                                               
+       9 +/** Fields shared by the invite form and the change-role form. 
+         +*/                                                             
+      10 +export const roleFields = {                                    
+      11 +  role: z.enum(ASSIGNABLE_ROLES, { error: "Choose MANAGER or ST
+         +AFF" }),                                                       
+      12 +  staffRoleId: z.string().nullable().optional(),               
+      13 +};                                                             
+      14 +                                                               
+      15 +interface RoleValues {                                         
+      16 +  role: (typeof ASSIGNABLE_ROLES)[number];                     
+      17 +  staffRoleId?: string | null;                                 
+      18 +}                                                              
+      19 +                                                               
+      20 +/** STAFF need a job role (it carries their tip points); MANAGE
+         +R gets none. */                                                
+      21 +export function requireJobRoleForStaff(values: RoleValues, ctx:
+         + z.RefinementCtx): void {                                      
+      22 +  if (values.role === "STAFF" && !(values.staffRoleId && RECORD
+         +_ID.test(values.staffRoleId))) {                               
+      23 +    ctx.addIssue({ code: "custom", path: ["staffRoleId"], messa
+         +ge: "Choose a job role for staff" });                          
+      24 +  }                                                            
+      25 +}                                                              
+      26 +                                                               
+      27 +/** Drops the job role of a MANAGER (managers get no share of t
+         +he pool). */                                                   
+      28 +export function jobRoleFor(values: RoleValues): string | null {
+      29 +  return values.role === "STAFF" ? (values.staffRoleId ?? null)
+         + : null;                                                       
+      30 +}                                                              
+      31 +                                                               
+      32 +/** Validates the owner's change-role form for one member. */  
+      33 +export const memberRoleSchema = z                              
+      34 +  .object(roleFields)                                          
+      35 +  .superRefine(requireJobRoleForStaff)                         
+      36 +  .transform((values) => ({ role: values.role, staffRoleId: job
+         +RoleFor(values) }));                                           
+      37 +                                                               
+      38 +export type MemberRoleInput = z.output<typeof memberRoleSchema>
+         +;                                                              
+  ⎿  Updated src/server/venues/change-member-role.ts +76 -5
+       1  "use server";
+       2 
+       3 +import { refresh } from "next/cache";                          
+       4 +import { RECORD_ID, memberRoleSchema } from "@/lib/validation/m
+         +ember-role-schema";                                            
+       5 +import { toFieldErrors } from "@/lib/validation/shift-preview-s
+         +chema";                                                        
+       6 +import { requireRole } from "../auth/require-role";            
+       7 +import { getPrisma } from "../prisma";                         
+       8  import type { ChangeMemberRoleState } from "./change-member-rol
+          e-state";
+       9 
+       5 -/** Owner-only: changes a member between MANAGER and STAFF (wit
+         -h a job role) and audits it. */                                
+      10 +const formError = (message: string): ChangeMemberRoleState => (
+         +{                                                              
+      11 +  status: "invalid",                                           
+      12 +  fieldErrors: {},                                             
+      13 +  formError: message,                                          
+      14 +});                                                            
+      15 +                                                               
+      16 +/**                                                            
+      17 + * Owner-only: changes a member between MANAGER and STAFF (with
+         + a job role from this venue)                                   
+      18 + * and writes an AuditLog row. `venueId` and `membershipId` are
+         + bound by the page but still                                   
+      19 + * come from the client: the membership is loaded scoped to the
+         + owner's venue (IDOR), and the                                 
+      20 + * OWNER's own membership never changes.                       
+      21 + */                                                            
+      22  export async function changeMemberRole(
+       7 -  _venueId: string,                                            
+       8 -  _membershipId: string,                                       
+      23 +  venueId: string,                                             
+      24 +  membershipId: string,                                        
+      25    _prevState: ChangeMemberRoleState,
+      10 -  _formData: FormData,                                         
+      26 +  formData: FormData,                                          
+      27  ): Promise<ChangeMemberRoleState> {
+      12 -  return { status: "idle" };                                   
+      28 +  const owner = await requireRole(venueId, ["OWNER"]);         
+      29 +                                                               
+      30 +  const parsed = memberRoleSchema.safeParse({                  
+      31 +    role: formData.get("role"),                                
+      32 +    staffRoleId: formData.get("staffRoleId"),                  
+      33 +  });                                                          
+      34 +  if (!parsed.success) return { status: "invalid", fieldErrors:
+         + toFieldErrors(parsed.error) };                                
+      35 +  if (!RECORD_ID.test(membershipId)) return formError("Member n
+         +ot found.");                                                   
+     … +49 lines (ctrl+o to expand)
+
+⏺ Bash(git add -A && git commit -qm "feat(venues): owner-only changeMemberRole,
+      scoped to the venue and audited (green) #23…)
+  ⎿  1:58AM INF 0 commits scanned.
+     1:58AM INF scanned ~4186 bytes (4.19 KB) in 53.1ms
+     1:58AM INF no leaks found
+     … +2 lines (ctrl+o to expand)
+  ⎿  Updated src/lib/validation/invite-schema.ts +7 -17
+      1  import { z } from "zod";
+      2 +import { jobRoleFor, requireJobRoleForStaff, roleFields } from "
+        +./member-role-schema";                                          
+      3 
+      3 -const INVITE_ROLES = ["MANAGER", "STAFF"] as const;             
+      4 -const ID = /^[A-Za-z0-9_-]{1,64}$/;                             
+      4  const MAX_EMAIL = 254;
+      5  const EMAIL_MESSAGE = "Enter a valid email address";
+      6 
+     ...
+      17        .toLowerCase()
+      18        .max(MAX_EMAIL, EMAIL_MESSAGE)
+      19        .pipe(z.email({ error: EMAIL_MESSAGE })),
+      21 -    role: z.enum(INVITE_ROLES, { error: "Choose MANAGER or STAF
+         -F" }),                                                         
+      22 -    staffRoleId: z.string().nullable().optional(),             
+      20 +    ...roleFields,                                             
+      21    })
+      24 -  .superRefine(({ role, staffRoleId }, ctx) => {               
+      25 -    if (role === "STAFF" && !(staffRoleId && ID.test(staffRoleI
+         -d))) {                                                         
+      26 -      ctx.addIssue({                                           
+      27 -        code: "custom",                                        
+      28 -        path: ["staffRoleId"],                                 
+      29 -        message: "Choose a job role for staff",                
+      30 -      });                                                      
+      31 -    }                                                          
+      32 -  })                                                           
+      33 -  .transform(({ email, role, staffRoleId }) => ({              
+      34 -    email,                                                     
+      35 -    role,                                                      
+      36 -    staffRoleId: role === "STAFF" ? (staffRoleId ?? null) : nul
+         -l,                                                             
+      22 +  .superRefine(requireJobRoleForStaff)                         
+      23 +  .transform((values) => ({                                    
+      24 +    email: values.email,                                       
+      25 +    role: values.role,                                         
+      26 +    staffRoleId: jobRoleFor(values),                           
+      27    }));
+      28 
+      29  export type CreateInviteInput = z.output<typeof createInviteSch
+          ema>;
+
+⏺ Role changes are green. Refactor commit: the invite schema now reuses the
+  shared role rules.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ AC5 next: the members page data function and e2e. First I'm starting the
+  throwaway Postgres container you approved, on port 5433.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ Container is up and migrated + seeded (localhost:5433, not Neon). Writing the
+  AC5 red tests: unit tests for the members data function, plus the Playwright
+  spec with a session-seeding helper.
+
+⏺ Bash(cat > src/server/venues/venue-members.ts <<'EOF'
+      import type { MembershipRole } from "../generated/prisma/enums";…)
+  ⎿       × asks requireRole for exactly OWNER or MANAGER in the given venu
+     e 14ms
+          × gives the OWNER the members, job roles and pending invites of t
+     … +7 lines (ctrl+o to expand)
+  ⎿  Created e2e/helpers/session.ts +56
+       1 +import { randomBytes } from "node:crypto";                     
+       2 +import { test, type BrowserContext } from "@playwright/test";  
+       3 +import { createPrismaClient } from "../../src/server/db";      
+       4 +import type { PrismaClient } from "../../src/server/generated/p
+         +risma/client";                                                 
+       5 +                                                               
+       6 +/**                                                            
+       7 + * Signed-in e2e tests need a database: they add an Auth.js `Se
+         +ssion` row for a seeded user and                               
+       8 + * set its cookie, because Google sign-in cannot be automated. 
+         +CI runs them against a Postgres                                
+       9 + * service container. Locally they skip unless DATABASE_URL is 
+         +exported in the shell (point it at                             
+      10 + * a local database, never at Neon); the dev server must use th
+         +e same DATABASE_URL.                                           
+      11 + */                                                            
+      12 +export function requireTestDatabase(): void {                  
+      13 +  if (process.env.CI && !process.env.DATABASE_URL) {           
+      14 +    throw new Error("DATABASE_URL must be set for signed-in e2e
+         + tests in CI");                                                
+      15 +  }                                                            
+      16 +  test.skip(!process.env.DATABASE_URL, "needs DATABASE_URL (a l
+         +ocal test database)");                                         
+      17 +}                                                              
+      18 +                                                               
+      19 +let db: PrismaClient | undefined;                              
+      20 +                                                               
+      21 +function getDb(): PrismaClient {                               
+      22 +  db ??= createPrismaClient();                                 
+      23 +  return db;                                                   
+      24 +}                                                              
+      25 +                                                               
+      26 +/** Creates a user with this email (an invitee who has never si
+         +gned in before). */                                            
+      27 +export async function createUser(email: string, name: string): 
+         +Promise<void> {                                                
+      28 +  await getDb().user.create({ data: { email, name } });        
+      29 +}                                                              
+      30 +                                                               
+      31 +/** Signs the browser context in as the user with this email (d
+         +atabase session + cookie). */                                  
+      32 +export async function signInAs(                                
+      33 +  context: BrowserContext,                                     
+      34 +  baseURL: string,                                             
+      35 +  email: string,                                               
+      36 +): Promise<void> {                                             
+      37 +  const user = await getDb().user.findUniqueOrThrow({ where: { 
+         +email }, select: { id: true } });                              
+      38 +  const sessionToken = randomBytes(32).toString("hex");        
+      39 +  await getDb().session.create({                               
+      40 +    data: { sessionToken, userId: user.id, expires: new Date(Da
+         +te.now() + 60 * 60 * 1000) },                                  
+     … +16 lines (ctrl+o to expand)
+  ⎿  Created e2e/venue-members.spec.ts +93
+       1 +import { expect, test } from "@playwright/test";               
+       2 +import { createUser, disconnect, requireTestDatabase, signInAs 
+         +} from "./helpers/session";                                    
+       3 +                                                               
+       4 +// Seeded by `npx prisma db seed` (prisma/seed.ts, src/server/s
+         +eed/demo-seed.ts).                                             
+       5 +const MEMBERS_PAGE = "/venues/demo-venue/members";             
+       6 +                                                               
+       7 +test.beforeEach(() => requireTestDatabase());                  
+       8 +test.afterAll(() => disconnect());                             
+       9 +                                                               
+      10 +test("STAFF cannot open the owner's members page (#23 AC5)", as
+         +ync ({ page, context, baseURL }) => {                          
+      11 +  await signInAs(context, baseURL!, "sam@example.com");        
+      12 +                                                               
+      13 +  await page.goto(MEMBERS_PAGE);                               
+      14 +                                                               
+      15 +  await expect(page.getByRole("heading", { level: 1, name: "Not
+         + allowed" })).toBeVisible();                                   
+      16 +  await expect(page.getByRole("heading", { name: "Invite someon
+         +e" })).toHaveCount(0);                                         
+      17 +  await expect(page.getByRole("button", { name: "Create invite 
+         +link" })).toHaveCount(0);                                      
+      18 +  await expect(page.getByText("owner@example.com")).toHaveCount
+         +(0);                                                           
+      19 +});                                                            
+      20 +                                                               
+      21 +test("STAFF see their venue on the dashboard without a Members 
+         +link (#23 AC5)", async ({                                      
+      22 +  page,                                                        
+      23 +  context,                                                     
+      24 +  baseURL,                                                     
+      25 +}) => {                                                        
+      26 +  await signInAs(context, baseURL!, "sam@example.com");        
+      27 +                                                               
+      28 +  await page.goto("/dashboard");                               
+      29 +                                                               
+      30 +  await expect(page.getByRole("listitem").filter({ hasText: "De
+         +mo Café" })).toContainText("STAFF");                           
+      31 +  await expect(page.getByRole("link", { name: /Members/ })).toH
+         +aveCount(0);                                                   
+      32 +});                                                            
+      33 +                                                               
+      34 +test("a MANAGER sees the member list but cannot invite or chang
+         +e roles (#23 AC4)", async ({                                   
+      35 +  page,                                                        
+      36 +  context,                                                     
+      37 +  baseURL,                                                     
+      38 +}) => {                                                        
+      39 +  await signInAs(context, baseURL!, "manager@example.com");    
+      40 +                                                               
+     … +53 lines (ctrl+o to expand)
+  ⎿  Created src/server/venues/venue-members.test.ts +143
+        1 +// @vitest-environment node                                   
+        2 +import { afterEach, beforeEach, describe, expect, it, vi } fro
+          +m "vitest";                                                   
+        3 +import { ForbiddenError, NotSignedInError } from "../auth/role
+          +-guard";                                                      
+        4 +import { getVenueMembersPage } from "./venue-members";        
+        5 +                                                              
+        6 +const mocks = vi.hoisted(() => ({                             
+        7 +  requireRole: vi.fn(),                                       
+        8 +  venueFindUnique: vi.fn(),                                   
+        9 +  inviteFindMany: vi.fn(),                                    
+       10 +}));                                                          
+       11 +                                                              
+       12 +vi.mock("../auth/require-role", async (importOriginal) => ({  
+       13 +  ...(await importOriginal<typeof import("../auth/require-role
+          +")>()),                                                       
+       14 +  requireRole: mocks.requireRole,                             
+       15 +}));                                                          
+       16 +vi.mock("../prisma", () => ({                                 
+       17 +  getPrisma: () => ({                                         
+       18 +    venue: { findUnique: mocks.venueFindUnique },             
+       19 +    invite: { findMany: mocks.inviteFindMany },               
+       20 +  }),                                                         
+       21 +}));                                                          
+       22 +                                                              
+       23 +const NOW = new Date("2026-12-11T12:00:00Z");                 
+       24 +const OWNER = { id: "m-owner", userId: "u-owner", venueId: "ve
+          +nue-a", role: "OWNER" };                                      
+       25 +const MANAGER = { id: "m-marco", userId: "u-marco", venueId: "
+          +venue-a", role: "MANAGER" };                                  
+       26 +                                                              
+       27 +beforeEach(() => {                                            
+       28 +  vi.clearAllMocks();                                         
+       29 +  vi.useFakeTimers({ now: NOW });                             
+       30 +  mocks.requireRole.mockResolvedValue(OWNER);                 
+       31 +  mocks.venueFindUnique.mockResolvedValue({                   
+       32 +    name: "Corner Café",                                      
+       33 +    memberships: [                                            
+       34 +      {                                                       
+       35 +        id: "m-owner",                                        
+       36 +        role: "OWNER",                                        
+       37 +        user: { name: "Olivia", email: "owner@example.com" }, 
+       38 +        staffRole: null,                                      
+       39 +      },                                                      
+       40 +      {                                                       
+     … +103 lines (ctrl+o to expand)
+  ⎿  Created src/server/venues/venue-members.ts +35
+       1 +import type { MembershipRole } from "../generated/prisma/enums"
+         +;                                                              
+       2 +                                                               
+       3 +export interface VenueMember {                                 
+       4 +  membershipId: string;                                        
+       5 +  name: string | null;                                         
+       6 +  email: string;                                               
+       7 +  role: MembershipRole;                                        
+       8 +  staffRole: { id: string; name: string } | null;              
+       9 +}                                                              
+      10 +                                                               
+      11 +export interface PendingInvite {                               
+      12 +  id: string;                                                  
+      13 +  email: string;                                               
+      14 +  role: MembershipRole;                                        
+      15 +  staffRoleName: string | null;                                
+      16 +  expiresAt: Date;                                             
+      17 +}                                                              
+      18 +                                                               
+      19 +export interface VenueMembersData {                            
+      20 +  venueId: string;                                             
+      21 +  venueName: string;                                           
+      22 +  viewerRole: MembershipRole;                                  
+      23 +  members: VenueMember[];                                      
+      24 +  /** Points as strings (Decimal), for display and client compo
+         +nents. */                                                      
+      25 +  staffRoles: Array<{ id: string; name: string; points: string 
+         +}>;                                                            
+      26 +  /** Unused, unexpired invites. Only the OWNER gets these; emp
+         +ty for managers. */                                            
+      27 +  pendingInvites: PendingInvite[];                             
+      28 +}                                                              
+      29 +                                                               
+      30 +export type VenueMembersPage = { status: "ok"; data: VenueMembe
+         +rsData } | { status: "forbidden" };                            
+      31 +                                                               
+      32 +/** The members page of a venue, for its OWNER and MANAGERs onl
+         +y. */                                                          
+      33 +export async function getVenueMembersPage(_venueId: string): Pr
+         +omise<VenueMembersPage> {                                      
+      34 +  return { status: "forbidden" };                              
+      35 +}                                                              
+
+⏺ Unit tests are red as expected, since the stub always returns forbidden. I'm
+  starting a dev server on port 3100 against the local container so I can watch
+  the e2e spec fail first. · summary
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ Playwright loads specs as CommonJS, which the Prisma 7 client can't handle, so
+  I'll run the DB work as a small tsx script that the helper calls instead of
+  adding a dependency. · summary
+
+⏺ Bash(cat > e2e/helpers/db-task.ts <<'EOF'
+      /**…)
+  ⎿    ✘  1 [chromium] › e2e/venue-members.spec.ts:9:1 › STAFF cannot open
+     the owner's members page (#23 AC5) (7.2s)
+       ✓  2 [chromium] › e2e/venue-members.spec.ts:20:1 › STAFF see their v
+     … +12 lines (ctrl+o to expand)
+  ⎿  Created e2e/helpers/db-task.ts +36
+       1 +/**                                                            
+       2 + * Database tasks for signed-in e2e tests, run with tsx (`tsx e
+         +2e/helpers/db-task.ts <task> ...`)                             
+       3 + * because Playwright loads specs as CommonJS and the generated
+         + Prisma 7 client is ESM-only.                                  
+       4 + * Uses DATABASE_URL from the environment: a local or CI test d
+         +atabase, never Neon.                                           
+       5 + *                                                             
+       6 + *   create-user <email> <name>   creates a user who has never 
+         +signed in                                                      
+       7 + *   create-session <email>       adds a 1-hour Auth.js databas
+         +e session; prints its token                                    
+       8 + */                                                            
+       9 +import { randomBytes } from "node:crypto";                     
+      10 +import { createPrismaClient } from "../../src/server/db";      
+      11 +                                                               
+      12 +async function main(): Promise<void> {                         
+      13 +  const [task, email, name] = process.argv.slice(2);           
+      14 +  const db = createPrismaClient();                             
+      15 +  try {                                                        
+      16 +    if (task === "create-user") {                              
+      17 +      await db.user.create({ data: { email, name } });         
+      18 +    } else if (task === "create-session") {                    
+      19 +      const user = await db.user.findUniqueOrThrow({ where: { e
+         +mail }, select: { id: true } });                               
+      20 +      const sessionToken = randomBytes(32).toString("hex");    
+      21 +      await db.session.create({                                
+      22 +        data: { sessionToken, userId: user.id, expires: new Dat
+         +e(Date.now() + 60 * 60 * 1000) },                              
+      23 +      });                                                      
+      24 +      process.stdout.write(sessionToken);                      
+      25 +    } else {                                                   
+      26 +      throw new Error(`Unknown task: ${task}`);                
+      27 +    }                                                          
+      28 +  } finally {                                                  
+      29 +    await db.$disconnect();                                    
+      30 +  }                                                            
+      31 +}                                                              
+      32 +                                                               
+      33 +main().catch((error: unknown) => {                             
+      34 +  console.error(error);                                        
+      35 +  process.exit(1);                                             
+      36 +});                                                            
+  ⎿  Updated e2e/helpers/session.ts +9 -19
+      1 -import { randomBytes } from "node:crypto";                      
+      1 +import { execFileSync } from "node:child_process";              
+      2 +import { join } from "node:path";                               
+      3  import { test, type BrowserContext } from "@playwright/test";
+      3 -import { createPrismaClient } from "../../src/server/db";       
+      4 -import type { PrismaClient } from "../../src/server/generated/pr
+        -isma/client";                                                   
+      4 
+      5  /**
+      6   * Signed-in e2e tests need a database: they add an Auth.js `Ses
+         sion` row for a seeded user and
+     ...
+      15    test.skip(!process.env.DATABASE_URL, "needs DATABASE_URL (a l
+          ocal test database)");
+      16  }
+      17 
+      19 -let db: PrismaClient | undefined;                              
+      18 +const TSX = join(process.cwd(), "node_modules", ".bin", "tsx");
+      19 +const DB_TASK = join(process.cwd(), "e2e", "helpers", "db-task.
+         +ts");                                                          
+      20 
+      21 -function getDb(): PrismaClient {                               
+      22 -  db ??= createPrismaClient();                                 
+      23 -  return db;                                                   
+      21 +function dbTask(...args: string[]): string {                   
+      22 +  return execFileSync(TSX, [DB_TASK, ...args], { encoding: "utf
+         +8" });                                                         
+      23  }
+      24 
+      25  /** Creates a user with this email (an invitee who has never si
+          gned in before). */
+      27 -export async function createUser(email: string, name: string): 
+         -Promise<void> {                                                
+      28 -  await getDb().user.create({ data: { email, name } });        
+      26 +export function createUser(email: string, name: string): void {
+      27 +  dbTask("create-user", email, name);                          
+      28  }
+      29 
+      30  /** Signs the browser context in as the user with this email (d
+          atabase session + cookie). */
+     ...
+      33    baseURL: string,
+      34    email: string,
+      35  ): Promise<void> {
+      37 -  const user = await getDb().user.findUniqueOrThrow({ where: { 
+         -email }, select: { id: true } });                              
+      38 -  const sessionToken = randomBytes(32).toString("hex");        
+      39 -  await getDb().session.create({                               
+      40 -    data: { sessionToken, userId: user.id, expires: new Date(Da
+         -te.now() + 60 * 60 * 1000) },                                  
+      41 -  });                                                          
+      36 +  const sessionToken = dbTask("create-session", email);        
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated e2e/venue-members.spec.ts +2 -3
+       1  import { expect, test } from "@playwright/test";
+       2 -import { createUser, disconnect, requireTestDatabase, signInAs 
+         -} from "./helpers/session";                                    
+       2 +import { createUser, requireTestDatabase, signInAs } from "./he
+         +lpers/session";                                                
+       3 
+       4  // Seeded by `npx prisma db seed` (prisma/seed.ts, src/server/s
+          eed/demo-seed.ts).
+       5  const MEMBERS_PAGE = "/venues/demo-venue/members";
+       6 
+       7  test.beforeEach(() => requireTestDatabase());
+       8 -test.afterAll(() => disconnect());                             
+       8 
+       9  test("STAFF cannot open the owner's members page (#23 AC5)", as
+          ync ({ page, context, baseURL }) => {
+      10    await signInAs(context, baseURL!, "sam@example.com");
+     ...
+      64    const link = await page.getByRole("textbox", { name: "Invite 
+          link" }).inputValue();
+      65    expect(link).toMatch(/\/invites\/[A-Za-z0-9_-]{43}$/);
+      66 
+      68 -  await createUser(email, "Ivy Invitee");                      
+      67 +  createUser(email, "Ivy Invitee");                            
+      68    const invitee = await browser.newContext();
+      69    await signInAs(invitee, baseURL!, email);
+      70    const inviteePage = await invitee.newPage();
+⏺ Red as expected. Test 2 already passes, which also shows the seeded session
+  works: the dashboard renders Sam's STAFF membership. Committing the red tests.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Now the green code: the data function, the members and invite pages, and the
+  forms.
+
+⏺ Bash(cat > src/server/venues/venue-members.ts <<'EOF'
+      import type { MembershipRole } from "../generated/prisma/enums";…)
+  ⎿        Tests  21 passed (21)
+  ⎿  Updated src/server/venues/venue-members.ts +81 -3
+      1  import type { MembershipRole } from "../generated/prisma/enums";
+      2 +import { ForbiddenError, NotSignedInError, requireRole } from ".
+        +./auth/require-role";                                           
+      3 +import { getPrisma } from "../prisma";                          
+      4 
+      5  export interface VenueMember {
+      6    membershipId: string;
+     ...
+       31 
+       32  export type VenueMembersPage = { status: "ok"; data: VenueMemb
+           ersData } | { status: "forbidden" };
+       33 
+       32 -/** The members page of a venue, for its OWNER and MANAGERs on
+          -ly. */                                                        
+       33 -export async function getVenueMembersPage(_venueId: string): P
+          -romise<VenueMembersPage> {                                    
+       34 -  return { status: "forbidden" };                             
+       34 +/**                                                           
+       35 + * The members page of a venue, for its OWNER and MANAGERs onl
+          +y (STAFF, other venues and                                    
+       36 + * signed-out users get "forbidden" and no data). Only the OWN
+          +ER also gets pending invites.                                 
+       37 + */                                                           
+       38 +export async function getVenueMembersPage(venueId: string): Pr
+          +omise<VenueMembersPage> {                                     
+       39 +  let viewer;                                                 
+       40 +  try {                                                       
+       41 +    viewer = await requireRole(venueId, ["OWNER", "MANAGER"]);
+       42 +  } catch (error) {                                           
+       43 +    if (error instanceof ForbiddenError || error instanceof No
+          +tSignedInError) {                                             
+       44 +      return { status: "forbidden" };                         
+       45 +    }                                                         
+       46 +    throw error;                                              
+       47 +  }                                                           
+       48 +                                                              
+       49 +  const prisma = getPrisma();                                 
+       50 +  const venue = await prisma.venue.findUnique({               
+       51 +    where: { id: viewer.venueId },                            
+       52 +    select: {                                                 
+       53 +      name: true,                                             
+       54 +      memberships: {                                          
+       55 +        select: {                                             
+       56 +          id: true,                                           
+       57 +          role: true,                                         
+       58 +          user: { select: { name: true, email: true } },      
+       59 +          staffRole: { select: { id: true, name: true } },    
+       60 +        },                                                    
+       61 +        orderBy: { createdAt: "asc" },                        
+     … +52 lines (ctrl+o to expand)
+
+⏺ Bash(python3 - <<'EOF'
+      p='src/server/auth/current-user.ts'…)
+  ⎿   Test Files  1 failed | 34 passed (35)
+           Tests  286 passed (286)
+       19:3  warning  '_prevState' is defined but never used  @typescript-e
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated src/app/dashboard/page.tsx +24 -1
+      1  import type { Metadata } from "next";
+      2 +import Link from "next/link";                                   
+      3  import { Suspense } from "react";
+      4 +import { CreateVenueForm } from "@/components/CreateVenueForm"; 
+      5  import { SignOutButton } from "@/components/SignOutButton";
+      6  import { requireUser } from "@/server/auth/current-user";
+      7  import { listMyVenues } from "@/server/venues/my-venues";
+     ...
+      42          </h2>
+      43          {venues.length === 0 ? (
+      44            <p className="text-zinc-600 dark:text-zinc-400">
+      43 -            You are not a member of any venue yet. Ask an owner
+         - for an invite.                                                
+      45 +            You are not a member of any venue yet. Create one b
+         +elow, or ask an owner for an invite.                           
+      46            </p>
+      47          ) : (
+      48            <ul className="flex flex-col gap-1">
+      49              {venues.map((venue) => (
+      50                <li key={venue.venueId}>
+      51                  {venue.venueName} <span className="text-zinc-50
+          0">· {venue.role}</span>
+      52 +                {venue.role !== "STAFF" && (                   
+      53 +                  <>                                           
+      54 +                    {" · "}                                    
+      55 +                    <Link                                      
+      56 +                      href={`/venues/${venue.venueId}/members`}
+      57 +                      aria-label={`Members of ${venue.venueName
+         +}`}                                                            
+      58 +                      className="underline"                    
+      59 +                    >                                          
+      60 +                      Members                                  
+      61 +                    </Link>                                    
+      62 +                  </>                                          
+      63 +                )}                                             
+      64                </li>
+      65              ))}
+      66            </ul>
+      67          )}
+      68        </section>
+      69 +      <section aria-labelledby="create-venue-heading" className
+         +="flex flex-col gap-2">                                        
+      70 +        <h2 id="create-venue-heading" className="text-lg font-m
+         +edium">                                                        
+      71 +          Create a venue                                       
+      72 +        </h2>                                                  
+      73 +        <p className="text-sm text-zinc-600 dark:text-zinc-400"
+         +>                                                              
+     … +7 lines (ctrl+o to expand)
+  ⎿  Created src/app/invites/[token]/page.tsx +67
+       1 +import type { Metadata } from "next";                          
+       2 +import { Suspense } from "react";                              
+       3 +import { AcceptInviteForm } from "@/components/AcceptInviteForm
+         +";                                                             
+       4 +import { signInToAcceptInvite } from "@/server/auth/actions";  
+       5 +import { hasSessionCookie } from "@/server/auth/current-user"; 
+       6 +import { getInviteDetails } from "@/server/invites/invite-detai
+         +ls";                                                           
+       7 +import { INVITE_PROBLEM_MESSAGES } from "@/server/invites/invit
+         +e-rules";                                                      
+       8 +                                                               
+       9 +export const metadata: Metadata = {                            
+      10 +  title: "Invite · TipFair",                                   
+      11 +};                                                             
+      12 +                                                               
+      13 +export default function InvitePage({ params }: PageProps<"/invi
+         +tes/[token]">) {                                               
+      14 +  return (                                                     
+      15 +    <main className="mx-auto flex w-full max-w-xl flex-col gap-
+         +6 px-4 py-16">                                                 
+      16 +      <Suspense fallback={<p className="text-zinc-500">Loading 
+         +invite…</p>}>                                                  
+      17 +        <Invite params={params} />                             
+      18 +      </Suspense>                                              
+      19 +    </main>                                                    
+      20 +  );                                                           
+      21 +}                                                              
+      22 +                                                               
+      23 +/** Reads the session, so it streams in behind the Suspense bou
+         +ndary (Cache Components). */                                   
+      24 +async function Invite({ params }: { params: Promise<{ token: st
+         +ring }> }) {                                                   
+      25 +  const { token } = await params;                              
+      26 +                                                               
+      27 +  if (!(await hasSessionCookie())) {                           
+      28 +    return (                                                   
+      29 +      <>                                                       
+      30 +        <h1 className="text-2xl font-semibold">You&apos;re invi
+         +ted to TipFair</h1>                                            
+      31 +        <p className="text-zinc-600 dark:text-zinc-400">       
+      32 +          Sign in with the Google account the invite was sent t
+         +o, then accept it.                                             
+      33 +        </p>                                                   
+      34 +        <form action={signInToAcceptInvite.bind(null, token)}> 
+      35 +          <button                                              
+      36 +            type="submit"                                      
+      37 +            className="rounded-full bg-foreground px-5 py-2 fon
+         +t-medium text-background"                                      
+      38 +          >                                                    
+      39 +            Sign in with Google to accept                      
+      40 +          </button>                                            
+     … +27 lines (ctrl+o to expand)
+  ⎿  Created src/app/venues/[venueId]/members/page.tsx +133
+        1 +import type { Metadata } from "next";                         
+        2 +import Link from "next/link";                                 
+        3 +import { Suspense } from "react";                             
+        4 +import { InviteForm } from "@/components/InviteForm";         
+        5 +import { MemberRoleForm } from "@/components/MemberRoleForm"; 
+        6 +import { requireUser } from "@/server/auth/current-user";     
+        7 +import { getVenueMembersPage, type VenueMembersData } from "@/
+          +server/venues/venue-members";                                 
+        8 +                                                              
+        9 +export const metadata: Metadata = {                           
+       10 +  title: "Members · TipFair",                                 
+       11 +};                                                            
+       12 +                                                              
+       13 +export default function MembersPage({ params }: PageProps<"/ve
+          +nues/[venueId]/members">) {                                   
+       14 +  return (                                                    
+       15 +    <main className="mx-auto flex w-full max-w-4xl flex-col ga
+          +p-8 px-4 py-10">                                              
+       16 +      <Link href="/dashboard" className="text-sm text-zinc-600
+          + hover:underline dark:text-zinc-400">                         
+       17 +        ← Dashboard                                           
+       18 +      </Link>                                                 
+       19 +      <Suspense fallback={<p className="text-zinc-500">Loading
+          + members…</p>}>                                               
+       20 +        <Members params={params} />                           
+       21 +      </Suspense>                                             
+       22 +    </main>                                                   
+       23 +  );                                                          
+       24 +}                                                             
+       25 +                                                              
+       26 +/** Reads the session and the venue, so it streams in behind t
+          +he Suspense boundary. */                                      
+       27 +async function Members({ params }: { params: Promise<{ venueId
+          +: string }> }) {                                              
+       28 +  await requireUser();                                        
+       29 +  const { venueId } = await params;                           
+       30 +  const page = await getVenueMembersPage(venueId);            
+       31 +                                                              
+       32 +  if (page.status === "forbidden") {                          
+       33 +    return (                                                  
+       34 +      <section className="flex flex-col gap-2">               
+       35 +        <h1 className="text-2xl font-semibold">Not allowed</h1
+          +>                                                             
+       36 +        <p className="text-zinc-600 dark:text-zinc-400">      
+       37 +          Only this venue&apos;s owner and managers can open i
+          +ts members page.                                              
+       38 +        </p>                                                  
+       39 +      </section>                                              
+       40 +    );                                                        
+     … +93 lines (ctrl+o to expand)
+  ⎿  Created src/components/AcceptInviteForm.tsx +30
+       1 +"use client";                                                  
+       2 +                                                               
+       3 +import { useActionState } from "react";                        
+       4 +import { acceptInvite } from "@/server/invites/accept-invite"; 
+       5 +import { initialAcceptInviteState } from "@/server/invites/acce
+         +pt-invite-state";                                              
+       6 +                                                               
+       7 +/** The invitee's "Accept invite" button; the server takes the 
+         +role from the stored invite. */                                
+       8 +export function AcceptInviteForm({ token }: { token: string }):
+         + React.JSX.Element {                                           
+       9 +  const [state, formAction, pending] = useActionState(         
+      10 +    acceptInvite.bind(null, token),                            
+      11 +    initialAcceptInviteState,                                  
+      12 +  );                                                           
+      13 +                                                               
+      14 +  return (                                                     
+      15 +    <form action={formAction} className="flex flex-col gap-2"> 
+      16 +      <button                                                  
+      17 +        type="submit"                                          
+      18 +        disabled={pending}                                     
+      19 +        className="self-start rounded bg-foreground px-4 py-2 f
+         +ont-medium text-background disabled:opacity-60"                
+      20 +      >                                                        
+      21 +        {pending ? "Joining…" : "Accept invite"}               
+      22 +      </button>                                                
+      23 +      {state.status === "error" && (                           
+      24 +        <p role="alert" className="text-red-700 dark:text-red-4
+         +00">                                                           
+      25 +          {state.message}                                      
+      26 +        </p>                                                   
+      27 +      )}                                                       
+      28 +    </form>                                                    
+      29 +  );                                                           
+      30 +}                                                              
+  ⎿  Created src/components/CreateVenueForm.tsx +43
+       1 +"use client";                                                  
+       2 +                                                               
+       3 +import { useActionState } from "react";                        
+       4 +import { createVenue } from "@/server/venues/create-venue";    
+       5 +import { initialCreateVenueState } from "@/server/venues/create
+         +-venue-state";                                                 
+       6 +import { FieldError, errorProps, inputClass } from "./form-fiel
+         +ds";                                                           
+       7 +                                                               
+       8 +/** Any signed-in user can create a venue and becomes its OWNER
+         +. */                                                           
+       9 +export function CreateVenueForm(): React.JSX.Element {         
+      10 +  const [state, formAction, pending] = useActionState(createVen
+         +ue, initialCreateVenueState);                                  
+      11 +  const errors = state.status === "invalid" ? state.fieldErrors
+         + : {};                                                         
+      12 +                                                               
+      13 +  return (                                                     
+      14 +    <form action={formAction} noValidate className="flex flex-c
+         +ol gap-2 sm:flex-row sm:items-start">                          
+      15 +      <div className="flex flex-1 flex-col gap-1">             
+      16 +        <label htmlFor="venue-name" className="sr-only">       
+      17 +          Venue name                                           
+      18 +        </label>                                               
+      19 +        <input                                                 
+      20 +          id="venue-name"                                      
+      21 +          name="name"                                          
+      22 +          placeholder="e.g. Corner Café"                       
+      23 +          defaultValue={state.status === "invalid" ? state.valu
+         +es.name : ""}                                                  
+      24 +          className={inputClass}                               
+      25 +          {...errorProps("name", errors)}                      
+      26 +        />                                                     
+      27 +        <FieldError name="name" errors={errors} />             
+      28 +        {state.status === "invalid" && state.formError && (    
+      29 +          <p role="alert" className="text-sm text-red-700 dark:
+         +text-red-400">                                                 
+      30 +            {state.formError}                                  
+      31 +          </p>                                                 
+      32 +        )}                                                     
+      33 +      </div>                                                   
+      34 +      <button                                                  
+      35 +        type="submit"                                          
+      36 +        disabled={pending}                                     
+      37 +        className="rounded bg-foreground px-4 py-1.5 text-sm fo
+         +nt-medium text-background disabled:opacity-60"                 
+      38 +      >                                                        
+      39 +        {pending ? "Creating…" : "Create venue"}               
+      40 +      </button>                                                
+     … +3 lines (ctrl+o to expand)
+  ⎿  … +2 files changed
+     src/components/MemberRoleForm.tsx
+     src/server/auth/current-user.ts
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Two small fixes are queued: venue-members.ts will import the error classes
+  from role-guard, with its vi.mock switched to the plain form, and the unused
+  useActionState params in acceptInvite are next for lint. · summary
+
+⏺ Bash(sed -i '' 's#^import { ForbiddenError, NotSignedInError, requireRole }
+      from "../auth/require-role";#import { requireRole } from
+      "../auth/require-role";\nimport…)
+  ⎿   Test Files  35 passed (35)
+           Tests  293 passed (293)
+     > eslint
+  ⎿  Updated src/server/invites/accept-invite.ts +3
+      16   */
+      17  export async function acceptInvite(
+      18    token: string,
+      19 +  // useActionState passes the previous state and the form data
+         +; the invite needs neither.                                    
+      20 +  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      21    _prevState: AcceptInviteState,
+      22 +  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      23    _formData: FormData,
+      24  ): Promise<AcceptInviteState> {
+      25    const user = await requireUser();
+  ⎿  Updated src/server/venues/venue-members.test.ts +1 -4
+       9    inviteFindMany: vi.fn(),
+      10  }));
+      11 
+      12 -vi.mock("../auth/require-role", async (importOriginal) => ({   
+      13 -  ...(await importOriginal<typeof import("../auth/require-role"
+         -)>()),                                                         
+      14 -  requireRole: mocks.requireRole,                              
+      15 -}));                                                           
+      12 +vi.mock("../auth/require-role", () => ({ requireRole: mocks.req
+         +uireRole }));                                                  
+      13  vi.mock("../prisma", () => ({
+      14    getPrisma: () => ({
+      15      venue: { findUnique: mocks.venueFindUnique },
+  ⎿  Updated src/server/venues/venue-members.ts +2 -1
+      1  import type { MembershipRole } from "../generated/prisma/enums";
+      2 -import { ForbiddenError, NotSignedInError, requireRole } from ".
+        -./auth/require-role";                                           
+      2 +import { requireRole } from "../auth/require-role";             
+      3 +import { ForbiddenError, NotSignedInError } from "../auth/role-g
+        +uard";                                                          
+      4  import { getPrisma } from "../prisma";
+      5 
+      6  export interface VenueMember {
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Most e2e tests pass; I'm checking whether the selector collision on
+  getByLabel('Role') and the crypto.getRandomValues() prerender errors predate
+  my page changes. · summary
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+⏺ The /dashboard errors were already there before my changes (log line 18), so
+  they come from main; I'll list them as a HANDOFF follow-up rather than widen
+  this PR. Next I'm fixing the selector in my new spec. · summary
+
+⏺ Bash(sed -i ''
+      's/page.getByLabel("Role").selectOption("STAFF")/page.getByLabel("Role", {
+      exact: true }).selectOption("STAFF")/;
+      s/page.getByLabel("Email").fill(emai…)
+  ⎿    ✓  2 [chromium] › e2e/auth.spec.ts:3:1 › a signed-out visit to /dash
+     board lands on the sign-in page (#18) (3.2s)
+       ✓  3 [chromium] › e2e/export-csv.spec.ts:4:1 › exports the split pre
+     … +11 lines (ctrl+o to expand)
+  ⎿  Updated e2e/venue-members.spec.ts +2 -2
+      57    await page.getByRole("link", { name: "Members of Demo Café" }
+          ).click();
+      58 
+      59    await expect(page.getByRole("heading", { level: 1, name: "Dem
+          o Café · Members" })).toBeVisible();
+      60 -  await page.getByLabel("Email").fill(email);                  
+      61 -  await page.getByLabel("Role").selectOption("STAFF");         
+      60 +  await page.getByLabel("Email", { exact: true }).fill(email); 
+      61 +  await page.getByLabel("Role", { exact: true }).selectOption("
+         +STAFF");                                                       
+      62    await page.getByLabel("Job role (staff only)").selectOption({
+           label: "Busser" });
+      63    await page.getByRole("button", { name: "Create invite link" }
+          ).click();
+      64    const link = await page.getByRole("textbox", { name: "Invite 
+          link" }).inputValue();
+
+⏺ All 7 e2e tests pass against the local DB. Checking that the DB specs skip
+  cleanly without DATABASE_URL, then committing green.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ One tweak: the signed-out invite test needs no DB but got skipped along with
+  the others, so I'm moving it into e2e/auth.spec.ts (new test, existing tests
+  untouched). Then the CI change.
+
+⏺ Bash(python3 - <<'EOF'
+      import re…)
+  ⎿    await expect(page.getByRole("button", { name: "Sign in with Google"
+     })).toBeVisible();
+     });
+     … +10 lines (ctrl+o to expand)
+  ⎿  Updated e2e/auth.spec.ts +6
+       7    await expect(page.getByRole("heading", { level: 1, name: "Tip
+          Fair" })).toBeVisible();
+       8    await expect(page.getByRole("button", { name: "Sign in with G
+          oogle" })).toBeVisible();
+       9  });
+      10 +                                                               
+      11 +test("a signed-out visitor to an invite link is asked to sign i
+         +n (#23 AC3)", async ({ page }) => {                            
+      12 +  await page.goto(`/invites/${"x".repeat(43)}`);               
+      13 +                                                               
+      14 +  await expect(page.getByRole("button", { name: "Sign in with G
+         +oogle to accept" })).toBeVisible();                            
+      15 +});                                                            
+  ⎿  Updated e2e/venue-members.spec.ts -6
+      84    await expect(inviteePage.getByText("This invite has already b
+          een used.")).toBeVisible();
+      85    await invitee.close();
+      86  });
+      87 -                                                               
+      88 -test("a signed-out visitor to an invite link is asked to sign i
+         -n (#23 AC3)", async ({ page }) => {                            
+      89 -  await page.goto(`/invites/${"x".repeat(43)}`);               
+      90 -                                                               
+      91 -  await expect(page.getByRole("button", { name: "Sign in with G
+         -oogle to accept" })).toBeVisible();                            
+      92 -});                                                            
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Update(.github/workflows/ci.yml)
+  ⎿  Added 29 lines
+       65    e2e:
+       66      name: Playwright e2e
+       67      runs-on: ubuntu-latest
+       68 +    # Throwaway Postgres for signed-in e2e tests (#23): e2e/he
+          +lpers/session.ts adds Auth.js                                 
+       69 +    # database sessions for seeded users. Local to this job; n
+          +ever the Neon database.                                       
+       70 +    services:                                                 
+       71 +      postgres:                                               
+       72 +        image: postgres:17-alpine                             
+       73 +        env:                                                  
+       74 +          POSTGRES_DB: tipfair_e2e                            
+       75 +          POSTGRES_HOST_AUTH_METHOD: trust                    
+       76 +        ports:                                                
+       77 +          - 5432:5432                                         
+       78 +        options: >-                                           
+       79 +          --health-cmd "pg_isready -U postgres"               
+       80 +          --health-interval 5s                                
+       81 +          --health-timeout 5s                                 
+       82 +          --health-retries 10                                 
+       83 +    env:                                                      
+       84 +      DATABASE_URL: postgresql://postgres@localhost:5432/tipfa
+          +ir_e2e                                                        
+       85 +      DIRECT_URL: postgresql://postgres@localhost:5432/tipfair
+          +_e2e                                                          
+       86 +      AUTH_TRUST_HOST: "true"                                 
+       87 +      # Google sign-in is never used in e2e (sessions are seed
+          +ed); Auth.js only needs values.                               
+       88 +      AUTH_GOOGLE_ID: e2e-not-used                            
+       89 +      AUTH_GOOGLE_SECRET: e2e-not-used                        
+       90      steps:
+       91        - uses: actions/checkout@v7
+       92        - uses: ./.github/actions/setup
+       93 +      - name: Generate a per-run AUTH_SECRET                  
+       94 +        run: |                                                
+       95 +          secret="$(openssl rand -base64 32)"                 
+       96 +          echo "::add-mask::$secret"                          
+       97 +          echo "AUTH_SECRET=$secret" >> "$GITHUB_ENV"         
+       98 +      - run: npx prisma migrate deploy                        
+       99 +      - run: npx prisma db seed                               
+      100        - run: npx playwright install --with-deps chromium
+      101        - run: npm run test:e2e
+      102        - uses: actions/upload-artifact@v7
+
+⏺ Simulating the CI e2e job locally: production build + next start on port 3200,
+  with the same env as CI (Google placeholders, trust host) against the local
+  container.
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+⏺ All 7 tests pass on the production build too, and the getRandomValues warning
+  also shows up under next start for /dashboard, so it's the same issue from
+  main. I'll log it as a follow-up and commit the CI change next. · summary
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Background command "set -a && .
+  /private/tmp/claude-501/s/226070420427/scratchpad/e2e.env && set +a &&
+  DATABASE_URL=postgresql://tipfair:<redacted>@localhost:5433/tipfair_e2e
+  AUTH_TRUST_HOST=true AUTH_GOOGLE_ID=e2e-not-used
+  AUTH_GOOGLE_SECRET=e2e-not-used npx next start -p 3200 >
+  /private/tmp/claude-501/s/226070420427/scratchpad/start.log 2>&1" failed with
+  exit code 144
+
+⏺ Exit 144 was my own pkill of the prod server, as intended. Now the Playwright
+  MCP browser check against the dev server on port 3100 (local container DB).
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Signed out first, then as OWNER:
+
+  Called playwright 3 times, ran 1 shell command (ctrl+o to expand)
+
+⏺ The console error is the same getRandomValues warning from main. Now creating
+  a venue as the owner:
+
+  Called playwright 2 times (ctrl+o to expand)
+
+⏺ The venue was created, I'm its OWNER, and it got the default job roles. Next
+  I'll submit an invalid invite, then a valid one:
+
+  Called playwright 3 times · 1 failed (ctrl+o to expand)
+
+⏺ I got the invite link. (The second <main> is the dashboard, which Next 16
+  keeps hidden for back navigation.) Checking what the database stored:
+
+  Ran 1 shell command (ctrl+o to expand)
+⏺ Only the SHA-256 hash is stored, with a 7-day expiry. Now as STAFF (Sam): the
+  owner's members page, then Ivy's invite link.
+
+  Called playwright (ctrl+o to expand)
+
+⏺ Now as Ivy, the invited user:
+
+  Called playwright 4 times · 1 failed (ctrl+o to expand)
+
+⏺ Ivy joined as STAFF, and reusing the link is refused. Last check: as owner,
+  promote Ivy to MANAGER on the MCP Bistro members page.
+
+  Called playwright 2 times, ran 1 shell command · 1 failed (ctrl+o to expand)
+
+⏺ The browser check is done. Closing the browser, then updating the docs.
+
+  Searched for 1 pattern, called playwright (ctrl+o to expand)
+
+⏺ Bash(python3 - <<'EOF'
+      p='CLAUDE.md'…)
+  ⎿   CLAUDE.md               | 26 ++++++++++++++++++++------
+      docs/claude/security.md |  6 +++---
+      2 files changed, 23 insertions(+), 9 deletions(-)
+  ⎿  Updated CLAUDE.md +20 -6
+      31  npx vitest run -t "test name"              # run tests matching
+           a name
+      32 
+      33  npm run test:e2e       # Playwright e2e tests in e2e/ (reuses a
+           running dev server, else starts one)
+      34 +                       # signed-in specs skip unless DATABASE_U
+         +RL is exported (a local DB, never Neon)                        
+      35  ```
+      36 
+      37  ## Tech Stack
+     ...
+      40  - Next.js 16 (App Router under `src/app/`) + React 19 + TypeScr
+          ipt (strict mode)
+      41  - Tailwind CSS v4
+      42  - Zod 4 for input validation
+      42 -- **Auth.js v5** (`next-auth@5` beta) with Google sign-in, the 
+         -`@auth/prisma-adapter` and **database                          
+      43 +- **Auth.js v5** (`next-auth`, pinned to exactly `5.0.0-beta.32
+         +`: betas can break between releases) with Google sign-in, the `
+         +@auth/prisma-adapter` and **database                           
+      44    sessions** (`Account`, `Session`, `VerificationToken` tables)
+          . Config: `src/server/auth/auth-config.ts`;
+      45    instance (`auth`, `signIn`, `signOut`, `handlers`): `src/serv
+          er/auth/auth.ts`; endpoints:
+      46    `src/app/api/auth/[...nextauth]/route.ts`. Env: `AUTH_SECRET`
+          , `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`.
+     ...
+      56 
+      57  Tooling:
+      58  - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Pre
+          ttier, 2 typecheck, 3 Vitest + coverage,
+      58 -  4 Playwright e2e, 5 `npm audit --audit-level=high` (5b Gitlea
+         -ks secret scan), 6 Claude PR review                            
+      59 +  4 Playwright e2e (with a throwaway Postgres service for signe
+         +d-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secr
+         +et scan), 6 Claude PR review                                   
+      60    (advisory), 7 Vercel preview deploy (PRs), 8 Vercel productio
+          n deploy (`main`). Both deploys wait for
+      61    stages 1–5 and the secret scan.
+      62  - **Claude Code hooks** and the **Gitleaks** pre-commit hook (s
+          ee Non-obvious Configuration).
+     ...
+      68  Project state: PRD Features 1 and 2 are built — the split engin
+          e (`src/lib/split/`) and the manager
+      69  shift split preview at `/shifts/preview`, with totals by role a
+          nd CSV export (`src/lib/export/`).
+      70  The database schema (`prisma/schema.prisma`: User, Venue, Membe
+          rship, StaffRole, PoolingRule, Shift,
+      70 -ShiftEntry, ShiftShare, AuditLog, plus the Auth.js Account, Ses
+         -sion, VerificationToken), migrations                           
+      71 -(`init`, `auth`), demo seed and Prisma client (`src/server/db.t
+         -s`; the app's shared client is `getPrisma()`                   
+      71 +ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Acco
+         +unt, Session, VerificationToken), migrations                   
+      72 +(`init`, `auth`, `invites`), demo seed and Prisma client (`src/
+         +server/db.ts`; the app's shared client is `getPrisma()`        
+      73  in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the la
+          nding page `/` has "Sign in with Google";
+      73 -`/dashboard` is the first protected page (your venues and roles
+         -, sign out). The shift preview is still                        
+      74 -stateless and public until S1-8 (#24). See @docs/HANDOFF.md for
+         - what is next.                                                 
+      74 +`/dashboard` is the first protected page (your venues and roles
+         +, sign out, create a venue). Venues and                        
+      75 +invites (S1-7): creating a venue makes you its OWNER with defau
+         +lt job roles (Server 1.0, Busser 0.5) and an                   
+      76 +HOURS_X_POINTS rule (`src/server/venues/`); `/venues/[venueId]/
+         +members` is for OWNER/MANAGER (STAFF see                       
+      77 +"Not allowed"), where the OWNER invites by email (demo link, no
+         + email sent) and switches members between                      
+      78 +MANAGER and STAFF (audited); `/invites/[token]` accepts an invi
+         +te (`src/server/invites/`). The shift preview                  
+      79 +is still stateless and public until S1-8 (#24). See @docs/HANDO
+         +FF.md for what is next.                                        
+      80 
+     … +23 lines (ctrl+o to expand)
+  ⎿  Updated docs/claude/security.md +3 -3
+       5 
+       6  | OWASP Top 10 (2021) | What it means in TipFair | Rule |
+       7  |---|---|---|
+       8 -| **A01 Broken Access Control** | A STAFF user approving a shif
+         -t, a manager from venue A reading venue B, staff seeing other s
+         -taff's shares | Every server action, route handler (`src/app/**
+         -/route.ts`) and data function calls `requireRole(venueId, roles
+         -[])` (`src/server/auth/require-role.ts`) first: it checks the s
+         -ession, validates `venueId` with Zod, checks the venue **member
+         -ship** and the role (exact list, no hierarchy), and throws `Not
+         -SignedInError` / `ForbiddenError` otherwise. Per-user reads wit
+         -h no venue use `requireUser()`. `src/server/server-guard.test.t
+         -s` enforces this for every server action, route handler and mod
+         -ule that calls `getPrisma()`. Never trust a `venueId`, `userId`
+         - or role sent by the client. Hiding a button is not access cont
+         -rol. STAFF read only their own shares. Load records scoped by v
+         -enue (e.g. `where: { id, venueId }`) and reject any id from the
+         - client (shift, share, membership, `staffId` in a shift) that i
+         -s not in the caller's venue (IDOR). |                          
+       9 -| **A02 Cryptographic Failures** | Leaking session tokens or DB
+         - credentials | HTTPS only (Vercel). Invite tokens (Story 1) com
+         -e from `crypto.randomBytes(32)` or similar, are stored hashed, 
+         -expire (e.g. 7 days), are single-use and tied to the invited em
+         -ail and venue; the role comes from the stored invite, never fro
+         -m the URL. Session handling is left to Auth.js; never roll our 
+         -own crypto or store tokens in `localStorage`. |                
+       8 +| **A01 Broken Access Control** | A STAFF user approving a shif
+         +t, a manager from venue A reading venue B, staff seeing other s
+         +taff's shares | Every server action, route handler (`src/app/**
+         +/route.ts`) and data function calls `requireRole(venueId, roles
+         +[])` (`src/server/auth/require-role.ts`) first: it checks the s
+         +ession, validates `venueId` with Zod, checks the venue **member
+         +ship** and the role (exact list, no hierarchy), and throws `Not
+         +SignedInError` / `ForbiddenError` otherwise. Per-user reads wit
+         +h no venue use `requireUser()`, as do the two actions whose cal
+         +ler has no membership yet (`createVenue`, `acceptInvite`). `src
+         +/server/server-guard.test.ts` enforces this for every server ac
+         +tion, route handler and module that calls `getPrisma()`. Never 
+         +trust a `venueId`, `userId` or role sent by the client. Hiding 
+         +a button is not access control. STAFF read only their own share
+         +s. Load records scoped by venue (e.g. `where: { id, venueId }`)
+         + and reject any id from the client (shift, share, membership, `
+         +staffId` in a shift) that is not in the caller's venue (IDOR). 
+         +|                                                              
+       9 +| **A02 Cryptographic Failures** | Leaking session tokens or DB
+         + credentials | HTTPS only (Vercel). Invite tokens (Story 1, `sr
+         +c/server/invites/invite-token.ts`) come from `crypto.randomByte
+         +s(32)` (base64url); only their SHA-256 is stored (`Invite.token
+         +Hash`). They expire after 7 days, are single-use (claimed atomi
+         +cally with `updateMany ... where acceptedAt: null`) and work on
+         +ly for a signed-in user with the invited email; the role and jo
+         +b role come from the stored invite, never from the URL. The lin
+         +k is shown to the owner once and never listed again. Session ha
+         +ndling is left to Auth.js; never roll our own crypto or store t
+         +okens in `localStorage`. |                                     
+      10  | **A03 Injection** | SQL injection through form fields; script
+           injection in names | Database access only through Prisma in `s
+          rc/server/` (no `$queryRawUnsafe`; `$queryRaw` only with tagged
+          -template parameters). Validate every external input (form data
+          , params, search params, JSON, cookies, headers) with a Zod sch
+          ema at the server boundary. Rely on React escaping; no `dangero
+          uslySetInnerHTML`. CSV export must neutralise cells starting wi
+          th `=`, `+`, `-`, `@` (tab and carriage return are a known foll
+          ow-up, see HANDOFF). |
+      11  | **A04 Insecure Design** | Rules that pay managers from the po
+          ol; rounding that loses cents | The split engine rejects MANAGE
+          R/OWNER entries (federal tip-pool rule) and keeps the sum invar
+          iant. Business rules live on the server, not in the UI. Build P
+          risma data objects field by field from the parsed schema; never
+           spread the request body (mass assignment). Cents use `.int().n
+          onnegative()` and hours `.nonnegative()`, both with an upper bo
+          und. |
+      12  | **A05 Security Misconfiguration** | Debug output or stack tra
+          ces in production; open preview deploys with prod data | Return
+           generic error messages to the client; log details on the serve
+          r. Preview deploys must not get the production database: the Ve
+          rcel Preview environment needs its own Neon branch for `DATABAS
+          E_URL` (a Vercel setting, not enforced in the repo). |
+      13  | **A06 Vulnerable and Outdated Components** | A dependency wit
+          h a known CVE | CI runs `npm audit --audit-level=high` and fail
+          s on high/critical. Ask before adding any dependency; prefer we
+          ll-maintained ones. |
+      14  | **A07 Identification and Authentication Failures** | Signed-o
+          ut users reaching protected pages; forged sessions | Auth.js v5
+           with Google sign-in and database sessions (Prisma adapter; ses
+          sions live in the `Session` table and can be revoked by deletin
+          g the row). Protected pages call `requireUser()`, which redirec
+          ts signed-out users to `/`; server actions call `requireRole`,
+          which rejects them. `AUTH_SECRET` and the Google keys are set o
+          nly in env / Vercel. |
+      15  | **A08 Software and Data Integrity Failures** | Unreviewed wor
+          kflow changes; editing approved shifts without trace | PRs only
+           (no direct commits to `main`; a team rule unless branch protec
+          tion is enabled); CI must pass before deploy. Approved shifts c
+          hange only through the audited correction flow. Migrations are
+          committed and applied by CI (`prisma migrate deploy`). |
+      16 -| **A09 Security Logging and Monitoring Failures** | A silent c
+         -hange to someone's pay | Every correction of an approved shift 
+         -writes an `AuditLog` row (who, when, before, after, reason). `A
+         -uditLog` is append-only: the app never updates or deletes rows.
+         - Visible to OWNER and MANAGER only. Never log secrets or full s
+         -ession objects. |                                              
+      16 +| **A09 Security Logging and Monitoring Failures** | A silent c
+         +hange to someone's pay | Every correction of an approved shift 
+         +writes an `AuditLog` row (who, when, before, after, reason). Ro
+         +le changes (MANAGER ↔ STAFF, which decides who is in the pool) 
+         +write `membership.role_changed` rows. `AuditLog` is append-only
+         +: the app never updates or deletes rows. Visible to OWNER and M
+         +ANAGER only. Never log secrets or full session objects. |      
+      17  | **A10 Server-Side Request Forgery** | Fetching a user-supplie
+          d URL from the server | The app does not fetch user-supplied UR
+          Ls. If that changes, allow-list the hosts. |
+      18 
+      19  ## Secrets
+
+⏺ Those changes are my own edits. Now HANDOFF.md:
+
+⏺ Bash(python3 - <<'EOF'
+      p='docs/HANDOFF.md'…)
+  ⎿  Checking formatting...
+     All matched files use Prettier code style!
+  ⎿  Updated docs/HANDOFF.md +23 -6
+      1  # TipFair — Handoff
+      2 
+      3 -Current status for whoever picks up next. Last updated: Fri Dec 
+        -11, 2026 (S1-2). Keep this file current when                    
+      3 +Current status for whoever picks up next. Last updated: Fri Dec 
+        +11, 2026 (S1-7). Keep this file current when                    
+      4  you finish or hand off work.
+      5 
+      6  Setup and workflow: see the "Getting started" section in [README
+         .md](../README.md).
+     ...
+      15  | S1-6 `/create-pr` skill + `security-reviewer` agent | [#22](h
+          ttps://github.com/chenx16/tipfair/issues/22) | [#38](https://gi
+          thub.com/chenx16/tipfair/pull/38) |
+      16  | S1-3 Deploy to Vercel (live at https://tipfair-brown.vercel.a
+          pp; CI runs `prisma migrate deploy` before the production deplo
+          y) | [#19](https://github.com/chenx16/tipfair/issues/19) | see
+          #19 |
+      17  | S1-2 Auth.js Google sign-in (Prisma adapter, database session
+          s), `requireRole` / `requireUser` guards, landing page, protect
+          ed `/dashboard`, `auth` migration | [#18](https://github.com/ch
+          enx16/tipfair/issues/18) | see #18 |
+      18 +| S1-7 Create venue (creator becomes OWNER, default job roles S
+         +erver 1.0 / Busser 0.5 + HOURS_X_POINTS rule), owner-only invit
+         +es by email (hashed single-use 7-day demo links, `Invite` model
+         + + `invites` migration), accept invite, owner-only MANAGER ↔ ST
+         +AFF role changes (audited), members page for OWNER/MANAGER; sig
+         +ned-in e2e with a Postgres service in CI; `next-auth` pinned to
+         + `5.0.0-beta.32` | [#23](https://github.com/chenx16/tipfair/iss
+         +ues/23) | see #23 |                                            
+      19  | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP To
+          p 10) + `docs/claude/testing.md`; stack updated; PRD lists all
+          9 stories; Story 9 is the non-AI rule builder | [#25](https://g
+          ithub.com/chenx16/tipfair/issues/25) | this PR |
+      20 
+      21  ## Next — Xinlai, Sprint 1
+      22 
+      22 -1. **S1-7 Create venue and invite users with roles — [#23](http
+         -s://github.com/chenx16/tipfair/issues/23).**                   
+      23 -   Use `requireUser()` for "create venue" and `requireRole(venu
+         -eId, ["OWNER"])` for invites and role changes.                 
+      24 -   Link from `/dashboard`.                                     
+      25 -2. **S1-8 Save a shift and approve its split — [#24](https://gi
+         -thub.com/chenx16/tipfair/issues/24).** Add                     
+      23 +1. **S1-8 Save a shift and approve its split — [#24](https://gi
+         +thub.com/chenx16/tipfair/issues/24).** Add                     
+      24     `requireRole(venueId, ["OWNER", "MANAGER"])` to the shift ac
+          tions and remove `preview-shift-split.ts`
+      27 -   from the allow-list in `src/server/server-guard.test.ts`.   
+      25 +   from the allow-list in `src/server/server-guard.test.ts`. Fr
+         +om S1-7: STAFF members have a job role                         
+      26 +   (`Membership.staffRoleId` → `StaffRole.points`) for hours × 
+         +points; every venue created in the app has                     
+      27 +   Server 1.0 / Busser 0.5. Gate manager pages like `/venues/[v
+         +enueId]/members` does                                          
+      28 +   (`requireRole(venueId, ["OWNER", "MANAGER"])` → "Not allowed
+         +"), and reuse `e2e/helpers/session.ts`                         
+      29 +   (`signInAs`) for the manager → staff e2e test.              
+      30 
+      31  ## Sprint 2 — Qiong, from Sat Dec 12
+      32 
+     ...
+      55    production. Needs a careful human review (workflow PRs skip t
+          he Claude review).
+      56  - Confirm the Vercel Preview environment uses a separate Neon b
+          ranch, not the production database.
+      57 
+      58 +- **S1-7 follow-ups:**                                         
+      59 +  - Signed-in pages log `Route "...": Next.js encountered the u
+         +nstable value crypto.getRandomValues() while                   
+      60 +    prerendering` (dev and `next start`), already on `/dashboar
+         +d` before S1-7. Pages render fine. Likely Auth.js              
+      61 +    or the pg SCRAM handshake running in the Cache Components r
+         +untime prefetch; try `await connection()` in                   
+      62 +    `requireUser()` before `auth()`.                           
+      63 +  - Invites cannot be revoked yet, and the pending-invites list
+         + refreshes only on reload (no `refresh()` after                
+      64 +    `createInvite`).                                           
+     … +10 lines (ctrl+o to expand)
+
+⏺ Phase 4: commit the docs, then the full verify.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Every check passes now, and the feature branch is ready; I'm opening the PR
+  next, as you asked, and will merge once CI is green. · summary
+
+⏺ Skill(create-pr)
+  ⎿  Loaded skill
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I ran lint, typecheck, tests and Prettier on this exact HEAD (d18fedf), and
+  e2e passed on the code commits it includes. Next is the security review of the
+  branch diff.
+
+⏺ security-reviewer(Security review of S1-7 diff)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+⏺ While the security review runs, I'm drafting the PR body.
+
+  Made 1 scratchpad edit +45 (ctrl+o to expand)
+
+⏺ The PR body is drafted. Waiting for the security-reviewer agent to finish
+  before pushing.
+
+✻ Brewed for 19m 29s · done 2:10 AM
+
+› Message from security-reviewer
+  ## 🔒 Security review (security-reviewer agent)
+
+  **Target:** `feat/23-venue-invites` vs `main` (52 files, +2675/−20) ·
+  **Commits:** 18
+  **Verdict:** ✅ No blocking issues
+
+  ### Findings by severity
+  | Severity | Count |
+  |---|---|
+  | Critical | 0 |
+  | High | 0 |
+  | Medium | 0 |
+  | Low | 5 |
+  | Info | 4 |
+
+  ### Critical
+  _None._
+
+  ### High
+  _None._
+
+  ### Medium
+  _None._
+
+  ### Low
+  1. **Invite-link security depends on the Google email being verified, and that
+  is not checked** — `src/server/invites/invite-rules.ts:41` (uses the existing
+  `src/server/auth/auth-config.ts`) · OWASP A07
+     - **Issue:** Before this diff, the session email was only shown on screen.
+  Now it decides who may accept an invite (`userEmail.toLowerCase() !==
+  invite.email.toLowerCase()`). `auth-config.ts` never checks Google's
+  `email_verified` claim.
+     - **Impact:** This is low-likelihood with Google as the only provider. But
+  if a Google account ever carries an email address that was never verified, a
+  person holding a leaked link could accept an invite meant for that address.
+     - **Fix:** Add a `signIn` callback that rejects Google profiles where
+  `profile.email_verified !== true`, and add a test for it.
+
+  2. **Some client-sent ids are checked with a regex instead of a Zod schema** —
+  `src/server/invites/invite-details.ts:33`, `src/server/auth/actions.ts:21`,
+  `src/server/venues/change-member-role.ts:35` · OWASP A04
+     - **Issue:** The invite `token` and `membershipId` arrive from the client
+  through `.bind` arguments. They are checked with `INVITE_TOKEN_PATTERN` /
+  `RECORD_ID` regexes. That works, but the project rule is "Zod at the server
+  boundary". The checks also do not first confirm the value is a string at
+  runtime. Server-action arguments can be any serialisable value, though a
+  non-string here would most likely just fail the check.
+     - **Impact:** No exploit found. This is a gap against the project rule and
+  leaves validation done in different ways in different places.
+     - **Fix:** Export `inviteTokenSchema =
+  z.string().regex(INVITE_TOKEN_PATTERN)` and `recordIdSchema =
+  z.string().regex(RECORD_ID)` from `src/lib/validation/`. Use `safeParse` on
+  them in `acceptInvite`/`lookupInvite`, `signInToAcceptInvite` and
+  `changeMemberRole`.
+
+  3. **Pending invites cannot be revoked, and one email can have several live
+  links** — `src/server/invites/create-invite.ts:33` · OWASP A01/A07
+     - **Issue:** The owner has no way to cancel a pending invite.
+  `checkAgainstVenue` stops invites to existing members, but not repeat invites
+  to an email that already has a pending invite. Each new link stays valid for 7
+  days.
+     - **Impact:** If the owner sends a link to the wrong person, or changes
+  their mind about giving someone MANAGER, the invite cannot be cancelled. The
+  email binding limits the damage.
+     - **Fix:** Add an owner-only `revokeInvite(venueId, inviteId)`, scoped with
+  `where: { id, venueId }`. Either reject a new invite while one is pending, or
+  expire the older ones when a new one is created.
+
+  4. **Creating and accepting invites writes no audit row** —
+  `src/server/invites/create-invite.ts:33`,
+  `src/server/invites/accept-invite.ts:55` · OWASP A09
+     - **Issue:** Role changes are audited (`membership.role_changed`). Creating
+  a MANAGER/STAFF invite, and the membership created when it is accepted, are
+  not. Yet both decide who gets pool access.
+     - **Impact:** The audit log cannot answer who granted someone MANAGER
+  through an invite. `Invite.invitedById` and `acceptedAt` keep part of this,
+  but outside `AuditLog`.
+     - **Fix:** Inside the existing transactions, write `invite.created` and
+  `membership.created_from_invite` `AuditLog` rows (actor, venue, role,
+  staffRoleId; never the token).
+
+  5. **The e2e DB helper will create sessions in any database `DATABASE_URL`
+  points at** — `e2e/helpers/db-task.ts:14` · OWASP A05
+     - **Issue:** `create-user` and `create-session` write directly to whatever
+  database `DATABASE_URL` names. Only comments warn against using Neon. A
+  developer who exports the production URL could create a valid session for any
+  user, including an owner.
+     - **Impact:** Needs a developer mistake and production credentials. It
+  cannot be triggered from outside.
+     - **Fix:** In `db-task.ts`, refuse to run unless the `DATABASE_URL` host is
+  `localhost` / `127.0.0.1` (or an explicit `E2E_ALLOW_DB=1` is set).
+
+  ### Info
+  1. **Invite token sits in the URL path** (`/invites/<token>`). Paths can end
+  up in Vercel request logs and browser history. The risk is small because the
+  token is single-use, expires after 7 days and only works for the invited
+  email, and the page has no third-party links that would leak it via Referer.
+  Optionally add `referrerPolicy: "no-referrer"` to that page's metadata.
+  2. **Tip-pool rule and later stories:** a STAFF → MANAGER change correctly
+  clears `staffRoleId` (`member-role-schema.ts` `jobRoleFor`). But this diff
+  does not update existing shift entries. S1-8 (#24) must check each member's
+  *current* role when a shift is approved, not a role stored earlier.
+  3. **Workflow change** (`.github/workflows/ci.yml` e2e job): it uses a local
+  `postgres:17-alpine` service with `trust` auth inside the runner, placeholder
+  Google values, and a per-run `AUTH_SECRET` from `openssl rand` that is masked.
+  It references no repository secrets and adds no new third-party Actions. It
+  still needs a human review, because workflow PRs skip the Claude review stage.
+  4. **Not run:** I did not execute the tests or the app. The access-control
+  conclusions come from reading the code and its unit tests (`requireRole` with
+  the exact role list; `findFirst({ where: { id, venueId } })` scoping for
+  memberships and staff roles).
+
+  ### Checked
+  - A01: every new server action or data function calls a guard. `createInvite`
+  and `changeMemberRole` use `requireRole(venueId, ["OWNER"])`,
+  `getVenueMembersPage` uses `["OWNER","MANAGER"]`, and `createVenue`,
+  `acceptInvite` and `getInviteDetails` use `requireUser()`. Membership and
+  staffRole ids are scoped to the caller's venue (no IDOR), the OWNER's own role
+  cannot be changed, and pending invites are shown to the OWNER only. The
+  invite role and job role come from the stored row, never the client. The
+  members page relies on the server for access and does not rely on hiding UI.
+  No new allow-list entries in `server-guard.test.ts`.
+  - A02: invite token is `randomBytes(32)` base64url; only the SHA-256 is
+  stored; it expires after 7 days, is claimed atomically by `updateMany`
+  (`acceptedAt: null`, `expiresAt > now`), is bound to the invited email, and
+  the token hash is never selected for display.
+  - A03: no raw SQL, no `dangerouslySetInnerHTML`, no `eval`. `execFileSync` in
+  the e2e helper passes arguments without a shell. No CSV changes.
+  - A04: Zod schemas for the venue name (trim, 1–80), the invite (email
+  lowercased, max 254, MANAGER/STAFF only, STAFF needs a job role, MANAGER gets
+  none) and the role change. Prisma data objects are built field by field (no
+  mass assignment).
+  - A05: generic client error messages, details logged on the server. CI
+  Postgres is local to the job.
+  - A06: only change is pinning `next-auth` to `5.0.0-beta.32` (lockfile
+  matches). `npm audit --omit=dev --audit-level=high` found 0 vulnerabilities.
+  - A07: `hasSessionCookie()` is used only to choose which UI to show, while
+  data goes through `requireUser()`. Invite links expire and are single-use. The
+  sign-in redirect only uses a token that matches the pattern (no open
+  redirect). `email_verified` gap noted in Low 1.
+  - A08: no `curl | sh`, no `pull_request_target`; the migration is committed.
+  - A09: role changes are audited inside a transaction; invites are not (Low 4).
+  No secrets or tokens are logged.
+  - A10: no server-side fetch of user-supplied URLs.
+  - Secrets: grep of added lines found 0 real matches (only env var names,
+  `e2e-not-used` placeholders, a password-less local CI Postgres URL, and test
+  fixture tokens).
+
+  _Automated review by the `security-reviewer` sub-agent. It reads the diff only
+  and can miss issues; a human review is still required._
+
+  **Verdict: ✅ No blocking issues (0 Critical, 0 High, 5 Low, 4 Info).** Low 1
+  (`email_verified`) is the one most worth fixing before or soon after merge.
+
+  Relevant files:
+  ~/tipfair-venue/src/server/invites/invite-rules.ts,
+  ~/tipfair-venue/src/server/auth/auth-config.ts,
+  ~/tipfair-venue/src/server/invites/invite-details.ts,
+  ~/tipfair-venue/src/server/auth/actions.ts,
+  ~/tipfair-venue/src/server/venues/change-member-role.ts,
+  ~/tipfair-venue/src/server/invites/create-invite.ts,
+  ~/tipfair-venue/src/server/invites/accept-invite.ts,
+  ~/tipfair-venue/e2e/helpers/db-task.ts,
+  ~/tipfair-venue/.github/workflows/ci.yml
+
+⏺ The security review found nothing blocking: 0 Critical, 0 High, 5 Low, 4 Info.
+  I'm putting the verdict in the PR body, listing the Low findings as
+  follow-ups in the Notes, then pushing.
+
+  Pushed to feat/23-venue-invites (ctrl+o to expand)
+
+⏺ Agent "Security review of S1-7 diff" finished · 1m 42s
+
+  Created PR #47 (ctrl+o to expand)
+
+⏺ Now saving the security report unchanged, scanning it for secrets, and posting
+  it.
+
+  Searched for 1 pattern, ran 1 shell command (ctrl+o to expand)
+
+⏺ Secrets scan: 0 matches. Posting the comment.
+
+  Commented on PR #47 (ctrl+o to expand)
+
+⏺ PR #47 is open and the security comment is posted. CI is running, so I'm
+  watching it in the background.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ PR #47 is open, the security review is posted, and I'll merge with a merge
+  commit once CI is fully green.
+✻ Baked for 22m 30s · done 2:13 AM
+
+⏺ Background command "gh pr checks 47 --watch --interval 20 >
+  /private/tmp/claude-501/s/226070420427/scratchpad/checks.log 2>&1; echo
+  "exit=$?" >> /private/tmp/claude-501/s/226070420427/scratchpad/checks.log"
+  completed (exit code 0)
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ CI is all green. Before merging, I'm checking that CI's e2e job actually ran
+  the signed-in tests and didn't skip them.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ PR #47 is merged with a merge commit (3db4d57) and #23 is closed. Now removing
+  the throwaway container and stopping the dev server I started.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Background command "set -a && .
+  /private/tmp/claude-501/s/226070420427/scratchpad/e2e.env && set +a &&
+  DATABASE_URL=postgresql://tipfair:<redacted>@localhost:5433/tipfair_e2e
+  DIRECT_URL=postgresql://tipfair:<redacted>@localhost:5433/tipfair_e2e
+  AUTH_TRUST_HOST=true PORT=3100 npx next dev -p 3100 >
+  /private/tmp/claude-501/s/226070420427/scratchpad/dev.log 2>&1" failed with
+  exit code 144
+
+⏺ I built #23 (S1-7), opened PR #47
+  (https://github.com/chenx16/tipfair/pull/47), and merged it with a merge
+  commit (3db4d57) after CI went green. Issue #23 is closed.
+
+  What's in it
+  - Create a venue: you become its OWNER. Each new venue gets the default job
+    roles Server 1.0 and Busser 0.5 and an hours × points rule, so S1-8 has
+    points to work with.
+  - Invites: only the OWNER can invite, as MANAGER or STAFF (STAFF pick a job
+    role). The owner gets a demo link, shown once; no email is sent. A new
+    Invite table and migration store only a hash of the token. Each link expires
+    in 7 days, works once, and only for the invited email.
+  - Accepting an invite: creates a membership with the role stored on the
+    invite. A signed-out visitor is sent through Google sign-in and back to the
+    invite.
+  - Role changes: only the OWNER can switch members between MANAGER and STAFF.
+    The owner's own role can't be changed, and every change is written to the
+    audit log.
+  - Members page (/venues/[venueId]/members): open to OWNER and MANAGER. STAFF
+    get a "Not allowed" page.
+  - Access checks: every venue action uses requireRole with an explicit role
+    list. The exceptions are creating a venue and accepting an invite, which use
+    requireUser() because the caller isn't a member of the venue yet. CLAUDE.md
+    and docs/claude/security.md say this now.
+  - next-auth is pinned to exactly 5.0.0-beta.32.
+  - CI e2e: the job now runs a throwaway Postgres container, migrates and seeds
+    it, and generates AUTH_SECRET for each run. The signed-in tests create
+    sessions directly in that database because Google sign-in can't be
+    automated. All 7 e2e tests passed in CI, including the signed-in ones.
+  - CLAUDE.md, docs/claude/security.md and HANDOFF.md are updated.
+
+  Locally: 293 unit tests and lint, typecheck, Prettier and npm audit pass. e2e
+  passed 7/7 on both the dev server and a production build.
+
+  Browser check with Playwright MCP (local Docker Postgres on port 5433; never
+  pointed at Neon):
+  - Owner: created "MCP Bistro" and landed on its members page as OWNER, with
+    Server and Busser available.
+  - Invite form: an empty email showed "Enter a valid email address". A valid
+    invite showed the link once, and the database held only its hash with a
+    7-day expiry.
+  - Sam (STAFF): got "Not allowed" on Demo Café's members page and "sent to a
+    different email" on someone else's invite. His dashboard has no Members
+    link.
+  - Invitee: signed out, they were asked to sign in with Google. Signed in, they
+    saw "Join MCP Bistro, invited as STAFF", accepted, and their dashboard
+    showed "MCP Bistro · STAFF". Opening the link again gave "already been
+    used".
+  - Role change: the owner promoted the invitee to MANAGER. The page showed
+    "Saved", the job role was cleared, and an audit row was written.
+
+  Worth knowing
+  - Warning from main: signed-in pages log a crypto.getRandomValues() warning
+    during rendering, in dev and in a production build. /dashboard already did
+    this before my changes, and pages render fine. It's logged in HANDOFF.
+  - Security review: no Critical, High or Medium findings. It found 5 Low issues
+    that I didn't fix in this PR; they're in the PR notes and comment:
+    - Google's verified-email flag isn't checked, and accepting an invite now
+      depends on the email. This is the one most worth fixing soon.
+    - Some ids from the client are checked with a regex instead of Zod.
+    - Invites can't be revoked, and one email can have several live links.
+    - Creating and accepting invites writes no audit row.
+    - The e2e database helper will write to any database DATABASE_URL points at.
+  - Needs a human look: the CI change. Workflow PRs skip the automated Claude
+    review.
+  - Test fixes: I fixed two of my own new tests during green: a missing venue on
+    a mock row in accept-invite.test.ts, and exact label matching in
+    e2e/venue-members.spec.ts. No assertions changed.
+  - Port 3100: while my dev server was running, something requested
+    /venues/demo-venue/shifts/new on that port. It may have been the S1-8
+    session.
+
+  Cleanup: I removed the tipfair-e2e-pg container and stopped my dev and
+  production servers. The other project's Postgres container was left alone.
+
+✻ Crunched for 46s · done 2:15 AM

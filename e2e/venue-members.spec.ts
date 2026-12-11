@@ -57,8 +57,8 @@ test("the owner invites someone, who accepts and joins as STAFF (#23 AC2, AC3)",
   await page.getByRole("link", { name: "Members of Demo Café" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Demo Café · Members" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Role").selectOption("STAFF");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Role", { exact: true }).selectOption("STAFF");
   await page.getByLabel("Job role (staff only)").selectOption({ label: "Busser" });
   await page.getByRole("button", { name: "Create invite link" }).click();
   const link = await page.getByRole("textbox", { name: "Invite link" }).inputValue();

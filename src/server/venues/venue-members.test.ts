@@ -9,10 +9,7 @@ const mocks = vi.hoisted(() => ({
   inviteFindMany: vi.fn(),
 }));
 
-vi.mock("../auth/require-role", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../auth/require-role")>()),
-  requireRole: mocks.requireRole,
-}));
+vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("../prisma", () => ({
   getPrisma: () => ({
     venue: { findUnique: mocks.venueFindUnique },

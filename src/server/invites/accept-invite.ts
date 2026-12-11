@@ -16,7 +16,10 @@ class InviteAlreadyUsedError extends Error {}
  */
 export async function acceptInvite(
   token: string,
+  // useActionState passes the previous state and the form data; the invite needs neither.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _prevState: AcceptInviteState,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _formData: FormData,
 ): Promise<AcceptInviteState> {
   const user = await requireUser();

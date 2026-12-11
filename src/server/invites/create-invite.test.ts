@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createInvite } from "./create-invite";
 import { initialCreateInviteState } from "./create-invite-state";
 import { hashInviteToken } from "./invite-token";
+import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -153,6 +154,41 @@ describe("createInvite (#23 AC2)", () => {
       status: "invalid",
       fieldErrors: {},
       formError: "Could not create the invite. Please try again.",
+    });
+  });
+});
+
+describe("createInvite is owner-only (#23 AC4)", () => {
+  it("asks requireRole for exactly the OWNER role in the given venue", async () => {
+    await createInvite("venue-a", initialCreateInviteState, form(STAFF_FORM));
+    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
+  });
+
+  it.each([
+    ["a MANAGER", new ForbiddenError()],
+    ["a STAFF member", new ForbiddenError()],
+    ["an owner of another venue", new ForbiddenError()],
+    ["a signed-out user", new NotSignedInError()],
+  ])("rejects %s and writes nothing", async (_who, error) => {
+    mocks.requireRole.mockRejectedValue(error);
+
+    await expect(
+      createInvite("venue-a", initialCreateInviteState, form(STAFF_FORM)),
+    ).rejects.toThrow(error.constructor as new () => Error);
+    expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
+    expect(mocks.membershipFindFirst).not.toHaveBeenCalled();
+    expect(mocks.inviteCreate).not.toHaveBeenCalled();
+  });
+
+  it("uses the venue from the checked membership, not a venueId in the form", async () => {
+    await createInvite(
+      "venue-a",
+      initialCreateInviteState,
+      form({ ...STAFF_FORM, venueId: "venue-b", invitedById: "u-x" }),
+    );
+    expect(mocks.inviteCreate.mock.calls[0][0].data).toMatchObject({
+      venueId: "venue-a",
+      invitedById: "u-owner",
     });
   });
 });

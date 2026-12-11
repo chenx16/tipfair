@@ -9,3 +9,168 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// App-level role. Matches `Role` in src/lib/split/split-tips.ts.
+// Only STAFF may receive a share of the tip pool (federal tip-pool rule).
+enum MembershipRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum PoolingRuleType {
+  HOURS
+  POINTS
+  HOURS_X_POINTS
+}
+
+enum ShiftStatus {
+  DRAFT
+  APPROVED
+}
+
+// Fields match what the Auth.js Prisma adapter expects; its Account/Session tables come in S1-2.
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  image         String?
+  emailVerified DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  memberships    Membership[]
+  shiftsCreated  Shift[]      @relation("ShiftCreatedBy")
+  shiftsApproved Shift[]      @relation("ShiftApprovedBy")
+  auditLogs      AuditLog[]
+}
+
+model Venue {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  staffRoles  StaffRole[]
+  poolingRule PoolingRule?
+  shifts      Shift[]
+  auditLogs   AuditLog[]
+}
+
+// A user's role in one venue. STAFF memberships carry a job role (StaffRole) with points.
+model Membership {
+  id          String         @id @default(cuid())
+  userId      String
+  venueId     String
+  role        MembershipRole
+  staffRoleId String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue        Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  staffRole    StaffRole?   @relation(fields: [staffRoleId], references: [id], onDelete: SetNull)
+  shiftEntries ShiftEntry[]
+  shiftShares  ShiftShare[]
+
+  @@unique([userId, venueId])
+  @@index([venueId])
+}
+
+// A job role within a venue, e.g. Server 1.0, Busser 0.5.
+model StaffRole {
+  id        String   @id @default(cuid())
+  venueId   String
+  name      String
+  points    Decimal  @db.Decimal(4, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  venue       Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([venueId, name])
+}
+
+// How a venue weights its pool. One rule per venue; rule types are built out in S2-1.
+model PoolingRule {
+  id        String          @id @default(cuid())
+  venueId   String          @unique
+  type      PoolingRuleType @default(HOURS_X_POINTS)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+model Shift {
+  id           String      @id @default(cuid())
+  venueId      String
+  date         DateTime    @db.Date
+  totalCents   Int
+  status       ShiftStatus @default(DRAFT)
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  venue      Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  createdBy  User         @relation("ShiftCreatedBy", fields: [createdById], references: [id])
+  approvedBy User?        @relation("ShiftApprovedBy", fields: [approvedById], references: [id])
+  entries    ShiftEntry[]
+  shares     ShiftShare[]
+
+  @@index([venueId, date])
+}
+
+// One staff member's hours on a shift. `points` is copied from their StaffRole at entry
+// time so later role changes do not rewrite history.
+model ShiftEntry {
+  id           String   @id @default(cuid())
+  shiftId      String
+  membershipId String
+  hours        Decimal  @db.Decimal(5, 2)
+  points       Decimal  @db.Decimal(4, 2)
+  createdAt    DateTime @default(now())
+
+  shift      Shift      @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@unique([shiftId, membershipId])
+}
+
+// The split engine's result for one staff member on a shift, in integer cents.
+model ShiftShare {
+  id           String   @id @default(cuid())
+  shiftId      String
+  membershipId String
+  amountCents  Int
+  createdAt    DateTime @default(now())
+
+  shift      Shift      @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id])
+
+  @@unique([shiftId, membershipId])
+}
+
+// Append-only record of changes (e.g. shift corrections). The app never updates or deletes rows.
+model AuditLog {
+  id         String   @id @default(cuid())
+  venueId    String
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  createdAt  DateTime @default(now())
+
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  actor User  @relation(fields: [actorId], references: [id])
+
+  @@index([venueId, createdAt])
+  @@index([entityType, entityId])
+}

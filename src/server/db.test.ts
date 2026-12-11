@@ -25,7 +25,8 @@ describe("database connection config (AC5)", () => {
 
   it("reads DATABASE_URL in db.ts and DIRECT_URL in prisma.config.ts", () => {
     expect(read("src/server/db.ts")).toMatch(/env\.DATABASE_URL/);
-    expect(read("prisma.config.ts")).toMatch(/env\("DIRECT_URL"\)/);
+    expect(read("prisma.config.ts")).toMatch(/resolveDirectUrl\(process\.env/);
+    expect(read("src/server/config/prisma-cli-url.ts")).toMatch(/env\.DIRECT_URL/);
   });
 
   it("has no connection string literal in schema, config, client or .env.example", () => {

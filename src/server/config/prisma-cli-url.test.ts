@@ -40,7 +40,7 @@ describe("resolveDirectUrl (prisma.config.ts datasource url)", () => {
 
 /** Runs the real Prisma CLI with no database env and no .env file. */
 function prismaWithoutDbEnv(args: string[]): { status: number | null; output: string } {
-  const env = { ...process.env, DOTENV_CONFIG_PATH: "/nonexistent/.env" };
+  const env: NodeJS.ProcessEnv = { ...process.env, DOTENV_CONFIG_PATH: "/nonexistent/.env" };
   delete env.DATABASE_URL;
   delete env.DIRECT_URL;
   const result = spawnSync("npx", ["prisma", ...args], { env, encoding: "utf8", timeout: 60_000 });

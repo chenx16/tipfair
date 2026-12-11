@@ -7,7 +7,7 @@ import type { PreviewRow } from "../shift-preview-state";
 import type { ApproveState } from "./approve-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
 import { listShiftRoster } from "./shift-roster";
-import { computeShiftSplit } from "./shift-split";
+import { computeShiftSplit, splitErrorMessage } from "./shift-split";
 
 /**
  * Saves a previewed shift with its entries and shares as APPROVED. OWNER or MANAGER only.
@@ -55,8 +55,4 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
     select: { id: true },
   });
   return { status: "approved", shiftId: shift.id };
-}
-
-function splitErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Could not split the tips for this shift";
 }

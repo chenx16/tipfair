@@ -52,3 +52,8 @@ export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput
     cents: shares[i].cents,
   }));
 }
+
+/** Split-engine and roster errors are safe to show: they name no ids or internals. */
+export function splitErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Could not split the tips for this shift";
+}

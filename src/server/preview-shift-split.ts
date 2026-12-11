@@ -9,7 +9,7 @@ import { requireRole } from "./auth/require-role";
 import type { PreviewState } from "./shift-preview-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shifts/shift-access";
 import { listShiftRoster } from "./shifts/shift-roster";
-import { computeShiftSplit } from "./shifts/shift-split";
+import { computeShiftSplit, splitErrorMessage } from "./shifts/shift-split";
 
 /**
  * Previews a shift's split for the manager. Persists nothing.
@@ -40,9 +40,4 @@ export async function previewShiftSplit(
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };
   }
-}
-
-/** Split-engine and roster errors are safe to show: they name no ids or internals. */
-function splitErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Could not split the tips for this shift";
 }

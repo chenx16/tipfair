@@ -1,0 +1,82 @@
+import { splitTips } from "@/lib/split/split-tips";
+import type { PreviewRow } from "../shift-preview-state";
+import type { RosterMember } from "./shift-roster";
+
+/** One submitted row: a picked membership and its hours. */
+export interface ShiftSplitEntry {
+  membershipId: string;
+  hours: number;
+}
+
+export interface ShiftSplitInput {
+  totalCents: number;
+  entries: ShiftSplitEntry[];
+}
+
+/** A split problem the manager can fix. Its message is fixed text, safe to show. */
+export class ShiftSplitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ShiftSplitError";
+  }
+}
+
+/** Thrown when a submitted row is not one of the venue's STAFF members. */
+export class NotOnRosterError extends ShiftSplitError {
+  constructor() {
+    super("Pick each staff member from this venue's staff list");
+    this.name = "NotOnRosterError";
+  }
+}
+
+/** Thrown when there are tips to split but no one has any weight (hours × points). */
+export class NoWeightError extends ShiftSplitError {
+  constructor() {
+    super("Every weight is zero: enter hours for at least one staff member");
+    this.name = "NoWeightError";
+  }
+}
+
+const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
+
+/**
+ * Splits a shift by hours × role points. Points and names come from the venue's roster,
+ * never from the client. Pure: no I/O.
+ */
+export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput): PreviewRow[] {
+  const byId = new Map(roster.map((member) => [member.membershipId, member]));
+  const picked = input.entries.map((entry) => {
+    const member = byId.get(entry.membershipId);
+    if (!member) throw new NotOnRosterError();
+    return { member, hours: entry.hours };
+  });
+  const totalWeight = picked.reduce((acc, { member, hours }) => acc + hours * member.points, 0);
+  if (input.totalCents > 0 && totalWeight === 0) throw new NoWeightError();
+
+  const shares = splitTips({
+    totalCents: input.totalCents,
+    entries: picked.map(({ member, hours }) => ({
+      staffId: member.membershipId,
+      role: "STAFF",
+      hours,
+      points: member.points,
+    })),
+  });
+
+  return picked.map(({ member, hours }, i) => ({
+    membershipId: member.membershipId,
+    name: member.name,
+    role: "STAFF",
+    hours,
+    points: member.points,
+    cents: shares[i].cents,
+  }));
+}
+
+/**
+ * The message to show for a failed split. Only our own ShiftSplitError messages are shown;
+ * anything else (e.g. split-engine messages, which name staff ids) gets a generic message.
+ */
+export function splitErrorMessage(error: unknown): string {
+  return error instanceof ShiftSplitError ? error.message : GENERIC_SPLIT_ERROR;
+}

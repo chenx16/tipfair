@@ -6,8 +6,8 @@ Split pooled tips fairly and transparently for small restaurants and cafés. Pro
 
 ## Getting started
 
-**Production:** https://tipfair-brown.vercel.app (current feature page:
-[/shifts/preview](https://tipfair-brown.vercel.app/shifts/preview))
+**Production:** https://tipfair-brown.vercel.app (sign in, then open a venue's "Enter a shift"
+page from `/dashboard`)
 
 ### Prerequisites (in this order)
 

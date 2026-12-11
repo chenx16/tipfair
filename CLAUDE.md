@@ -66,17 +66,23 @@ Tooling:
 - **MCP:** Playwright MCP server in `.mcp.json`.
 
 Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager
-shift split preview at `/shifts/preview`, with totals by role and CSV export (`src/lib/export/`).
+shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
 (`init`, `auth`, `invites`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
-`/dashboard` is the first protected page (your venues and roles, sign out, create a venue). Venues and
+`/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
 HOURS_X_POINTS rule (`src/server/venues/`); `/venues/[venueId]/members` is for OWNER/MANAGER (STAFF see
 "Not allowed"), where the OWNER invites by email (demo link, no email sent) and switches members between
-MANAGER and STAFF (audited); `/invites/[token]` accepts an invite (`src/server/invites/`). The shift preview
-is still stateless and public until S1-8 (#24). See @docs/HANDOFF.md for what is next.
+MANAGER and STAFF (audited); `/invites/[token]` accepts an invite (`src/server/invites/`).
+Shifts (S1-8): OWNER/MANAGER open `/venues/[venueId]/shifts/new`, pick STAFF members from the venue's
+roster (`src/server/shifts/shift-roster.ts`; points from their StaffRole, 1.0 if none), preview
+(`src/server/preview-shift-split.ts`) and approve (`src/server/shifts/approve-shift.ts`), which
+recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as APPROVED. Staff see only
+their own shares on approved shifts (`src/server/shifts/my-shares.ts`). The client sends only ids, a
+date, the total and hours; names, points and cents are never taken from the client. See
+@docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.

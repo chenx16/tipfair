@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7). Keep this file current when
+Current status for whoever picks up next. Last updated: Fri Dec 11, 2026 (S1-7, S1-8). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -16,17 +16,13 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-3 Deploy to Vercel (live at https://tipfair-brown.vercel.app; CI runs `prisma migrate deploy` before the production deploy) | [#19](https://github.com/chenx16/tipfair/issues/19) | see #19 |
 | S1-2 Auth.js Google sign-in (Prisma adapter, database sessions), `requireRole` / `requireUser` guards, landing page, protected `/dashboard`, `auth` migration | [#18](https://github.com/chenx16/tipfair/issues/18) | see #18 |
 | S1-7 Create venue (creator becomes OWNER, default job roles Server 1.0 / Busser 0.5 + HOURS_X_POINTS rule), owner-only invites by email (hashed single-use 7-day demo links, `Invite` model + `invites` migration), accept invite, owner-only MANAGER ↔ STAFF role changes (audited), members page for OWNER/MANAGER; signed-in e2e with a Postgres service in CI; `next-auth` pinned to `5.0.0-beta.32` | [#23](https://github.com/chenx16/tipfair/issues/23) | see #23 |
+| S1-8 Save a shift and approve its split: `/venues/[venueId]/shifts/new` (OWNER/MANAGER, staff picked from the venue roster, hours × StaffRole points, 1.0 if none), server-recomputed approve saving Shift/ShiftEntry/ShiftShare as APPROVED, "Your shares" on `/dashboard`; public `/shifts/preview` removed | [#24](https://github.com/chenx16/tipfair/issues/24) | see #24 |
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 
 ## Next — Xinlai, Sprint 1
 
-1. **S1-8 Save a shift and approve its split — [#24](https://github.com/chenx16/tipfair/issues/24).** Add
-   `requireRole(venueId, ["OWNER", "MANAGER"])` to the shift actions and remove `preview-shift-split.ts`
-   from the allow-list in `src/server/server-guard.test.ts`. From S1-7: STAFF members have a job role
-   (`Membership.staffRoleId` → `StaffRole.points`) for hours × points; every venue created in the app has
-   Server 1.0 / Busser 0.5. Gate manager pages like `/venues/[venueId]/members` does
-   (`requireRole(venueId, ["OWNER", "MANAGER"])` → "Not allowed"), and reuse `e2e/helpers/session.ts`
-   (`signInAs`) for the manager → staff e2e test.
+Sprint 1 stories S1-7 (#23) and S1-8 (#24) are done. Pick up Sprint 2 and the shared items below; the
+follow-ups at the end of this file are open for anyone.
 
 ## Sprint 2 — Qiong, from Sat Dec 12
 
@@ -49,8 +45,6 @@ Shared:
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in
   that session (see their CHANGELOGs).
 
-- CSV export (`src/lib/export/split-csv.ts`) neutralises `=`, `+`, `-`, `@` but not cells starting with
-  tab or carriage return; extend the regex to `/^[=+\-@\t\r]/` with a test (security-reviewer, #25).
 - CI preview deploy job sets `VERCEL_TOKEN` at job level; scope it to the deploy steps as #19 did for
   production. Needs a careful human review (workflow PRs skip the Claude review).
 - Confirm the Vercel Preview environment uses a separate Neon branch, not the production database.
@@ -69,6 +63,11 @@ Shared:
     `src/server/venues/default-venue-setup.ts`.
   - Workflow change (`ci.yml` e2e job: Postgres service, migrate + seed, generated `AUTH_SECRET`) needs a human
     review: workflow PRs skip the Claude review.
+- S1-8 follow-ups: "Totals by role" now always shows one STAFF row (group by StaffRole name instead,
+  e.g. with S2-1); the shift date defaults to today in UTC (venue time zones are not modelled); the
+  e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and
+  `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
+  duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

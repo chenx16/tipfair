@@ -65,9 +65,38 @@ jobs:
   e2e:
     name: Playwright e2e
     runs-on: ubuntu-latest
+    # Throwaway Postgres for signed-in e2e tests (#23): e2e/helpers/session.ts adds Auth.js
+    # database sessions for seeded users. Local to this job; never the Neon database.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tipfair_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/tipfair_e2e
+      DIRECT_URL: postgresql://postgres@localhost:5432/tipfair_e2e
+      AUTH_TRUST_HOST: "true"
+      # Google sign-in is never used in e2e (sessions are seeded); Auth.js only needs values.
+      AUTH_GOOGLE_ID: e2e-not-used
+      AUTH_GOOGLE_SECRET: e2e-not-used
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      - name: Generate a per-run AUTH_SECRET
+        run: |
+          secret="$(openssl rand -base64 32)"
+          echo "::add-mask::$secret"
+          echo "AUTH_SECRET=$secret" >> "$GITHUB_ENV"
+      - run: npx prisma migrate deploy
+      - run: npx prisma db seed
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v7

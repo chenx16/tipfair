@@ -8,6 +8,7 @@ import { requireRole } from "../auth/require-role";
 import type { Membership } from "../generated/prisma/client";
 import { getPrisma } from "../prisma";
 import { settingsAccessError } from "./settings-access";
+import { lockVenueRow } from "./venue-lock";
 import type { SettingsFormState } from "./settings-form-state";
 import { staffRoleFormFields, staffRoleSaveError } from "./staff-role-errors";
 
@@ -41,18 +42,18 @@ export async function updateStaffRole(
   if (!RECORD_ID.test(staffRoleId)) return NOT_FOUND;
   const next = parsed.data;
 
-  const prisma = getPrisma();
   try {
-    const current = await prisma.staffRole.findFirst({
-      where: { id: staffRoleId, venueId: owner.venueId },
-      select: { id: true, name: true, points: true },
-    });
-    if (!current) return NOT_FOUND;
+    const found = await getPrisma().$transaction(async (tx) => {
+      await lockVenueRow(tx, owner.venueId);
+      const current = await tx.staffRole.findFirst({
+        where: { id: staffRoleId, venueId: owner.venueId },
+        select: { id: true, name: true, points: true },
+      });
+      if (!current) return false;
 
-    const before = { name: current.name, points: current.points.toNumber() };
-    if (before.name === next.name && before.points === next.points) return { status: "saved" };
+      const before = { name: current.name, points: current.points.toNumber() };
+      if (before.name === next.name && before.points === next.points) return true;
 
-    await prisma.$transaction(async (tx) => {
       await tx.staffRole.update({ where: { id: current.id }, data: next });
       await tx.auditLog.create({
         data: {
@@ -65,7 +66,9 @@ export async function updateStaffRole(
           after: next,
         },
       });
+      return true;
     });
+    if (!found) return NOT_FOUND;
   } catch (error) {
     return staffRoleSaveError(error, "updateStaffRole");
   }

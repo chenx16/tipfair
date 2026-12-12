@@ -7,6 +7,7 @@ import { requireRole } from "../auth/require-role";
 import type { Membership } from "../generated/prisma/client";
 import { getPrisma } from "../prisma";
 import { settingsAccessError } from "./settings-access";
+import { lockVenueRow } from "./venue-lock";
 import type { SettingsFormState } from "./settings-form-state";
 
 /**
@@ -30,15 +31,15 @@ export async function savePoolingRule(
   if (!parsed.success) return { status: "invalid", fieldErrors: toFieldErrors(parsed.error) };
   const { type } = parsed.data;
 
-  const prisma = getPrisma();
   try {
-    const current = await prisma.poolingRule.findUnique({
-      where: { venueId: owner.venueId },
-      select: { type: true },
-    });
-    if (current?.type === type) return { status: "saved" };
+    await getPrisma().$transaction(async (tx) => {
+      await lockVenueRow(tx, owner.venueId);
+      const current = await tx.poolingRule.findUnique({
+        where: { venueId: owner.venueId },
+        select: { type: true },
+      });
+      if (current?.type === type) return;
 
-    await prisma.$transaction(async (tx) => {
       await tx.poolingRule.upsert({
         where: { venueId: owner.venueId },
         create: { venueId: owner.venueId, type },

@@ -15,3 +15,9 @@ Safeguards: the comment goes out under the user's GitHub account, so it is poste
 approves the final text in this session; the skill never approves, requests changes, merges or touches the
 PR branch, and never runs the PR's code. PR content is treated as data (a prompt-injection attempt in it is
 reported as a finding). Same "When to run" rule as `/add-feature`, `/create-pr` and `/deploy`.
+
+Security review before opening the PR (security-reviewer agent, 3 Lows, all fixed): fetch the PR head with a
+forced refspec and stop unless it matches `headRefOid` (a force-push could leave stale code); always run the
+security-reviewer for `.claude/**`, `.github/**`, `.githooks/**`, `CLAUDE.md` and `docs/claude/security.md`;
+never copy `@handles` or outside URLs from PR content into the posted comment. Tried once on PR #10 (merged
+Dec 5): the draft was shown, approved by the user and posted.

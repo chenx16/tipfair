@@ -60,3 +60,36 @@ describe("server-side role checks (#18 AC5)", () => {
     expect(Object.keys(ALLOWED_WITHOUT_GUARD).filter((file) => !files.has(file))).toEqual([]);
   });
 });
+
+/** Exported helpers whose first parameter is a Prisma transaction client: they do no role check. */
+const TX_HELPER = /export async function (\w+)\(\s*\w+: Prisma\.TransactionClient\b/g;
+
+function importsName(code: string, name: string): boolean {
+  return new RegExp(`import\\s*(type\\s*)?\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from`).test(code);
+}
+
+describe("transaction-client helpers are only used behind a guard (#62 security review Low 1)", () => {
+  const files = sourceFiles(SRC).map((path) => ({
+    file: relative(ROOT, path),
+    code: readFileSync(path, "utf8"),
+  }));
+  const helpers = files.flatMap(({ file, code }) =>
+    [...code.matchAll(TX_HELPER)].map((match) => ({ name: match[1], file })),
+  );
+
+  it("finds the helpers that take a transaction client", () => {
+    expect(helpers.map((h) => h.name)).toEqual(
+      expect.arrayContaining(["readShiftRoster", "readPoolingRuleType", "lockVenueRow"]),
+    );
+  });
+
+  it("every file that imports one also calls requireRole or requireUser", () => {
+    const unguarded = files.flatMap(({ file, code }) =>
+      helpers
+        .filter((helper) => helper.file !== file && importsName(code, helper.name))
+        .filter(() => !GUARD_CALL.test(code))
+        .map((helper) => `${file} imports ${helper.name}`),
+    );
+    expect(unguarded).toEqual([]);
+  });
+});

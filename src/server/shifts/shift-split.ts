@@ -56,7 +56,8 @@ export function computeShiftSplit(
     if (!member) throw new NotOnRosterError();
     const ruled = applyPoolingRule(rule, {
       staffId: member.membershipId,
-      role: "STAFF",
+      // The membership's real role: the engine refuses MANAGER/OWNER entries (defence in depth).
+      role: member.role,
       hours: entry.hours,
       points: member.points,
     });
@@ -73,7 +74,7 @@ export function computeShiftSplit(
   return picked.map(({ member, hours, ruled }, i) => ({
     membershipId: member.membershipId,
     name: member.name,
-    role: "STAFF",
+    role: member.role,
     hours,
     points: ruled.points,
     cents: shares[i].cents,
@@ -86,4 +87,15 @@ export function computeShiftSplit(
  */
 export function splitErrorMessage(error: unknown): string {
   return error instanceof ShiftSplitError ? error.message : GENERIC_SPLIT_ERROR;
+}
+
+/**
+ * A fingerprint of a previewed split: who gets a share, with which points and how many cents.
+ * The preview hands it to the approve form; approve recomputes the split and refuses if the
+ * fingerprint differs, so the saved shares always match the table the manager checked (#61).
+ */
+export function previewFingerprint(rows: PreviewRow[]): string {
+  return rows
+    .map(({ membershipId, points, cents }) => `${membershipId}:${points}:${cents}`)
+    .join("|");
 }

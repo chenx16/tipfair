@@ -10,19 +10,34 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/server/auth/require-role", () => ({ requireRole: mocks.requireRole }));
-vi.mock("@/server/shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
-vi.mock("@/server/prisma", () => ({
-  getPrisma: () => ({
+vi.mock("@/server/shifts/shift-roster", () => ({
+  listShiftRoster: mocks.listShiftRoster,
+  // Approve reads the roster inside its transaction (#61).
+  readShiftRoster: () => mocks.listShiftRoster(),
+}));
+vi.mock("@/server/prisma", () => {
+  const db = {
     shift: { create: mocks.createShift },
     // No saved pooling rule: the venue uses the default (HOURS_X_POINTS). #26
     poolingRule: { findUnique: async () => null },
-  }),
-}));
+    // Approve locks the venue row, then reads and saves in one transaction (#61).
+    $queryRaw: async () => [],
+    membership: { findUnique: async () => ({ role: "MANAGER" }) },
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  };
+  return { getPrisma: () => db };
+});
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
-  { membershipId: "m-cy", name: "Cy", staffRoleName: null, points: 1 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
+  { membershipId: "m-cy", role: "STAFF", name: "Cy", staffRoleName: null, points: 1 },
 ];
 
 beforeEach(() => {

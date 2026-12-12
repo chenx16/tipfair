@@ -3,24 +3,42 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { approveShift } from "./approve-shift";
 import type { RosterMember } from "./shift-roster";
+import { computeShiftSplit, previewFingerprint } from "./shift-split";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   listShiftRoster: vi.fn(),
   createShift: vi.fn(),
   loadPoolingRuleType: vi.fn(),
+  lockVenue: vi.fn(),
+}));
+
+// The transaction client approve gets (#61 AC2): it locks the venue row, reads and saves.
+const TX = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
+  shift: { create: vi.fn() },
+  membership: { findUnique: vi.fn() },
 }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
-vi.mock("./shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
-vi.mock("../venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
+// Approve reads the roster and rule inside its transaction (#61 AC2).
+vi.mock("./shift-roster", () => ({ readShiftRoster: mocks.listShiftRoster }));
+vi.mock("../venues/pooling-rule", () => ({ readPoolingRuleType: mocks.loadPoolingRuleType }));
 vi.mock("../prisma", () => ({
-  getPrisma: () => ({ shift: { create: mocks.createShift } }),
+  getPrisma: () => ({
+    $transaction: (fn: (tx: typeof TX) => Promise<unknown>) => fn(TX),
+  }),
 }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
 ];
 
 interface Row {
@@ -33,16 +51,39 @@ const SAM_AND_BEN: Row[] = [
   { membershipId: "m-ben", hours: "4" },
 ];
 
+/**
+ * The fingerprint a preview of these rows would have returned (#61), from the test roster.
+ * Inputs the split refuses get a well-formed placeholder, so the refusal under test still shows.
+ */
+function previewedFingerprint(total: string, rows: Row[], ruleType: string): string {
+  try {
+    const split = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents: Math.round(Number(total) * 100),
+        entries: rows.map(({ membershipId, hours }) => ({ membershipId, hours: Number(hours) })),
+      },
+      ruleType === "HOURS" || ruleType === "POINTS" ? ruleType : "HOURS_X_POINTS",
+    );
+    return previewFingerprint(split);
+  } catch {
+    return "not-previewable";
+  }
+}
+
 function shiftForm(
   total: string,
   rows: Row[],
   venueId = "venue-a",
   ruleType = "HOURS_X_POINTS",
+  preview = previewedFingerprint(total, rows, ruleType),
 ): FormData {
   const formData = new FormData();
   formData.set("venueId", venueId);
   // The rule the manager previewed under (#26 security review Medium).
   formData.set("ruleType", ruleType);
+  // The split the manager previewed (#61).
+  formData.set("preview", preview);
   formData.set("date", "2026-12-11");
   formData.set("total", total);
   rows.forEach(({ membershipId, hours }, i) => {
@@ -70,6 +111,12 @@ beforeEach(() => {
   mocks.createShift.mockResolvedValue({ id: "shift-1" });
   mocks.loadPoolingRuleType.mockReset();
   mocks.loadPoolingRuleType.mockResolvedValue("HOURS_X_POINTS");
+  mocks.lockVenue.mockReset();
+  mocks.lockVenue.mockResolvedValue([{ id: "venue-a" }]);
+  TX.$queryRaw = mocks.lockVenue;
+  TX.shift.create = mocks.createShift;
+  TX.membership.findUnique.mockReset();
+  TX.membership.findUnique.mockResolvedValue({ role: "MANAGER" });
 });
 
 describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
@@ -78,7 +125,7 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
 
     await approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS"));
 
-    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith("venue-a");
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith(TX, "venue-a");
     const { entries, shares } = mocks.createShift.mock.calls[0][0].data;
     expect(entries.create).toEqual([
       { membershipId: "m-sam", hours: 6, points: 1 },
@@ -219,4 +266,94 @@ describe("approveShift refuses a preview made under another rule (#26 security r
       expect(mocks.createShift).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("approveShift refuses a split that changed since the preview (#61 AC1)", () => {
+  it("refuses when a job role's points changed since the preview, and saves nothing", async () => {
+    const previewed = shiftForm("100.00", SAM_AND_BEN);
+    mocks.listShiftRoster.mockResolvedValue([
+      ROSTER[0],
+      { ...ROSTER[1], points: 0.75 }, // the owner edited Busser points after the preview
+    ]);
+
+    await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
+      status: "error",
+      message: "The split changed since your preview. Preview the shift again.",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "x".repeat(20_001)])(
+    "refuses a missing or oversized preview fingerprint and saves nothing",
+    async (preview) => {
+      const form = shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS_X_POINTS", preview);
+
+      await expect(approveShift({ status: "idle" }, form)).resolves.toEqual({
+        status: "error",
+        message: "Preview the shift again before approving",
+      });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
+
+  it("saves when the split still matches the preview", async () => {
+    await expect(approve()).resolves.toEqual({ status: "approved", shiftId: "shift-1" });
+  });
+});
+
+describe("approveShift reads and saves under the venue lock (#61 AC2)", () => {
+  it("locks the venue row, then reads the roster and rule and saves, in one transaction", async () => {
+    await expect(approve()).resolves.toEqual({ status: "approved", shiftId: "shift-1" });
+
+    expect(mocks.lockVenue).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocks.lockVenue.mock.calls[0];
+    expect((sql as TemplateStringsArray).join("?")).toMatch(
+      /FROM "Venue" WHERE "id" = \? FOR UPDATE/,
+    );
+    expect(params).toEqual(["venue-a"]);
+    expect(mocks.listShiftRoster).toHaveBeenCalledWith(TX, "venue-a");
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith(TX, "venue-a");
+    const lockedAt = mocks.lockVenue.mock.invocationCallOrder[0];
+    expect(lockedAt).toBeLessThan(mocks.listShiftRoster.mock.invocationCallOrder[0]);
+    expect(lockedAt).toBeLessThan(mocks.loadPoolingRuleType.mock.invocationCallOrder[0]);
+    expect(mocks.createShift.mock.contexts[0]).toBe(TX.shift);
+  });
+
+  it("refuses a member who is no longer STAFF (promoted since the preview), and saves nothing", async () => {
+    const previewed = shiftForm("100.00", SAM_AND_BEN);
+    mocks.listShiftRoster.mockResolvedValue([ROSTER[0]]); // Ben became a MANAGER
+
+    await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
+      status: "error",
+      message: "Pick each staff member from this venue's staff list",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveShift re-checks the caller's role under the lock (#62 security review Low 2)", () => {
+  it("re-reads the caller's membership after locking the venue row", async () => {
+    await approve();
+
+    expect(TX.membership.findUnique).toHaveBeenCalledWith({
+      where: { userId_venueId: { userId: "u-mgr", venueId: "venue-a" } },
+      select: { role: true },
+    });
+    expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
+      TX.membership.findUnique.mock.invocationCallOrder[0],
+    );
+  });
+
+  it.each([
+    { name: "demoted to STAFF", membership: { role: "STAFF" } },
+    { name: "removed from the venue", membership: null },
+  ])("refuses a caller $name since the role check, and saves nothing", async ({ membership }) => {
+    TX.membership.findUnique.mockResolvedValue(membership);
+
+    await expect(approve()).resolves.toEqual({
+      status: "error",
+      message: "You can't manage shifts for this venue",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
 });

@@ -16,12 +16,14 @@ managers a share) break federal law without anyone noticing.
 Input: total tips in cents, and a list of entries `{ staffId, role, hours, points }`.
 
 - **Weight** of each entry = `hours × points`. (Hours-only pooling = every role has 1 point.)
+  Hours and points have at most 2 decimals; the engine computes weights exactly as integer
+  hundredths (`round(hours × 100) × round(points × 100)`), so ties never depend on float rounding.
 - **Base share** = `floor(total × weight / totalWeight)` in cents.
 - **Leftover cents** (total − sum of base shares) go one cent at a time to entries with the
   largest fractional remainder; ties are broken by `staffId` ascending. This is deterministic.
 - Entries with 0 hours get 0 cents.
-- Errors: negative total, negative hours or points, all weights zero while total > 0,
-  any entry with role MANAGER or OWNER.
+- Errors: negative total, negative hours or points, hours or points with more than 2 decimals,
+  all weights zero while total > 0, any entry with role MANAGER or OWNER.
 
 ## Feature 1 — Split Engine (built with TDD)
 Acceptance criteria:

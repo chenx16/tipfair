@@ -283,4 +283,38 @@ describe("splitTips", () => {
       ).toThrow(/MANAGER/);
     });
   });
+
+  describe("integer weights (#61 AC3)", () => {
+    it("gives the only leftover cent across 1h × 0.3 and 3h × 0.1 (equal weights) to the lower staffId", () => {
+      expect(
+        splitTips({ totalCents: 1, entries: [staff("b", 3, 0.1), staff("a", 1, 0.3)] }),
+      ).toEqual([
+        { staffId: "b", cents: 0 },
+        { staffId: "a", cents: 1 },
+      ]);
+    });
+
+    it.each([
+      { name: "hours with 3 decimals", entry: staff("a", 1.234), message: /hours/i },
+      { name: "points with 3 decimals", entry: staff("a", 1, 0.125), message: /points/i },
+      { name: "hours that are not a number", entry: staff("a", Number.NaN), message: /hours/i },
+    ])("throws for $name", ({ entry, message }) => {
+      expect(() => splitTips({ totalCents: 100, entries: [entry] })).toThrow(message);
+    });
+
+    it("splits $999,999.99 across 100 fine-grained weights to the cent", () => {
+      const entries = Array.from({ length: 100 }, (_, i) =>
+        staff(`s${String(i).padStart(3, "0")}`, 23.99 - i * 0.07, 99.99 - i * 0.31),
+      ).map((entry) => ({
+        ...entry,
+        hours: Math.round(entry.hours * 100) / 100,
+        points: Math.round(entry.points * 100) / 100,
+      }));
+
+      const shares = splitTips({ totalCents: 99_999_999, entries });
+
+      expect(shares.reduce((acc, share) => acc + share.cents, 0)).toBe(99_999_999);
+      expect(shares.every((share) => Number.isInteger(share.cents) && share.cents >= 0)).toBe(true);
+    });
+  });
 });

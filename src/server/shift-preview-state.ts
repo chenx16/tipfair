@@ -30,6 +30,8 @@ export type PreviewState =
       totalCents: number;
       /** The venue's pooling rule this preview used; approve refuses if it has changed. */
       ruleType: PoolingRuleType;
+      /** previewFingerprint of the rows; approve refuses if its recomputed split differs (#61). */
+      preview: string;
       rows: PreviewRow[];
     };
 

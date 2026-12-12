@@ -150,7 +150,12 @@ export function ShiftPreviewForm({
           <ShiftPreviewTable rows={state.rows} />
           <RoleTotalsTable totals={totalsByRole(state.rows)} />
           {/* A new preview gets a fresh Approve form (keyed), so old results never linger. */}
-          <ApproveShiftForm key={previewCount} values={state.values} ruleType={state.ruleType} />
+          <ApproveShiftForm
+            key={previewCount}
+            values={state.values}
+            ruleType={state.ruleType}
+            preview={state.preview}
+          />
         </>
       )}
     </div>

@@ -15,9 +15,15 @@ vi.mock("./shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster
 vi.mock("./venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-sky", name: "Sky Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  { membershipId: "m-sky", role: "STAFF", name: "Sky Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
 ];
 
 interface Row {
@@ -88,6 +94,17 @@ describe("previewShiftSplit uses the venue's saved pooling rule (#26 AC3)", () =
   });
 });
 
+describe("previewShiftSplit returns the fingerprint approve checks (#61 AC1)", () => {
+  it("returns the fingerprint of the previewed rows", async () => {
+    const state = await preview("100.00", [
+      { membershipId: "m-sam", hours: "6" },
+      { membershipId: "m-ben", hours: "4" },
+    ]);
+
+    expect(state.status === "ok" && state.preview).toBe("m-sam:1:7500|m-ben:0.5:2500");
+  });
+});
+
 describe("previewShiftSplit (#24 AC2)", () => {
   describe("valid shifts", () => {
     it("splits by hours × the roster's role points and names rows from the roster", async () => {
@@ -101,6 +118,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
         values: expect.any(Object),
         totalCents: 10000,
         ruleType: "HOURS_X_POINTS",
+        preview: "m-sam:1:7500|m-ben:0.5:2500",
         rows: [
           {
             membershipId: "m-sam",

@@ -1,11 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { RosterMember } from "./shift-roster";
-import { computeShiftSplit, NotOnRosterError, splitErrorMessage } from "./shift-split";
+import {
+  computeShiftSplit,
+  NotOnRosterError,
+  previewFingerprint,
+  splitErrorMessage,
+} from "./shift-split";
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-sky", name: "Sky Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  { membershipId: "m-sky", role: "STAFF", name: "Sky Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
 ];
 
 describe("computeShiftSplit (#24 AC2)", () => {
@@ -127,7 +138,7 @@ describe("computeShiftSplit with the venue's pooling rule (#26 AC3)", () => {
 
   it("HOURS: a member whose role has 0 points still shares by hours (no zero-weight error)", () => {
     const zeroPoints: RosterMember[] = [
-      { membershipId: "m-sam", name: "Sam", staffRoleName: "Trainee", points: 0 },
+      { membershipId: "m-sam", role: "STAFF", name: "Sam", staffRoleName: "Trainee", points: 0 },
     ];
     const rows = computeShiftSplit(
       zeroPoints,
@@ -170,7 +181,13 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
 
   it("hides raw engine messages that interpolate ids (e.g. negative role points)", () => {
     const badRoster: RosterMember[] = [
-      { membershipId: "m-secret-id", name: "Sam", staffRoleName: "Server", points: -1 },
+      {
+        membershipId: "m-secret-id",
+        role: "STAFF",
+        name: "Sam",
+        staffRoleName: "Server",
+        points: -1,
+      },
     ];
     let thrown: unknown;
     try {
@@ -196,4 +213,47 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
       expect(splitErrorMessage(error)).toBe(GENERIC);
     },
   );
+});
+
+describe("previewFingerprint (#61 AC1)", () => {
+  const rows = computeShiftSplit(
+    ROSTER,
+    {
+      totalCents: 10000,
+      entries: [
+        { membershipId: "m-sam", hours: 6 },
+        { membershipId: "m-ben", hours: 4 },
+      ],
+    },
+    "HOURS_X_POINTS",
+  );
+
+  it("lists each row's membership, points and cents in order", () => {
+    expect(previewFingerprint(rows)).toBe("m-sam:1:7500|m-ben:0.5:2500");
+  });
+
+  it("changes when a row's points or cents change", () => {
+    const edited = rows.map((row, i) => (i === 1 ? { ...row, points: 0.75 } : row));
+    expect(previewFingerprint(edited)).not.toBe(previewFingerprint(rows));
+  });
+});
+
+describe("computeShiftSplit passes each member's real role to the engine (#61 AC2)", () => {
+  it("rejects a roster member whose membership role is MANAGER", () => {
+    const roster: RosterMember[] = [ROSTER[0], { ...ROSTER[1], role: "MANAGER" }];
+
+    expect(() =>
+      computeShiftSplit(
+        roster,
+        {
+          totalCents: 10000,
+          entries: [
+            { membershipId: "m-sam", hours: 6 },
+            { membershipId: "m-sky", hours: 4 },
+          ],
+        },
+        "HOURS_X_POINTS",
+      ),
+    ).toThrow();
+  });
 });

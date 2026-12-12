@@ -2,7 +2,7 @@
  * Set-aside (#32): one job role keeps a percentage of a shift's tips, shared among that role's
  * members who worked; everyone else splits the rest. Pure: no I/O. Integer cents throughout.
  */
-import { type DetailedShare, type SplitInput } from "./split-tips";
+import { splitTipsDetailed, weightOf, type DetailedShare, type SplitInput } from "./split-tips";
 
 /** A set-aside for one shift: the percentage and the entries (staffIds) in the set-aside role. */
 export interface SetAside {
@@ -28,7 +28,42 @@ export interface SetAsideSplit {
  * Leftover cents follow the engine's rule within each side. Shares come back in input order.
  */
 export function splitWithSetAside(input: SplitInput, setAside: SetAside | null): SetAsideSplit {
-  void input;
-  void setAside;
-  return { shares: [], setAsideCents: 0 };
+  if (!setAside) return { shares: splitTipsDetailed(input), setAsideCents: 0 };
+  validatePercent(setAside.percent);
+
+  const inGroup = input.entries.map((entry) => setAside.staffIds.has(entry.staffId));
+  const hasWeight = (i: number): boolean => weightOf(input.entries[i]) > BigInt(0);
+  const indexes = input.entries.map((_, i) => i);
+  const group = indexes.filter((i) => inGroup[i]);
+  const rest = indexes.filter((i) => !inGroup[i]);
+  if (!group.some(hasWeight) || !rest.some(hasWeight)) {
+    return { shares: splitTipsDetailed(input), setAsideCents: 0 };
+  }
+
+  const setAsideCents = Math.floor((input.totalCents * setAside.percent) / 100);
+  const groupShares = splitTipsDetailed({
+    totalCents: setAsideCents,
+    entries: group.map((i) => input.entries[i]),
+  });
+  const restShares = splitTipsDetailed({
+    totalCents: input.totalCents - setAsideCents,
+    entries: rest.map((i) => input.entries[i]),
+  });
+
+  const shares: DetailedShare[] = new Array(input.entries.length);
+  group.forEach((i, k) => (shares[i] = groupShares[k]));
+  rest.forEach((i, k) => (shares[i] = restShares[k]));
+  return { shares, setAsideCents };
+}
+
+function validatePercent(percent: number): void {
+  if (
+    !Number.isInteger(percent) ||
+    percent < MIN_SET_ASIDE_PERCENT ||
+    percent > MAX_SET_ASIDE_PERCENT
+  ) {
+    throw new Error(
+      `Set-aside percent must be a whole number from ${MIN_SET_ASIDE_PERCENT} to ${MAX_SET_ASIDE_PERCENT}`,
+    );
+  }
 }

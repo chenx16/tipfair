@@ -33,7 +33,8 @@ const totalSchema = z
   .trim()
   .regex(DOLLAR_AMOUNT, "Enter an amount like 123.45")
   .transform(parseDollarsToCents)
-  .pipe(z.number().max(MAX_TOTAL_CENTS, "Total must be at most $1,000,000.00"));
+  // The regex already rules out negative and fractional cents; the pipe states it too (#61).
+  .pipe(z.number().int().nonnegative().max(MAX_TOTAL_CENTS, "Total must be at most $1,000,000.00"));
 
 const hoursSchema = z
   .string()

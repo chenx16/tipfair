@@ -1,6 +1,7 @@
 import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { PreviewRow } from "../shift-preview-state";
-import { ShiftSplitError, type ShiftSplitInput } from "./shift-split";
+import type { RosterMember } from "./shift-roster";
+import { computeShiftSplit, ShiftSplitError, type ShiftSplitInput } from "./shift-split";
 
 /** One saved entry of an approved shift, with its saved share. */
 export interface SavedEntry {
@@ -52,20 +53,42 @@ export class CorrectionMembersError extends ShiftSplitError {
  * and the points saved in its entries (never the venue's current rule or job-role points).
  */
 export function recalculateShift(saved: SavedShift, input: ShiftSplitInput): PreviewRow[] {
-  void saved;
-  void input;
-  return [];
+  if (!saved.ruleType) throw new NoRuleRecordedError();
+  const savedIds = new Set(saved.entries.map((entry) => entry.membershipId));
+  const sameMembers =
+    input.entries.length === savedIds.size &&
+    input.entries.every((entry) => savedIds.has(entry.membershipId));
+  if (!sameMembers) throw new CorrectionMembersError();
+
+  // The shift's own members as they were when it was approved: pool-eligible STAFF with the
+  // points copied into their entries. Later role or job-role changes do not rewrite history.
+  const roster: RosterMember[] = saved.entries.map((entry) => ({
+    membershipId: entry.membershipId,
+    name: entry.name,
+    role: "STAFF",
+    staffRoleName: null,
+    points: entry.points,
+    supervisor: false,
+  }));
+  return computeShiftSplit(roster, input, saved.ruleType);
 }
 
 /** The audit snapshot of a saved shift. */
 export function savedSnapshot(saved: SavedShift): ShiftSnapshot {
-  void saved;
-  return { totalCents: 0, entries: [] };
+  return {
+    totalCents: saved.totalCents,
+    entries: saved.entries.map(({ membershipId, hours, cents }) => ({
+      membershipId,
+      hours,
+      cents,
+    })),
+  };
 }
 
 /** The audit snapshot of a recalculated shift. */
 export function correctedSnapshot(totalCents: number, rows: PreviewRow[]): ShiftSnapshot {
-  void totalCents;
-  void rows;
-  return { totalCents: 0, entries: [] };
+  return {
+    totalCents,
+    entries: rows.map(({ membershipId, hours, cents }) => ({ membershipId, hours, cents })),
+  };
 }

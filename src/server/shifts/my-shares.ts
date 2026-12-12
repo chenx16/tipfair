@@ -21,6 +21,10 @@ export interface MyShare {
   weight: string | null;
   /** Sum of everyone's weight on the shift; null if the rule was not recorded. */
   totalWeight: string | null;
+  /** The shift's set-aside percent; null when none applied (#32). */
+  setAsidePercent: number | null;
+  /** You were in the set-aside group: your weight is out of your group's total (#32). */
+  inSetAside: boolean;
 }
 
 /** The newest shares to list; totals over time are in the tip history (`tip-history.ts`). */

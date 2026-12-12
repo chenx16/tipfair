@@ -141,6 +141,7 @@ describe("audit snapshots (#31 AC2)", () => {
         { membershipId: "m-sam", hours: 6, cents: 7500 },
         { membershipId: "m-ben", hours: 4, cents: 2500 },
       ],
+      setAside: null,
     });
 
     const rows = recalculateShift(saved(), {
@@ -156,7 +157,62 @@ describe("audit snapshots (#31 AC2)", () => {
         { membershipId: "m-sam", hours: 6, cents: 6000 },
         { membershipId: "m-ben", hours: 6, cents: 3000 },
       ],
+      setAside: null,
     });
+  });
+});
+
+describe("audit snapshots record the set-aside (#32 security review Low 2)", () => {
+  const withBussers = (): SavedShift => ({
+    ...saved(),
+    setAsidePercent: 10,
+    entries: [
+      {
+        membershipId: "m-sam",
+        name: "Sam Server",
+        hours: 6,
+        points: 1,
+        cents: 9000,
+        inSetAside: false,
+      },
+      {
+        membershipId: "m-ben",
+        name: "Ben Busser",
+        hours: 4,
+        points: 0.5,
+        cents: 1000,
+        inSetAside: true,
+      },
+    ],
+  });
+
+  it("records the set-aside that applied before the correction", () => {
+    expect(savedSnapshot(withBussers()).setAside).toEqual({ percent: 10, cents: 1000 });
+  });
+
+  it("records that the set-aside dropped out when the group's hours go to 0", () => {
+    const split = recalculateShiftSplit(withBussers(), {
+      totalCents: 10000,
+      entries: [
+        { membershipId: "m-sam", hours: 6 },
+        { membershipId: "m-ben", hours: 0 },
+      ],
+    });
+
+    expect(correctedSnapshot(10000, split.rows, split.setAside).setAside).toBeNull();
+    expect(
+      correctedSnapshot(
+        12000,
+        recalculateShiftSplit(withBussers(), {
+          totalCents: 12000,
+          entries: [
+            { membershipId: "m-sam", hours: 6 },
+            { membershipId: "m-ben", hours: 4 },
+          ],
+        }).rows,
+        { staffRoleName: "Set-aside", percent: 10, cents: 1200, membershipIds: ["m-ben"] },
+      ).setAside,
+    ).toEqual({ percent: 10, cents: 1200 });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitWithSetAside } from "./set-aside";
+import { setAsideApplies, splitWithSetAside } from "./set-aside";
 import { splitTipsDetailed, type SplitEntry } from "./split-tips";
 
 function staff(staffId: string, hours: number, points = 1): SplitEntry {
@@ -95,5 +95,15 @@ describe("splitWithSetAside (#32 set-aside)", () => {
         BAR,
       ),
     ).toThrow(/MANAGER/);
+  });
+});
+
+describe("setAsideApplies (#32 security review Low 2)", () => {
+  it.each([
+    ["both sides worked", [staff("s1", 6), staff("b1", 4)], true],
+    ["nobody in the role worked", [staff("s1", 6), staff("b1", 0)], false],
+    ["only the role worked", [staff("b1", 6), staff("b2", 4)], false],
+  ])("%s", (_name, entries, expected) => {
+    expect(setAsideApplies(entries, new Set(["b1", "b2"]))).toBe(expected);
   });
 });

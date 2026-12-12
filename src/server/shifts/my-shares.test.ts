@@ -202,3 +202,37 @@ describe("listMyApprovedShares breakdown with a set-aside (#32)", () => {
     });
   });
 });
+
+describe("listMyApprovedShares: a set-aside that did not apply (#32 security review Low 2)", () => {
+  it("shows no set-aside and weighs against everyone when the group had no hours", async () => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+    mocks.findMany.mockResolvedValue([
+      {
+        membershipId: "m-sam",
+        amountCents: 10000,
+        leftoverCents: 0,
+        shift: {
+          id: "shift-1",
+          date: new Date("2026-12-11T00:00:00.000Z"),
+          totalCents: 10000,
+          ruleType: "HOURS_X_POINTS",
+          setAsidePercent: 10,
+          venue: { name: "Demo Café" },
+          entries: [
+            { ...SAM_AND_BEN_ENTRIES[0], inSetAside: false },
+            { ...SAM_AND_BEN_ENTRIES[1], hours: new Decimal("0.00"), inSetAside: true },
+          ],
+        },
+      },
+    ]);
+
+    const [share] = await listMyApprovedShares();
+
+    expect(share).toMatchObject({
+      weight: "6.00",
+      totalWeight: "6.00",
+      setAsidePercent: null,
+      inSetAside: false,
+    });
+  });
+});

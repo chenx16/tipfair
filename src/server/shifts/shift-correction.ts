@@ -1,7 +1,13 @@
 import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
-import { ShiftSplitError, splitShift, type ShiftSplit, type ShiftSplitInput } from "./shift-split";
+import {
+  ShiftSplitError,
+  splitShift,
+  type AppliedSetAside,
+  type ShiftSplit,
+  type ShiftSplitInput,
+} from "./shift-split";
 
 /** One saved entry of an approved shift, with its saved share. */
 export interface SavedEntry {
@@ -35,6 +41,8 @@ export interface SavedShift {
 export type ShiftSnapshot = {
   totalCents: number;
   entries: { membershipId: string; hours: number; cents: number }[];
+  /** The set-aside that applied, or null (#32 security review Low 2). */
+  setAside: { percent: number; cents: number } | null;
 };
 
 /** The shift has no saved rule (approved before #29), so it can't be recalculated the same way. */
@@ -123,13 +131,20 @@ export function savedSnapshot(saved: SavedShift): ShiftSnapshot {
       hours,
       cents,
     })),
+    setAside: null,
   };
 }
 
 /** The audit snapshot of a recalculated shift. */
-export function correctedSnapshot(totalCents: number, rows: PreviewRow[]): ShiftSnapshot {
+export function correctedSnapshot(
+  totalCents: number,
+  rows: PreviewRow[],
+  setAside: AppliedSetAside | null = null,
+): ShiftSnapshot {
+  void setAside;
   return {
     totalCents,
     entries: rows.map(({ membershipId, hours, cents }) => ({ membershipId, hours, cents })),
+    setAside: null,
   };
 }

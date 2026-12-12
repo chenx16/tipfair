@@ -2,7 +2,13 @@
  * Set-aside (#32): one job role keeps a percentage of a shift's tips, shared among that role's
  * members who worked; everyone else splits the rest. Pure: no I/O. Integer cents throughout.
  */
-import { splitTipsDetailed, weightOf, type DetailedShare, type SplitInput } from "./split-tips";
+import {
+  splitTipsDetailed,
+  weightOf,
+  type DetailedShare,
+  type SplitEntry,
+  type SplitInput,
+} from "./split-tips";
 
 /** A set-aside for one shift: the percentage and the entries (staffIds) in the set-aside role. */
 export interface SetAside {
@@ -54,6 +60,13 @@ export function splitWithSetAside(input: SplitInput, setAside: SetAside | null):
   group.forEach((i, k) => (shares[i] = groupShares[k]));
   rest.forEach((i, k) => (shares[i] = restShares[k]));
   return { shares, setAsideCents };
+}
+
+/** Whether a set-aside applies: someone in the group and someone outside it both have weight. */
+export function setAsideApplies(entries: SplitEntry[], staffIds: ReadonlySet<string>): boolean {
+  void entries;
+  void staffIds;
+  return true;
 }
 
 function validatePercent(percent: number): void {

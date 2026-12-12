@@ -76,7 +76,7 @@ Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/spl
 shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
-(`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`, `shift_rule_type`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+(`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`, `shift_rule_type`, `rule_set_aside`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
 `/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
@@ -122,7 +122,15 @@ saved in its entries (shifts with no saved rule are refused). `saveShiftCorrecti
 lock, re-checks the caller's role, refuses a caller who worked the shift, a changed shift (`updatedAt`) or split (fingerprint) and writes a
 `shift.corrected` `AuditLog` row (who, before, after, reason) in the same transaction. The audit log page
 `/venues/[venueId]/audit` (`listAuditLog`, OWNER/MANAGER, newest 100) is read-only;
-`src/server/audit/audit-append-only.test.ts` fails if app code updates or deletes `AuditLog` rows. See
+`src/server/audit/audit-append-only.test.ts` fails if app code updates or deletes `AuditLog` rows.
+Set-aside and rule builder (S2-7): a venue may let one job role keep 1–50% of each shift's tips
+(`PoolingRule.setAsideStaffRoleId` + `setAsidePercent`); `splitWithSetAside` (`src/lib/split/set-aside.ts`)
+gives that role's members floor(total × % / 100) split by the rule and the rest to everyone else (normal split
+if either side has no weight). Preview, approve (fingerprint includes it; saves `Shift.setAsidePercent` and
+`ShiftEntry.inSetAside`), corrections and the staff breakdown (weights within each side) use it. The OWNER-only
+builder `/venues/[venueId]/settings/builder` (`RuleBuilder`; pure `src/lib/rules/rule-builder.ts`: 4 templates,
+role-ratio and set-aside sentences, a $400.00 sample preview) saves nothing until Approve (`approveRuleDraft`:
+venue lock, venue-scoped job-role ids, audit rows with reason "Rule builder"). See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

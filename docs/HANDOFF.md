@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-6 shift corrections). Keep this file current when
+Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-7 set-aside and rule builder). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -26,6 +26,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S2-4 Staff view of their share and breakdown: approve saves `Shift.ruleType` (`shift_rule_type` migration, nullable); each row of "Your shares" opens a breakdown (total tips, hours, points, weight / total weight, share) via pure `shareWeights`; only the total weight leaves the server | [#29](https://github.com/chenx16/tipfair/issues/29) | see #29 |
 | S2-5 Staff tip history by week and month: "Tip history" on `/dashboard` with a Weekly/Monthly toggle (`TipHistory`), last 12 weeks (Monday start) or months up to today (UTC), one total across venues, empty periods $0.00; pure `periodTotals` (boundary + fast-check tests), `listMyTipHistory`; no migration | [#30](https://github.com/chenx16/tipfair/issues/30) | see #30 |
 | S2-6 Correct an approved shift with an audit log: `/venues/[venueId]/shifts` (approved shifts, OWNER/MANAGER) and `.../shifts/[shiftId]/correct` (edit total or hours, preview, save with a reason; recalculated under the shift's own rule and saved points), `shift.corrected` `AuditLog` rows in the same transaction, read-only `/venues/[venueId]/audit` for OWNER/MANAGER (404 for STAFF), append-only guard test; nobody corrects a shift they worked on; no migration | [#31](https://github.com/chenx16/tipfair/issues/31) | see #31 |
+| S2-7 Rule builder with templates, sentence blocks and live preview: set-aside in the split engine (`splitWithSetAside`, fast-check properties; `rule_set_aside` migration: `PoolingRule.setAside*`, `Shift.setAsidePercent`, `ShiftEntry.inSetAside`) used by preview, approve, corrections and the staff breakdown; settings page shows it; OWNER-only `/venues/[venueId]/settings/builder` with 4 templates, role-ratio and set-aside sentences, a $400.00 sample preview, saved only on Approve (`approveRuleDraft`, audited) | [#32](https://github.com/chenx16/tipfair/issues/32) | see #32 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
@@ -111,6 +112,11 @@ Shared:
   the raw JSON before/after; append-only is enforced by a source scan, not a database trigger. PR
   security review Low 2 (bound `shiftId`/`venueId` checked with the shared `ID` regex, not a dedicated
   Zod id schema) goes with S1-7 Low #2 and S2-1 Low 2.
+
+- S2-7 follow-ups: one set-aside per venue; no food/drink tip categories (one pool per shift); the
+  builder's sample shift is fixed ($400.00, two people per role); the existing settings form changes the
+  rule type only and leaves the set-aside alone (clear it in the builder); `before.type` in the builder's
+  audit row is null for a venue that never saved a rule row.
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

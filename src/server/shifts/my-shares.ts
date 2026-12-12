@@ -49,9 +49,10 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
           date: true,
           totalCents: true,
           ruleType: true,
+          setAsidePercent: true,
           venue: { select: { name: true } },
           // Everyone's hours and points, only to add up the total weight: never returned.
-          entries: { select: { membershipId: true, hours: true, points: true } },
+          entries: { select: { membershipId: true, hours: true, points: true, inSetAside: true } },
         },
       },
     },
@@ -63,9 +64,16 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
       membershipId: entry.membershipId,
       hours: entry.hours.toNumber(),
       points: entry.points.toNumber(),
+      inSetAside: entry.inSetAside,
     }));
     const mine = entries.find((entry) => entry.membershipId === membershipId);
-    const weights = mine && shift.ruleType ? shareWeights(shift.ruleType, mine, entries) : null;
+    const setAsidePercent = shift.setAsidePercent ?? null;
+    // With a set-aside (#32), each side is split on its own: weigh against your side only.
+    const side =
+      mine && setAsidePercent !== null
+        ? entries.filter((entry) => entry.inSetAside === mine.inSetAside)
+        : entries;
+    const weights = mine && shift.ruleType ? shareWeights(shift.ruleType, mine, side) : null;
     return {
       shiftId: shift.id,
       venueName: shift.venue.name,
@@ -77,6 +85,8 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
       points: mine?.points ?? null,
       weight: weights?.weight ?? null,
       totalWeight: weights?.totalWeight ?? null,
+      setAsidePercent,
+      inSetAside: mine?.inSetAside ?? false,
     };
   });
 }

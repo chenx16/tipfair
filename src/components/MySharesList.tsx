@@ -95,9 +95,19 @@ function ShareBreakdownRow({ share }: { share: MyShare }): React.JSX.Element {
               </Fragment>
             ))}
           </dl>
+          {share.setAsidePercent !== null && (
+            <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+              {share.setAsidePercent}% of this shift&apos;s tips was set aside for{" "}
+              {share.inSetAside
+                ? "your role; your weight is out of your role's total."
+                : "another role; your weight is out of everyone else's total."}
+            </p>
+          )}
           <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-            Your share = total tips × your weight ÷ total weight, rounded down to the cent, plus any
-            leftover cent.
+            {share.setAsidePercent === null
+              ? "Your share = total tips × your weight ÷ total weight"
+              : "Your share = your side's tips × your weight ÷ total weight"}
+            , rounded down to the cent, plus any leftover cent.
           </p>
         </details>
       </td>

@@ -71,6 +71,7 @@ function RolesTable({ data }: { data: VenueSettingsData }): React.JSX.Element {
         <tr>
           <th className="py-2">Job role</th>
           <th>Points</th>
+          <th>Supervisor</th>
         </tr>
       </thead>
       <tbody>
@@ -78,6 +79,7 @@ function RolesTable({ data }: { data: VenueSettingsData }): React.JSX.Element {
           <tr key={role.id} className="border-b border-zinc-200 dark:border-zinc-800">
             <td className="py-2">{role.name}</td>
             <td>{role.points}</td>
+            <td>{role.isSupervisor ? "Supervisor (no tip share)" : ""}</td>
           </tr>
         ))}
       </tbody>

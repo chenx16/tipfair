@@ -10,7 +10,8 @@ export interface VenueSettingsData {
   canEdit: boolean;
   ruleType: PoolingRuleType;
   /** Points as strings (Decimal), for display and client components. */
-  staffRoles: Array<{ id: string; name: string; points: string }>;
+  /** isSupervisor: members with this role are kept out of the tip pool (#27). */
+  staffRoles: Array<{ id: string; name: string; points: string; isSupervisor: boolean }>;
 }
 
 export type VenueSettingsPage = { status: "ok"; data: VenueSettingsData } | { status: "forbidden" };
@@ -36,7 +37,7 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
       name: true,
       poolingRule: { select: { type: true } },
       staffRoles: {
-        select: { id: true, name: true, points: true },
+        select: { id: true, name: true, points: true, isSupervisor: true },
         orderBy: [{ points: "desc" }, { name: "asc" }],
       },
     },
@@ -54,6 +55,7 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
         id: r.id,
         name: r.name,
         points: r.points.toString(),
+        isSupervisor: r.isSupervisor,
       })),
     },
   };

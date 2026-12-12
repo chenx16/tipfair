@@ -22,6 +22,14 @@ export function staffRoleSaveError(error: unknown, action: string): SettingsForm
 }
 
 /** Reads the add/edit staff role form fields. */
-export function staffRoleFormFields(formData: FormData): { name: unknown; points: unknown } {
-  return { name: formData.get("name"), points: formData.get("points") };
+export function staffRoleFormFields(formData: FormData): {
+  name: unknown;
+  points: unknown;
+  isSupervisor: unknown;
+} {
+  return {
+    name: formData.get("name"),
+    points: formData.get("points"),
+    isSupervisor: formData.get("isSupervisor"),
+  };
 }

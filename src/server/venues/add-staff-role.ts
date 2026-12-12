@@ -28,12 +28,12 @@ export async function addStaffRole(
 
   const parsed = staffRoleSchema.safeParse(staffRoleFormFields(formData));
   if (!parsed.success) return { status: "invalid", fieldErrors: toFieldErrors(parsed.error) };
-  const { name, points } = parsed.data;
+  const { name, points, isSupervisor } = parsed.data;
 
   try {
     await getPrisma().$transaction(async (tx) => {
       const role = await tx.staffRole.create({
-        data: { venueId: owner.venueId, name, points },
+        data: { venueId: owner.venueId, name, points, isSupervisor },
         select: { id: true },
       });
       await tx.auditLog.create({
@@ -43,7 +43,7 @@ export async function addStaffRole(
           action: "staff_role.created",
           entityType: "StaffRole",
           entityId: role.id,
-          after: { name, points },
+          after: { name, points, isSupervisor },
         },
       });
     });

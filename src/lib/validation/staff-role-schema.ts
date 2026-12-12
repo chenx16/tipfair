@@ -21,7 +21,8 @@ const points = z
 
 /**
  * Validates the owner's add/edit staff role form. Points are role weights, not money: a
- * plain number with at most 2 decimals. Unknown fields (e.g. a venueId) are dropped.
+ * plain number with at most 2 decimals. A supervisor role keeps its members out of the tip pool
+ * (federal tip-pool rule, #27). Unknown fields (e.g. a venueId) are dropped.
  */
 export const staffRoleSchema = z.object({
   name: z
@@ -30,6 +31,11 @@ export const staffRoleSchema = z.object({
     .min(1, "Role name is required")
     .max(MAX_ROLE_NAME, `Role name must be at most ${MAX_ROLE_NAME} characters`),
   points,
+  /** The "supervisor" checkbox: "on" when ticked, absent otherwise (#27). */
+  isSupervisor: z
+    .literal("on", "Supervisor must be ticked or left empty")
+    .nullish()
+    .transform((value) => value === "on"),
 });
 
 export type StaffRoleInput = z.output<typeof staffRoleSchema>;

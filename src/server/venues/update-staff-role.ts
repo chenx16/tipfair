@@ -5,7 +5,9 @@ import { RECORD_ID } from "@/lib/validation/member-role-schema";
 import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
 import { staffRoleSchema } from "@/lib/validation/staff-role-schema";
 import { requireRole } from "../auth/require-role";
+import type { Membership } from "../generated/prisma/client";
 import { getPrisma } from "../prisma";
+import { settingsAccessError } from "./settings-access";
 import type { SettingsFormState } from "./settings-form-state";
 import { staffRoleFormFields, staffRoleSaveError } from "./staff-role-errors";
 
@@ -27,7 +29,12 @@ export async function updateStaffRole(
   _prevState: SettingsFormState,
   formData: FormData,
 ): Promise<SettingsFormState> {
-  const owner = await requireRole(venueId, ["OWNER"]);
+  let owner: Membership;
+  try {
+    owner = await requireRole(venueId, ["OWNER"]);
+  } catch (error) {
+    return settingsAccessError(error);
+  }
 
   const parsed = staffRoleSchema.safeParse(staffRoleFormFields(formData));
   if (!parsed.success) return { status: "invalid", fieldErrors: toFieldErrors(parsed.error) };

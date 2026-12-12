@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { poolingRuleSchema } from "@/lib/validation/pooling-rule-schema";
 import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
 import { requireRole } from "../auth/require-role";
+import type { Membership } from "../generated/prisma/client";
 import { getPrisma } from "../prisma";
+import { settingsAccessError } from "./settings-access";
 import type { SettingsFormState } from "./settings-form-state";
 
 /**
@@ -17,7 +19,12 @@ export async function savePoolingRule(
   _prevState: SettingsFormState,
   formData: FormData,
 ): Promise<SettingsFormState> {
-  const owner = await requireRole(venueId, ["OWNER"]);
+  let owner: Membership;
+  try {
+    owner = await requireRole(venueId, ["OWNER"]);
+  } catch (error) {
+    return settingsAccessError(error);
+  }
 
   const parsed = poolingRuleSchema.safeParse({ type: formData.get("type") });
   if (!parsed.success) return { status: "invalid", fieldErrors: toFieldErrors(parsed.error) };

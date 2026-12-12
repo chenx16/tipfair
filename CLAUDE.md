@@ -119,7 +119,7 @@ Shift corrections (S2-6): OWNER/MANAGER list approved shifts at `/venues/[venueI
 `.../shifts/[shiftId]/correct` (total and hours only; preview, then save with a required reason).
 `recalculateShift` (`src/server/shifts/shift-correction.ts`) uses the shift's own `ruleType` and the points
 saved in its entries (shifts with no saved rule are refused). `saveShiftCorrection` runs under the venue
-lock, re-checks the caller's role, refuses a changed shift (`updatedAt`) or split (fingerprint) and writes a
+lock, re-checks the caller's role, refuses a caller who worked the shift, a changed shift (`updatedAt`) or split (fingerprint) and writes a
 `shift.corrected` `AuditLog` row (who, before, after, reason) in the same transaction. The audit log page
 `/venues/[venueId]/audit` (`listAuditLog`, OWNER/MANAGER, newest 100) is read-only;
 `src/server/audit/audit-append-only.test.ts` fails if app code updates or deletes `AuditLog` rows. See

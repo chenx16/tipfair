@@ -5,14 +5,14 @@ import { formDataToShiftInput, shiftPreviewSchema } from "@/lib/validation/shift
 import { z } from "zod";
 import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
-import type { PreviewRow } from "../shift-preview-state";
 import type { ApproveState } from "./approve-state";
 import { ForbiddenError } from "../auth/role-guard";
 import { accessErrorMessage, isShiftManagerRole, SHIFT_MANAGER_ROLES } from "./shift-access";
 import { readPoolingRuleType } from "../venues/pooling-rule";
 import { lockVenueRow } from "../venues/venue-lock";
 import { readShiftRoster } from "./shift-roster";
-import { computeShiftSplit, previewFingerprint, splitErrorMessage } from "./shift-split";
+import { previewFingerprint, splitErrorMessage, splitShift, type ShiftSplit } from "./shift-split";
+import { readSetAside } from "../venues/set-aside";
 
 /** The previewed split's fingerprint, sent back by the approve form. Only compared, never saved. */
 const previewFingerprintSchema = z.string().min(1).max(20_000);
@@ -58,9 +58,10 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
     if (!current || !isShiftManagerRole(current.role)) {
       return { status: "error", message: accessErrorMessage(new ForbiddenError()) };
     }
-    const [roster, rule] = await Promise.all([
+    const [roster, rule, venueSetAside] = await Promise.all([
       readShiftRoster(tx, caller.venueId),
       readPoolingRuleType(tx, caller.venueId),
+      readSetAside(tx, caller.venueId),
     ]);
     if (rule !== previewedRule) {
       return {
@@ -68,13 +69,15 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
         message: "The pooling rule changed since your preview. Preview the shift again.",
       };
     }
-    let rows: PreviewRow[];
+    let split: ShiftSplit;
     try {
-      rows = computeShiftSplit(roster, submitted, rule);
+      split = splitShift(roster, submitted, rule, venueSetAside);
     } catch (error) {
       return { status: "error", message: splitErrorMessage(error) };
     }
-    if (previewFingerprint(rows) !== previewedSplit) {
+    const { rows, setAside } = split;
+    // The fingerprint covers the set-aside too: a set-aside saved since the preview refuses (#32).
+    if (previewFingerprint(rows, setAside) !== previewedSplit) {
       return {
         status: "error",
         message: "The split changed since your preview. Preview the shift again.",
@@ -87,12 +90,18 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
         date: new Date(`${submitted.date}T00:00:00.000Z`),
         totalCents: submitted.totalCents,
         ruleType: rule,
+        setAsidePercent: setAside?.percent ?? null,
         status: "APPROVED",
         createdById: caller.userId,
         approvedById: caller.userId,
         approvedAt: new Date(),
         entries: {
-          create: rows.map(({ membershipId, hours, points }) => ({ membershipId, hours, points })),
+          create: rows.map(({ membershipId, hours, points }) => ({
+            membershipId,
+            hours,
+            points,
+            inSetAside: setAside?.membershipIds.includes(membershipId) ?? false,
+          })),
         },
         shares: {
           create: rows.map(({ membershipId, cents, leftoverCents }) => ({

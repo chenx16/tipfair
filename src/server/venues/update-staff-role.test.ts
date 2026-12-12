@@ -1,0 +1,130 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Decimal } from "../generated/prisma/internal/prismaNamespace";
+import { initialSettingsFormState } from "./settings-form-state";
+import { updateStaffRole } from "./update-staff-role";
+
+const mocks = vi.hoisted(() => ({
+  requireRole: vi.fn(),
+  staffRoleFindFirst: vi.fn(),
+  staffRoleUpdate: vi.fn(),
+  auditLogCreate: vi.fn(),
+  refresh: vi.fn(),
+}));
+
+vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
+vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
+vi.mock("../prisma", () => {
+  const tx = {
+    staffRole: { update: mocks.staffRoleUpdate },
+    auditLog: { create: mocks.auditLogCreate },
+  };
+  return {
+    getPrisma: () => ({
+      staffRole: { findFirst: mocks.staffRoleFindFirst },
+      $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    }),
+  };
+});
+
+const OWNER = { id: "m-owner", userId: "u-owner", venueId: "venue-a", role: "OWNER" };
+const BUSSER = { id: "sr-busser", name: "Busser", points: new Decimal("0.50") };
+
+function update(staffRoleId: string, fields: Record<string, string>) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.set(key, value);
+  return updateStaffRole("venue-a", staffRoleId, initialSettingsFormState, form);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.requireRole.mockResolvedValue(OWNER);
+  mocks.staffRoleFindFirst.mockResolvedValue(BUSSER);
+  mocks.staffRoleUpdate.mockResolvedValue({});
+  mocks.auditLogCreate.mockResolvedValue({});
+});
+
+describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
+  it("updates a role in the owner's venue and writes an audit row with before and after", async () => {
+    await expect(update("sr-busser", { name: "Runner", points: "0.75" })).resolves.toEqual({
+      status: "saved",
+    });
+
+    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
+    expect(mocks.staffRoleFindFirst).toHaveBeenCalledWith({
+      where: { id: "sr-busser", venueId: "venue-a" },
+      select: { id: true, name: true, points: true },
+    });
+    expect(mocks.staffRoleUpdate).toHaveBeenCalledWith({
+      where: { id: "sr-busser" },
+      data: { name: "Runner", points: 0.75 },
+    });
+    expect(mocks.auditLogCreate).toHaveBeenCalledWith({
+      data: {
+        venueId: "venue-a",
+        actorId: "u-owner",
+        action: "staff_role.updated",
+        entityType: "StaffRole",
+        entityId: "sr-busser",
+        before: { name: "Busser", points: 0.5 },
+        after: { name: "Runner", points: 0.75 },
+      },
+    });
+    expect(mocks.refresh).toHaveBeenCalled();
+  });
+
+  it("writes nothing when name and points are unchanged", async () => {
+    await expect(update("sr-busser", { name: "Busser", points: "0.50" })).resolves.toEqual({
+      status: "saved",
+    });
+    expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();
+    expect(mocks.auditLogCreate).not.toHaveBeenCalled();
+  });
+
+  it("only finds roles in the owner's venue (IDOR)", async () => {
+    mocks.staffRoleFindFirst.mockResolvedValue(null);
+
+    await expect(update("sr-in-venue-b", { name: "Server", points: "5" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError: "Role not found.",
+    });
+    expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed role id without a lookup", async () => {
+    await expect(update("'; drop table", { name: "Server", points: "1" })).resolves.toMatchObject({
+      status: "invalid",
+      formError: "Role not found.",
+    });
+    expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for bad input and writes nothing", async () => {
+    await expect(update("sr-busser", { name: "Busser", points: "1.234" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: { points: "Points must be a number with at most 2 decimals" },
+    });
+    expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();
+  });
+
+  it("explains a rename onto another role's name", async () => {
+    mocks.staffRoleUpdate.mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+
+    await expect(update("sr-busser", { name: "Server", points: "0.5" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: { name: "This venue already has a role with that name" },
+    });
+  });
+
+  it("returns a generic error when the database write fails", async () => {
+    mocks.staffRoleUpdate.mockRejectedValue(new Error("db down"));
+
+    await expect(update("sr-busser", { name: "Busser", points: "2" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError: "Could not save the role. Please try again.",
+    });
+  });
+});

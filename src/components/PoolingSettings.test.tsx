@@ -21,6 +21,7 @@ const DATA: VenueSettingsData = {
     { id: "sr-server", name: "Server", points: "1", isSupervisor: false },
     { id: "sr-busser", name: "Busser", points: "0.5", isSupervisor: false },
   ],
+  setAside: null,
 };
 
 beforeEach(() => {
@@ -153,5 +154,33 @@ describe("PoolingSettings supervisor roles (#27)", () => {
 
     expect(screen.getByRole("row", { name: /Shift lead/ })).toHaveTextContent(/Supervisor/);
     expect(screen.getByRole("row", { name: /Server/ })).not.toHaveTextContent(/Supervisor/);
+  });
+});
+
+describe("PoolingSettings set-aside (#32)", () => {
+  it("shows the saved set-aside and links the owner to the rule builder", () => {
+    render(
+      <PoolingSettings
+        data={{
+          ...DATA,
+          setAside: { staffRoleId: "sr-busser", staffRoleName: "Busser", percent: 10 },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Busser keeps 10% of each shift's tips.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the rule builder" })).toHaveAttribute(
+      "href",
+      "/venues/venue-a/settings/builder",
+    );
+  });
+
+  it("says when there is no set-aside, and hides the builder link from a manager", () => {
+    render(<PoolingSettings data={{ ...DATA, canEdit: false }} />);
+
+    expect(
+      screen.getByText("No set-aside: the whole pool is split by the rule."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open the rule builder" })).not.toBeInTheDocument();
   });
 });

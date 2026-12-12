@@ -12,6 +12,8 @@ export interface VenueSettingsData {
   /** Points as strings (Decimal), for display and client components. */
   /** isSupervisor: members with this role are kept out of the tip pool (#27). */
   staffRoles: Array<{ id: string; name: string; points: string; isSupervisor: boolean }>;
+  /** The saved set-aside: one job role keeps a percentage of each shift's tips (#32). */
+  setAside: { staffRoleId: string; staffRoleName: string; percent: number } | null;
 }
 
 export type VenueSettingsPage = { status: "ok"; data: VenueSettingsData } | { status: "forbidden" };

@@ -8,23 +8,23 @@ describe("staffRoleSchema (#26 AC2: owner adds and edits staff roles)", () => {
   it.each([
     [
       { name: "Server", points: "1" },
-      { name: "Server", points: 1 },
+      { name: "Server", points: 1, isSupervisor: false },
     ],
     [
       { name: "  Busser ", points: "0.5" },
-      { name: "Busser", points: 0.5 },
+      { name: "Busser", points: 0.5, isSupervisor: false },
     ],
     [
       { name: "Bar", points: " 1.25 " },
-      { name: "Bar", points: 1.25 },
+      { name: "Bar", points: 1.25, isSupervisor: false },
     ],
     [
       { name: "Host", points: "0.01" },
-      { name: "Host", points: 0.01 },
+      { name: "Host", points: 0.01, isSupervisor: false },
     ],
     [
       { name: "Lead", points: "99.99" },
-      { name: "Lead", points: 99.99 },
+      { name: "Lead", points: 99.99, isSupervisor: false },
     ],
   ])("accepts %o", (input, expected) => {
     expect(staffRoleSchema.parse(input)).toEqual(expected);
@@ -34,6 +34,7 @@ describe("staffRoleSchema (#26 AC2: owner adds and edits staff roles)", () => {
     expect(staffRoleSchema.parse({ name: "Server", points: "1", venueId: "venue-b" })).toEqual({
       name: "Server",
       points: 1,
+      isSupervisor: false,
     });
   });
 
@@ -60,5 +61,29 @@ describe("staffRoleSchema (#26 AC2: owner adds and edits staff roles)", () => {
       "points",
       "Points must be between 0.01 and 99.99",
     ]);
+  });
+});
+
+describe("staffRoleSchema supervisor checkbox (#27)", () => {
+  it("reads a ticked supervisor checkbox", () => {
+    expect(staffRoleSchema.parse({ name: "Shift lead", points: "1", isSupervisor: "on" })).toEqual({
+      name: "Shift lead",
+      points: 1,
+      isSupervisor: true,
+    });
+  });
+
+  it.each([null, undefined])("reads an unticked checkbox (%s) as not a supervisor", (value) => {
+    expect(staffRoleSchema.parse({ name: "Server", points: "1", isSupervisor: value })).toEqual({
+      name: "Server",
+      points: 1,
+      isSupervisor: false,
+    });
+  });
+
+  it("rejects any other supervisor value", () => {
+    expect(firstError({ name: "Server", points: "1", isSupervisor: "yes" })?.[0]).toBe(
+      "isSupervisor",
+    );
   });
 });

@@ -24,8 +24,8 @@ beforeEach(() => {
     name: "Corner Café",
     poolingRule: { type: "POINTS" },
     staffRoles: [
-      { id: "sr-server", name: "Server", points: new Decimal("1.00") },
-      { id: "sr-busser", name: "Busser", points: new Decimal("0.50") },
+      { id: "sr-server", name: "Server", points: new Decimal("1.00"), isSupervisor: false },
+      { id: "sr-busser", name: "Busser", points: new Decimal("0.50"), isSupervisor: true },
     ],
   });
 });
@@ -40,8 +40,8 @@ describe("getVenueSettingsPage (#26 settings page)", () => {
         canEdit: true,
         ruleType: "POINTS",
         staffRoles: [
-          { id: "sr-server", name: "Server", points: "1" },
-          { id: "sr-busser", name: "Busser", points: "0.5" },
+          { id: "sr-server", name: "Server", points: "1", isSupervisor: false },
+          { id: "sr-busser", name: "Busser", points: "0.5", isSupervisor: true },
         ],
       },
     });

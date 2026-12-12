@@ -73,6 +73,11 @@ describe("prisma schema models (AC1)", () => {
     expect(fieldType("StaffRole", "name")).toBe("String");
     expect(fieldType("StaffRole", "points")).toBe("Decimal");
   });
+
+  it("StaffRole can be marked supervisor, which keeps its members out of the tip pool (#27)", () => {
+    expect(fieldType("StaffRole", "isSupervisor")).toBe("Boolean");
+    expect(blockBody("model", "StaffRole")).toMatch(/isSupervisor\s+Boolean\s+@default\(false\)/);
+  });
 });
 
 describe("Auth.js adapter models (#18 AC1)", () => {

@@ -1,5 +1,6 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
-import { splitTipsDetailed } from "@/lib/split/split-tips";
+import { splitWithSetAside } from "@/lib/split/set-aside";
+import { weightOf } from "@/lib/split/split-tips";
 import { isPoolEligible, TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
@@ -47,6 +48,28 @@ export class TipPoolExcludedError extends ShiftSplitError {
   }
 }
 
+/** A set-aside that applied to a split: who was in the group and how many cents it got (#32). */
+export interface AppliedSetAside {
+  staffRoleName: string;
+  percent: number;
+  cents: number;
+  /** The memberships in the set-aside group, in row order. */
+  membershipIds: string[];
+}
+
+/** A split's rows, and the set-aside if one applied. */
+export interface ShiftSplit {
+  rows: PreviewRow[];
+  setAside: AppliedSetAside | null;
+}
+
+/** The venue's set-aside as split needs it (see VenueSetAside). */
+export interface SetAsideSetting {
+  staffRoleId: string;
+  staffRoleName: string;
+  percent: number;
+}
+
 const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
 
 /**
@@ -59,6 +82,20 @@ export function computeShiftSplit(
   input: ShiftSplitInput,
   rule: PoolingRuleType,
 ): PreviewRow[] {
+  return splitShift(roster, input, rule, null).rows;
+}
+
+/**
+ * Splits a shift like computeShiftSplit, with the venue's set-aside (#32): members whose job
+ * role is the set-aside role share its percentage; the rest is split by the rule. The result
+ * says whether the set-aside applied (someone in the role and someone else both had weight).
+ */
+export function splitShift(
+  roster: RosterMember[],
+  input: ShiftSplitInput,
+  rule: PoolingRuleType,
+  setAside: SetAsideSetting | null,
+): ShiftSplit {
   const byId = new Map(roster.map((member) => [member.membershipId, member]));
   const picked = input.entries.map((entry) => {
     const member = byId.get(entry.membershipId);
@@ -76,12 +113,21 @@ export function computeShiftSplit(
   const totalWeight = picked.reduce((acc, { ruled }) => acc + ruled.hours * ruled.points, 0);
   if (input.totalCents > 0 && totalWeight === 0) throw new NoWeightError();
 
-  const shares = splitTipsDetailed({
-    totalCents: input.totalCents,
-    entries: picked.map(({ ruled }) => ruled),
-  });
+  const group = setAside
+    ? picked.filter(({ member }) => member.staffRoleId === setAside.staffRoleId)
+    : [];
+  const groupIds = new Set(group.map(({ member }) => member.membershipId));
+  const { shares, setAsideCents } = splitWithSetAside(
+    { totalCents: input.totalCents, entries: picked.map(({ ruled }) => ruled) },
+    setAside ? { percent: setAside.percent, staffIds: groupIds } : null,
+  );
+  const hasWeight = ({ ruled }: (typeof picked)[number]): boolean => weightOf(ruled) > BigInt(0);
+  const applied =
+    setAside !== null &&
+    group.some(hasWeight) &&
+    picked.some((entry) => !groupIds.has(entry.member.membershipId) && hasWeight(entry));
 
-  return picked.map(({ member, hours, ruled }, i) => ({
+  const rows = picked.map(({ member, hours, ruled }, i) => ({
     membershipId: member.membershipId,
     name: member.name,
     role: member.role,
@@ -90,6 +136,18 @@ export function computeShiftSplit(
     cents: shares[i].cents,
     leftoverCents: shares[i].leftoverCents,
   }));
+  return {
+    rows,
+    setAside:
+      applied && setAside
+        ? {
+            staffRoleName: setAside.staffRoleName,
+            percent: setAside.percent,
+            cents: setAsideCents,
+            membershipIds: group.map(({ member }) => member.membershipId),
+          }
+        : null,
+  };
 }
 
 /**
@@ -105,8 +163,12 @@ export function splitErrorMessage(error: unknown): string {
  * The preview hands it to the approve form; approve recomputes the split and refuses if the
  * fingerprint differs, so the saved shares always match the table the manager checked (#61).
  */
-export function previewFingerprint(rows: PreviewRow[]): string {
-  return rows
-    .map(({ membershipId, points, cents }) => `${membershipId}:${points}:${cents}`)
-    .join("|");
+export function previewFingerprint(rows: PreviewRow[], setAside?: AppliedSetAside | null): string {
+  const aside = setAside
+    ? `|set-aside:${setAside.percent}:${setAside.membershipIds.join(",")}`
+    : "";
+  return (
+    rows.map(({ membershipId, points, cents }) => `${membershipId}:${points}:${cents}`).join("|") +
+    aside
+  );
 }

@@ -22,6 +22,10 @@ Input: total tips in cents, and a list of entries `{ staffId, role, hours, point
 - **Leftover cents** (total − sum of base shares) go one cent at a time to entries with the
   largest fractional remainder; ties are broken by `staffId` ascending. This is deterministic.
 - Entries with 0 hours get 0 cents.
+- **Set-aside** (Story 9): a venue may let one job role keep N% (1–50) of each shift's tips. That
+  role's members get `floor(total × N / 100)`, split among them by weight; everyone else splits the
+  rest by weight. If either side has no weight, the whole total is split normally. The sum invariant
+  and the leftover-cent rule hold within each side.
 - Errors: negative total, negative hours or points, hours or points with more than 2 decimals,
   all weights zero while total > 0, any entry with role MANAGER or OWNER. Members whose job role is
   marked supervisor are kept out of the pool before the engine runs (Story 3).

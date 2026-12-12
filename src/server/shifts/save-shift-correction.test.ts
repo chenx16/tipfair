@@ -207,6 +207,7 @@ describe("saveShiftCorrection writes an audit row (#31 AC2)", () => {
             { membershipId: "m-sam", hours: 6, cents: 7500 },
             { membershipId: "m-ben", hours: 4, cents: 2500 },
           ],
+          setAside: null,
         },
         after: {
           totalCents: 9000,
@@ -214,6 +215,7 @@ describe("saveShiftCorrection writes an audit row (#31 AC2)", () => {
             { membershipId: "m-sam", hours: 6, cents: 6000 },
             { membershipId: "m-ben", hours: 6, cents: 3000 },
           ],
+          setAside: null,
         },
         reason: "Ben stayed until close",
       },

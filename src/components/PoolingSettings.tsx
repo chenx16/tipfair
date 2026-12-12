@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { POOLING_RULE_LABELS } from "@/lib/split/pooling-rule";
 import type { VenueSettingsData } from "@/server/venues/venue-settings";
 import { PoolingRuleForm } from "./PoolingRuleForm";
@@ -26,6 +27,25 @@ export function PoolingSettings({ data }: { data: VenueSettingsData }): React.JS
             {" · "}
             <span className="text-zinc-600 dark:text-zinc-400">
               {POOLING_RULE_LABELS[data.ruleType].description}
+            </span>
+          </p>
+        )}
+        <p className="text-sm">
+          {data.setAside
+            ? `${data.setAside.staffRoleName} keeps ${data.setAside.percent}% of each shift's tips.`
+            : "No set-aside: the whole pool is split by the rule."}
+        </p>
+        {data.canEdit && (
+          <p className="text-sm">
+            <Link
+              href={`/venues/${data.venueId}/settings/builder`}
+              aria-label="Open the rule builder"
+              className="underline"
+            >
+              Rule builder
+            </Link>{" "}
+            <span className="text-zinc-600 dark:text-zinc-400">
+              — pick a template or build the rule from plain sentences, with a live preview.
             </span>
           </p>
         )}

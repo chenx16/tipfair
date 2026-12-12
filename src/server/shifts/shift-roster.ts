@@ -14,6 +14,8 @@ export interface RosterMember {
   name: string;
   /** Their membership role, read from the database and passed to the split engine (#61). */
   role: Role;
+  /** Their StaffRole's id, or null when none is assigned (decides the set-aside group, #32). */
+  staffRoleId: string | null;
   /** Their StaffRole's name, e.g. "Server", or null when none is assigned. */
   staffRoleName: string | null;
   /** Role points; 1 (hours-only) when no StaffRole is assigned. */
@@ -44,6 +46,7 @@ export async function readShiftRoster(
     select: {
       id: true,
       role: true,
+      staffRoleId: true,
       user: { select: { name: true, email: true } },
       staffRole: { select: { name: true, points: true, isSupervisor: true } },
     },
@@ -53,6 +56,7 @@ export async function readShiftRoster(
     membershipId: member.id,
     role: member.role,
     name: member.user.name ?? member.user.email,
+    staffRoleId: member.staffRoleId ?? null,
     staffRoleName: member.staffRole?.name ?? null,
     points: member.staffRole ? member.staffRole.points.toNumber() : 1,
     supervisor: member.staffRole?.isSupervisor ?? false,

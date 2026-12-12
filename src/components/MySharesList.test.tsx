@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MySharesList } from "./MySharesList";
 
 /** The table's rows without the breakdown rows (#29), which hold a <details> (role group). */
@@ -16,6 +16,8 @@ const BREAKDOWN = {
   points: 1,
   weight: "6.00",
   totalWeight: "8.00",
+  setAsidePercent: null,
+  inSetAside: false,
 };
 
 describe("MySharesList (#24 AC4)", () => {
@@ -160,6 +162,8 @@ describe("MySharesList breakdown per shift (#29 AC2)", () => {
             points: 1,
             weight: "6.00",
             totalWeight: "8.00",
+            setAsidePercent: null,
+            inSetAside: false,
           },
         ]}
       />,
@@ -220,5 +224,71 @@ describe("MySharesList breakdown per shift (#29 AC2)", () => {
       name: "Breakdown of your 2026-12-11 share at Demo Café",
     });
     expect(row).toHaveTextContent("Your weight / total weightNot recorded for this shift");
+  });
+});
+
+describe("MySharesList breakdown with a set-aside (#32)", () => {
+  function renderShare(inSetAside: boolean): void {
+    render(
+      <MySharesList
+        shares={[
+          {
+            shiftId: "s-1",
+            venueName: "Demo Café",
+            date: "2026-12-11",
+            amountCents: inSetAside ? 1000 : 9000,
+            leftoverCents: 0,
+            ...BREAKDOWN,
+            weight: inSetAside ? "2.00" : "6.00",
+            totalWeight: inSetAside ? "2.00" : "6.00",
+            setAsidePercent: 10,
+            inSetAside,
+          },
+        ]}
+      />,
+    );
+  }
+
+  it("tells a member of the set-aside role that their weight is out of their role's total", () => {
+    renderShare(true);
+
+    const row = screen.getByRole("row", {
+      name: "Breakdown of your 2026-12-11 share at Demo Café",
+    });
+    expect(row).toHaveTextContent(
+      "10% of this shift's tips was set aside for your role; your weight is out of your role's total.",
+    );
+  });
+
+  it("tells everyone else that 10% went to another role first", () => {
+    renderShare(false);
+
+    const row = screen.getByRole("row", {
+      name: "Breakdown of your 2026-12-11 share at Demo Café",
+    });
+    expect(row).toHaveTextContent(
+      "10% of this shift's tips was set aside for another role; your weight is out of everyone else's total.",
+    );
+  });
+
+  it("says nothing about a set-aside when there was none", () => {
+    renderShare(false);
+    cleanup();
+    render(
+      <MySharesList
+        shares={[
+          {
+            shiftId: "s-1",
+            venueName: "Demo Café",
+            date: "2026-12-11",
+            amountCents: 7500,
+            leftoverCents: 0,
+            ...BREAKDOWN,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.queryByText(/set aside/)).not.toBeInTheDocument();
   });
 });

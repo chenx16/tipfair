@@ -21,12 +21,14 @@ export async function readSavedShift(
       date: true,
       totalCents: true,
       ruleType: true,
+      setAsidePercent: true,
       updatedAt: true,
       entries: {
         select: {
           membershipId: true,
           hours: true,
           points: true,
+          inSetAside: true,
           membership: { select: { user: { select: { name: true, email: true } } } },
         },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -42,6 +44,7 @@ export async function readSavedShift(
     date: shift.date.toISOString().slice(0, 10),
     totalCents: shift.totalCents,
     ruleType: shift.ruleType,
+    setAsidePercent: shift.setAsidePercent,
     version: shift.updatedAt.toISOString(),
     entries: shift.entries.map((entry) => ({
       membershipId: entry.membershipId,
@@ -49,6 +52,7 @@ export async function readSavedShift(
       hours: entry.hours.toNumber(),
       points: entry.points.toNumber(),
       cents: cents.get(entry.membershipId) ?? 0,
+      inSetAside: entry.inSetAside,
     })),
   };
 }

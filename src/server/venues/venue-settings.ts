@@ -12,6 +12,8 @@ export interface VenueSettingsData {
   /** Points as strings (Decimal), for display and client components. */
   /** isSupervisor: members with this role are kept out of the tip pool (#27). */
   staffRoles: Array<{ id: string; name: string; points: string; isSupervisor: boolean }>;
+  /** The saved set-aside: one job role keeps a percentage of each shift's tips (#32). */
+  setAside: { staffRoleId: string; staffRoleName: string; percent: number } | null;
 }
 
 export type VenueSettingsPage = { status: "ok"; data: VenueSettingsData } | { status: "forbidden" };
@@ -35,7 +37,13 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
     where: { id: viewer.venueId },
     select: {
       name: true,
-      poolingRule: { select: { type: true } },
+      poolingRule: {
+        select: {
+          type: true,
+          setAsidePercent: true,
+          setAsideStaffRole: { select: { id: true, name: true, isSupervisor: true } },
+        },
+      },
       staffRoles: {
         select: { id: true, name: true, points: true, isSupervisor: true },
         orderBy: [{ points: "desc" }, { name: "asc" }],
@@ -57,6 +65,24 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
         points: r.points.toString(),
         isSupervisor: r.isSupervisor,
       })),
+      setAside: setAsideOf(venue.poolingRule),
     },
   };
+}
+
+type SavedRule = {
+  setAsidePercent?: number | null;
+  setAsideStaffRole?: { id: string; name: string; isSupervisor?: boolean } | null;
+} | null;
+
+/**
+ * The saved set-aside, or null when no role or percent is saved, or when its role is now a
+ * supervisor: then it no longer applies (readSetAside ignores it too), and approving the
+ * builder's draft clears it (#32 security review Low 3).
+ */
+function setAsideOf(rule: SavedRule): VenueSettingsData["setAside"] {
+  const role = rule?.setAsideStaffRole;
+  const percent = rule?.setAsidePercent;
+  if (!role || role.isSupervisor || percent === null || percent === undefined) return null;
+  return { staffRoleId: role.id, staffRoleName: role.name, percent };
 }

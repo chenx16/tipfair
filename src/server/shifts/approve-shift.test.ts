@@ -4,7 +4,7 @@ import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { approveShift } from "./approve-shift";
 import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { RosterMember } from "./shift-roster";
-import { computeShiftSplit, previewFingerprint } from "./shift-split";
+import { computeShiftSplit, previewFingerprint, splitShift } from "./shift-split";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   createShift: vi.fn(),
   loadPoolingRuleType: vi.fn(),
   lockVenue: vi.fn(),
+  readSetAside: vi.fn(),
 }));
 
 // The transaction client approve gets (#61 AC2): it locks the venue row, reads and saves.
@@ -25,6 +26,8 @@ vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 // Approve reads the roster and rule inside its transaction (#61 AC2).
 vi.mock("./shift-roster", () => ({ readShiftRoster: mocks.listShiftRoster }));
 vi.mock("../venues/pooling-rule", () => ({ readPoolingRuleType: mocks.loadPoolingRuleType }));
+// The venue's set-aside, read in the transaction (#32); none unless a test sets one.
+vi.mock("../venues/set-aside", () => ({ readSetAside: mocks.readSetAside }));
 vi.mock("../prisma", () => ({
   getPrisma: () => ({
     $transaction: (fn: (tx: typeof TX) => Promise<unknown>) => fn(TX),
@@ -36,6 +39,7 @@ const ROSTER: RosterMember[] = [
     membershipId: "m-sam",
     role: "STAFF",
     name: "Sam Server",
+    staffRoleId: "sr-server",
     staffRoleName: "Server",
     points: 1,
     supervisor: false,
@@ -44,6 +48,7 @@ const ROSTER: RosterMember[] = [
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
+    staffRoleId: "sr-busser",
     staffRoleName: "Busser",
     points: 0.5,
     supervisor: false,
@@ -120,6 +125,8 @@ beforeEach(() => {
   mocks.createShift.mockResolvedValue({ id: "shift-1" });
   mocks.loadPoolingRuleType.mockReset();
   mocks.loadPoolingRuleType.mockResolvedValue("HOURS_X_POINTS");
+  mocks.readSetAside.mockReset();
+  mocks.readSetAside.mockResolvedValue(null);
   mocks.lockVenue.mockReset();
   mocks.lockVenue.mockResolvedValue([{ id: "venue-a" }]);
   TX.$queryRaw = mocks.lockVenue;
@@ -137,8 +144,8 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
     expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith(TX, "venue-a");
     const { entries, shares } = mocks.createShift.mock.calls[0][0].data;
     expect(entries.create).toEqual([
-      { membershipId: "m-sam", hours: 6, points: 1 },
-      { membershipId: "m-ben", hours: 4, points: 1 },
+      { membershipId: "m-sam", hours: 6, points: 1, inSetAside: false },
+      { membershipId: "m-ben", hours: 4, points: 1, inSetAside: false },
     ]);
     expect(shares.create).toEqual([
       { membershipId: "m-sam", amountCents: 6000, leftoverCents: 0 },
@@ -212,14 +219,15 @@ describe("approveShift saves the shift (#24 AC3)", () => {
         date: new Date("2026-12-11T00:00:00.000Z"),
         totalCents: 10000,
         ruleType: "HOURS_X_POINTS",
+        setAsidePercent: null,
         status: "APPROVED",
         createdById: "u-mgr",
         approvedById: "u-mgr",
         approvedAt: expect.any(Date),
         entries: {
           create: [
-            { membershipId: "m-sam", hours: 6, points: 1 },
-            { membershipId: "m-ben", hours: 4, points: 0.5 },
+            { membershipId: "m-sam", hours: 6, points: 1, inSetAside: false },
+            { membershipId: "m-ben", hours: 4, points: 0.5, inSetAside: false },
           ],
         },
         shares: {
@@ -270,7 +278,12 @@ describe("approveShift saves the shift (#24 AC3)", () => {
 
     const { data } = mocks.createShift.mock.calls[0][0];
     expect(data.createdById).toBe("u-mgr");
-    expect(data.entries.create[0]).toEqual({ membershipId: "m-sam", hours: 6, points: 1 });
+    expect(data.entries.create[0]).toEqual({
+      membershipId: "m-sam",
+      hours: 6,
+      points: 1,
+      inSetAside: false,
+    });
     expect(data.shares.create[0]).toEqual({
       membershipId: "m-sam",
       amountCents: 7500,
@@ -402,6 +415,59 @@ describe("approveShift refuses a supervisor (#27)", () => {
     await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
       status: "error",
       message: TIP_POOL_EXCLUSION_MESSAGE,
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveShift with the venue's set-aside (#32)", () => {
+  const BUSSERS = { staffRoleId: "sr-busser", staffRoleName: "Busser", percent: 10 };
+
+  function setAsideFingerprint(total: string): string {
+    const { rows, setAside } = splitShift(
+      ROSTER,
+      {
+        totalCents: Math.round(Number(total) * 100),
+        entries: SAM_AND_BEN.map(({ membershipId, hours }) => ({
+          membershipId,
+          hours: Number(hours),
+        })),
+      },
+      "HOURS_X_POINTS",
+      BUSSERS,
+    );
+    return previewFingerprint(rows, setAside);
+  }
+
+  it("saves the set-aside percent and who was in it", async () => {
+    mocks.readSetAside.mockResolvedValue(BUSSERS);
+
+    const state = await approveShift(
+      { status: "idle" },
+      shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS_X_POINTS", setAsideFingerprint("100.00")),
+    );
+
+    expect(state).toEqual({ status: "approved", shiftId: "shift-1" });
+    expect(mocks.readSetAside).toHaveBeenCalledWith(TX, "venue-a");
+    const { data } = mocks.createShift.mock.calls[0][0];
+    expect(data.setAsidePercent).toBe(10);
+    expect(data.entries.create.map((e: { inSetAside: boolean }) => e.inSetAside)).toEqual([
+      false,
+      true,
+    ]);
+    expect(data.shares.create.map((s: { amountCents: number }) => s.amountCents)).toEqual([
+      9000, 1000,
+    ]);
+  });
+
+  it("refuses a preview made before the set-aside was saved, and saves nothing", async () => {
+    mocks.readSetAside.mockResolvedValue(BUSSERS);
+
+    const state = await approve("100.00"); // previewed without a set-aside
+
+    expect(state).toEqual({
+      status: "error",
+      message: "The split changed since your preview. Preview the shift again.",
     });
     expect(mocks.createShift).not.toHaveBeenCalled();
   });

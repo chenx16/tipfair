@@ -9,10 +9,25 @@ export function savedShift(overrides: Partial<SavedShift> = {}): SavedShift {
     date: "2026-12-11",
     totalCents: 10000,
     ruleType: "HOURS_X_POINTS",
+    setAsidePercent: null,
     version: "2026-12-11T20:00:00.000Z",
     entries: [
-      { membershipId: "m-sam", name: "Sam Server", hours: 6, points: 1, cents: 7500 },
-      { membershipId: "m-ben", name: "Ben Busser", hours: 4, points: 0.5, cents: 2500 },
+      {
+        membershipId: "m-sam",
+        name: "Sam Server",
+        hours: 6,
+        points: 1,
+        cents: 7500,
+        inSetAside: false,
+      },
+      {
+        membershipId: "m-ben",
+        name: "Ben Busser",
+        hours: 4,
+        points: 0.5,
+        cents: 2500,
+        inSetAside: false,
+      },
     ],
     ...overrides,
   };

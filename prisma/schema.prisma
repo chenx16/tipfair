@@ -158,37 +158,44 @@ model StaffRole {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  venue       Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue       Venue         @relation(fields: [venueId], references: [id], onDelete: Cascade)
   memberships Membership[]
   invites     Invite[]
+  setAsideIn  PoolingRule[]
 
   @@unique([venueId, name])
 }
 
 // How a venue weights its pool. One rule per venue; rule types are built out in S2-1.
 model PoolingRule {
-  id        String          @id @default(cuid())
-  venueId   String          @unique
-  type      PoolingRuleType @default(HOURS_X_POINTS)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  id                  String          @id @default(cuid())
+  venueId             String          @unique
+  type                PoolingRuleType @default(HOURS_X_POINTS)
+  /// One job role may keep a percentage (1–50) of each shift's tips, shared among its members (#32).
+  setAsideStaffRoleId String?
+  setAsidePercent     Int?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
 
-  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  venue             Venue      @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  setAsideStaffRole StaffRole? @relation(fields: [setAsideStaffRoleId], references: [id], onDelete: SetNull)
 }
 
 model Shift {
-  id           String           @id @default(cuid())
-  venueId      String
-  date         DateTime         @db.Date
-  totalCents   Int
+  id              String           @id @default(cuid())
+  venueId         String
+  date            DateTime         @db.Date
+  totalCents      Int
   /// The pooling rule that split this shift; null for shifts approved before #29.
-  ruleType     PoolingRuleType?
-  status       ShiftStatus      @default(DRAFT)
-  createdById  String
-  approvedById String?
-  approvedAt   DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  ruleType        PoolingRuleType?
+  /// The set-aside percent this shift was split with; null when none applied (#32).
+  setAsidePercent Int?
+  status          ShiftStatus      @default(DRAFT)
+  createdById     String
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   venue      Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
   createdBy  User         @relation("ShiftCreatedBy", fields: [createdById], references: [id])
@@ -207,6 +214,8 @@ model ShiftEntry {
   membershipId String
   hours        Decimal  @db.Decimal(5, 2)
   points       Decimal  @db.Decimal(4, 2)
+  /// This entry was in the set-aside group when the shift was split (#32).
+  inSetAside   Boolean  @default(false)
   createdAt    DateTime @default(now())
 
   shift      Shift      @relation(fields: [shiftId], references: [id], onDelete: Cascade)

@@ -18,18 +18,21 @@ const ROW = {
   date: new Date("2026-12-11T00:00:00.000Z"),
   totalCents: 10000,
   ruleType: "HOURS_X_POINTS",
+  setAsidePercent: 10,
   updatedAt: new Date("2026-12-11T20:00:00.000Z"),
   entries: [
     {
       membershipId: "m-sam",
       hours: new Decimal("6.00"),
       points: new Decimal("1.00"),
+      inSetAside: false,
       membership: { user: { name: "Sam Server", email: "sam@example.com" } },
     },
     {
       membershipId: "m-ben",
       hours: new Decimal("4.00"),
       points: new Decimal("0.50"),
+      inSetAside: true,
       membership: { user: { name: null, email: "ben@example.com" } },
     },
   ],
@@ -53,10 +56,25 @@ describe("readSavedShift (#31 AC1)", () => {
       date: "2026-12-11",
       totalCents: 10000,
       ruleType: "HOURS_X_POINTS",
+      setAsidePercent: 10,
       version: "2026-12-11T20:00:00.000Z",
       entries: [
-        { membershipId: "m-sam", name: "Sam Server", hours: 6, points: 1, cents: 7500 },
-        { membershipId: "m-ben", name: "ben@example.com", hours: 4, points: 0.5, cents: 2500 },
+        {
+          membershipId: "m-sam",
+          name: "Sam Server",
+          hours: 6,
+          points: 1,
+          cents: 7500,
+          inSetAside: false,
+        },
+        {
+          membershipId: "m-ben",
+          name: "ben@example.com",
+          hours: 4,
+          points: 0.5,
+          cents: 2500,
+          inSetAside: true,
+        },
       ],
     });
     expect(mocks.findFirst.mock.calls[0][0].where).toEqual({

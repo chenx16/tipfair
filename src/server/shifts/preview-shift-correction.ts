@@ -10,7 +10,7 @@ import { getPrisma } from "../prisma";
 import type { CorrectionPreviewState } from "./correction-state";
 import { readSavedShift } from "./saved-shift";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
-import { assertNotOwnShift, recalculateShift } from "./shift-correction";
+import { assertNotOwnShift, recalculateShiftSplit } from "./shift-correction";
 import { previewFingerprint, splitErrorMessage } from "./shift-split";
 
 /**
@@ -41,12 +41,12 @@ export async function previewShiftCorrection(
 
   try {
     assertNotOwnShift(saved, caller.id);
-    const rows = recalculateShift(saved, parsed.data);
+    const { rows, setAside } = recalculateShiftSplit(saved, parsed.data);
     return {
       status: "ok",
       values,
       totalCents: parsed.data.totalCents,
-      preview: previewFingerprint(rows),
+      preview: previewFingerprint(rows, setAside),
       version: saved.version,
       rows,
     };

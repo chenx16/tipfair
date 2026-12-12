@@ -18,7 +18,7 @@ The failing-test commit must come before the implementation commit in the PR his
 | Layer | Tool | Where | Command |
 |---|---|---|---|
 | Unit + integration | Vitest 5 + React Testing Library (jsdom) | colocated: `foo.ts` → `foo.test.ts` under `src/` | `npm test`, `npx vitest run <file>`, `npx vitest run -t "<name>"` |
-| Property-based | fast-check (inside Vitest) | `src/lib/split/split-tips.property.test.ts` | `npm test` |
+| Property-based | fast-check (inside Vitest) | `src/lib/split/split-tips.property.test.ts`, `set-aside.property.test.ts`, `src/lib/history/tip-history.property.test.ts` | `npm test` |
 | End-to-end | Playwright (Chromium) | `e2e/*.spec.ts` | `npm run test:e2e` |
 | Coverage | V8 via `@vitest/coverage-v8` over `src/**` (excludes `src/server/generated/`) | — | `npm run test:coverage` |
 

@@ -10,7 +10,6 @@ import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
 import { requireRole } from "../auth/require-role";
 import { ForbiddenError } from "../auth/role-guard";
 import { getPrisma } from "../prisma";
-import type { PreviewRow } from "../shift-preview-state";
 import { lockVenueRow } from "../venues/venue-lock";
 import type { CorrectionSaveState } from "./correction-state";
 import { readSavedShift } from "./saved-shift";
@@ -18,10 +17,10 @@ import { accessErrorMessage, isShiftManagerRole, SHIFT_MANAGER_ROLES } from "./s
 import {
   assertNotOwnShift,
   correctedSnapshot,
-  recalculateShift,
+  recalculateShiftSplit,
   savedSnapshot,
 } from "./shift-correction";
-import { previewFingerprint, splitErrorMessage } from "./shift-split";
+import { previewFingerprint, splitErrorMessage, type ShiftSplit } from "./shift-split";
 
 /** Sent back by the form from the preview; only compared, never saved. */
 const previewedSchema = z.object({
@@ -85,15 +84,16 @@ export async function saveShiftCorrection(
       };
     }
 
-    let rows: PreviewRow[];
+    let split: ShiftSplit;
     try {
       // Nobody corrects a shift they worked on, e.g. a member promoted to MANAGER since.
       assertNotOwnShift(saved, caller.id);
-      rows = recalculateShift(saved, correction);
+      split = recalculateShiftSplit(saved, correction);
     } catch (error) {
       return { status: "error", message: splitErrorMessage(error) };
     }
-    if (previewFingerprint(rows) !== previewed.data.preview) {
+    const { rows } = split;
+    if (previewFingerprint(rows, split.setAside) !== previewed.data.preview) {
       return {
         status: "error",
         message: "The split changed since your preview. Preview the correction again.",
@@ -101,7 +101,7 @@ export async function saveShiftCorrection(
     }
 
     const before = savedSnapshot(saved);
-    const after = correctedSnapshot(correction.totalCents, rows);
+    const after = correctedSnapshot(correction.totalCents, rows, split.setAside);
     if (JSON.stringify(before) === JSON.stringify(after)) {
       return { status: "error", message: "Nothing changed: edit the total or hours first." };
     }

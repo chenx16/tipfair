@@ -79,6 +79,20 @@ describe("prisma schema models (AC1)", () => {
     expect(blockBody("model", "StaffRole")).toMatch(/isSupervisor\s+Boolean\s+@default\(false\)/);
   });
 
+  it("PoolingRule can set aside a percentage for one job role (#32)", () => {
+    const body = blockBody("model", "PoolingRule");
+    expect(body).toMatch(/setAsideStaffRoleId\s+String\?/);
+    expect(body).toMatch(/setAsidePercent\s+Int\?/);
+    expect(body).toMatch(
+      /setAsideStaffRole\s+StaffRole\?\s+@relation\(fields: \[setAsideStaffRoleId\], references: \[id\], onDelete: SetNull\)/,
+    );
+  });
+
+  it("Shift records its set-aside percent and each entry whether it was in the set-aside (#32)", () => {
+    expect(blockBody("model", "Shift")).toMatch(/setAsidePercent\s+Int\?/);
+    expect(blockBody("model", "ShiftEntry")).toMatch(/inSetAside\s+Boolean\s+@default\(false\)/);
+  });
+
   it("Shift records which pooling rule split it; null for shifts approved before #29", () => {
     expect(fieldType("Shift", "ruleType")).toBe("PoolingRuleType");
     expect(blockBody("model", "Shift")).toMatch(/ruleType\s+PoolingRuleType\?/);

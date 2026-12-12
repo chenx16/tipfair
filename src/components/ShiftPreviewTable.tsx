@@ -1,16 +1,19 @@
 import { formatCents } from "@/lib/money/money";
 import { LEFTOVER_CENT_RULE } from "@/lib/split/leftover-rule";
 import type { PreviewRow } from "@/server/shift-preview-state";
+import type { AppliedSetAside } from "@/server/shifts/shift-split";
 
 interface ShiftPreviewTableProps {
   rows: PreviewRow[];
+  /** The venue's set-aside, when it applied to this split (#32). */
+  setAside?: AppliedSetAside | null;
 }
 
 /**
  * Preview of each staff member's share; the footer total is the sum of displayed shares.
  * Rows that got a leftover cent are marked "+1¢", with a note explaining the rule.
  */
-export function ShiftPreviewTable({ rows }: ShiftPreviewTableProps): React.JSX.Element {
+export function ShiftPreviewTable({ rows, setAside }: ShiftPreviewTableProps): React.JSX.Element {
   const sumCents = rows.reduce((acc, row) => acc + row.cents, 0);
   const leftoverCents = rows.reduce((acc, row) => acc + row.leftoverCents, 0);
 
@@ -63,6 +66,12 @@ export function ShiftPreviewTable({ rows }: ShiftPreviewTableProps): React.JSX.E
           </tr>
         </tfoot>
       </table>
+      {setAside && (
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+          {setAside.staffRoleName} keeps {setAside.percent}% of the tips (
+          {formatCents(setAside.cents)}), shared among {setAside.staffRoleName} staff by the rule.
+        </p>
+      )}
       {leftoverCents > 0 && (
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
           Rounding down left {leftoverCents}¢. {LEFTOVER_CENT_RULE}

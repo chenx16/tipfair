@@ -10,7 +10,8 @@ import type { PreviewState } from "./shift-preview-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shifts/shift-access";
 import { loadPoolingRuleType } from "./venues/pooling-rule";
 import { listShiftRoster } from "./shifts/shift-roster";
-import { computeShiftSplit, previewFingerprint, splitErrorMessage } from "./shifts/shift-split";
+import { previewFingerprint, splitErrorMessage, splitShift } from "./shifts/shift-split";
+import { loadSetAside } from "./venues/set-aside";
 
 /**
  * Previews a shift's split for the manager. Persists nothing.
@@ -34,19 +35,21 @@ export async function previewShiftSplit(
     return { status: "invalid", values, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const [roster, rule] = await Promise.all([
+  const [roster, rule, venueSetAside] = await Promise.all([
     listShiftRoster(venueId),
     loadPoolingRuleType(venueId),
+    loadSetAside(venueId),
   ]);
   try {
-    const rows = computeShiftSplit(roster, parsed.data, rule);
+    const { rows, setAside } = splitShift(roster, parsed.data, rule, venueSetAside);
     return {
       status: "ok",
       values,
       totalCents: parsed.data.totalCents,
       ruleType: rule,
-      preview: previewFingerprint(rows),
+      preview: previewFingerprint(rows, setAside),
       rows,
+      ...(setAside && { setAside }),
     };
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };

@@ -147,7 +147,7 @@ export function ShiftPreviewForm({
 
       {state.status === "ok" && (
         <>
-          <ShiftPreviewTable rows={state.rows} />
+          <ShiftPreviewTable rows={state.rows} setAside={state.setAside} />
           <RoleTotalsTable totals={totalsByRole(state.rows)} />
           {/* A new preview gets a fresh Approve form (keyed), so old results never linger. */}
           <ApproveShiftForm

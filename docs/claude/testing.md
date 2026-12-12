@@ -37,8 +37,19 @@ Vitest only picks up `src/**/*.test.{ts,tsx}`; Playwright specs in `e2e/` are ou
 
 ## Coverage
 
-- Target **70%+ lines**. CI publishes a coverage summary on every run.
-- The threshold is not enforced yet: S2-8 (#33) adds it to `vitest.config.ts` so CI fails below 70%.
+- **70%+ lines is enforced:** `vitest.config.ts` sets `coverage.thresholds.lines: 70`, so
+  `npm run test:coverage` (CI stage 3) fails below it (`src/vitest-config.test.ts` guards the setting).
+  Lines were 90.09% when it was set (`docs/evidence/s2-8-coverage.md`); raise it as coverage grows.
+- CI publishes a coverage summary on every run. App Router pages are covered by the Playwright e2e
+  suite, not by unit tests.
+
+## Mutation testing (Stryker)
+
+- `npm run test:mutation` runs Stryker (`stryker.config.json`) on the split engine (`src/lib/split/`)
+  with the Vitest runner. It is slow, so it is not part of CI: run it when you change the engine.
+- Reports go to `reports/mutation/` (git-ignored). The S2-8 run is summarised in
+  `docs/evidence/s2-8-mutation.md`. A surviving mutant means no test notices that change: add a test
+  or explain why the mutant is equivalent.
 
 ## Where tests run
 

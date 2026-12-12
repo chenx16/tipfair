@@ -31,5 +31,11 @@ pointing at the (absent) local container, so DB access fails closed. Low 1 — a
 if this session's `/deploy` started it. Low 2 — Step 7 repeats the `migrate status` host check before creating
 a session.
 
+PR #56 review (claude[bot]): never reuse a server already on port 3000 (a leftover log proved nothing about
+its database); check an existing container's port binding is `127.0.0.1:55432` before using it; ignore the
+non-zero exit of `migrate status` on a new database and decide on the `Datasource` line only; a Linux note for
+starting Docker; start the dev server with `-H 127.0.0.1` (`next dev` defaults to `0.0.0.0`), which also
+closes the security review's open Low.
+
 Includes the same "When to run" rule as `/add-feature` and `/create-pr` v2.1+: the skill runs only when the
 user asked for it directly in this session.

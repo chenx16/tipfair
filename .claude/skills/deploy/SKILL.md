@@ -53,13 +53,13 @@ production: never do that.
    `nvm install` (it downloads Node from nodejs.org); if they decline, continue on the current version and note
    it in the report.
 3. **Port 3000:** `lsof -iTCP:3000 -sTCP:LISTEN`. If something listens, check whether it is already TipFair
-   (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/privacy` returns 200). Offer to reuse it
-   (skip Step 4) only if this session started it with `/deploy` (its `<scratchpad>/tipfair-dev.log` exists);
-   any other TipFair server may be using `.env`'s database, so recommend stopping it (Step 8.1) and starting
-   fresh. If the user still reuses it, say in the report that its database was not checked. If it is something
-   else, stop and ask.
+   (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/privacy` returns 200). Never reuse it: the
+   skill cannot tell which database a running server uses (a leftover log proves nothing), and it may be on
+   `.env`'s database. Ask to stop it with Step 8.1 (which checks it is this checkout's `next dev`), then start
+   fresh in Step 4. If the user declines, or it is something else, stop.
 4. **Docker:** `docker info --format '{{.ServerVersion}}'`. If the daemon is not running, ask the user whether
-   to start Docker Desktop (`open -a Docker`), then wait with a bounded loop (at most ~90 s), e.g.
+   to start Docker Desktop (`open -a Docker` on macOS; on Linux ask the user to start the Docker service, e.g.
+   `sudo systemctl start docker`, themselves), then wait with a bounded loop (at most ~90 s), e.g.
    `for i in $(seq 1 45); do docker info >/dev/null 2>&1 && break; sleep 2; done`. If Docker is not installed
    or the user declines, say that only signed-out pages (`/`, `/privacy`, `/terms`) will work without a
    database, and ask whether to continue that way. Then skip Step 2 and Step 7, but still start the dev server
@@ -76,11 +76,17 @@ Never read, print or source `.env*` files at any step.
    - Not there → `docker run -d --name tipfair-local-db -e POSTGRES_DB=tipfair_local -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:55432:5432 postgres:17-alpine`
      (bound to `127.0.0.1` only; the image is pulled from Docker Hub on first use — say so).
    - Exited → `docker start tipfair-local-db`.
+   - Existing container (running or started) → `docker port tipfair-local-db 5432` must print only
+     `127.0.0.1:55432`. Anything else (e.g. `0.0.0.0:55432`, which exposes a trust-auth database to the LAN)
+     → ask the user whether to recreate it (`docker rm -f tipfair-local-db`, which deletes its local demo data,
+     then the `docker run` above); if they decline, stop.
 2. Wait until it accepts connections (bounded):
    `for i in $(seq 1 30); do docker exec tipfair-local-db pg_isready -U postgres -q && break; sleep 1; done`
 3. Check the target first, read-only: `<prefix> npx prisma migrate status`. Prisma prints
    `Datasource "db": PostgreSQL database "tipfair_local", schema "public" at "localhost:55432"`. If it names
-   any other host or database, stop: the prefix did not take effect and Prisma fell back to `.env`.
+   any other host or database, stop: the prefix did not take effect and Prisma fell back to `.env`. Ignore the
+   exit code: `migrate status` exits non-zero while migrations are pending, which is normal for a new database.
+   Only the `Datasource` line decides.
 4. Apply migrations and the demo seed with the inline prefix (both are idempotent):
    - `<prefix> npx prisma migrate deploy`
    - `<prefix> npx prisma db seed`
@@ -97,10 +103,11 @@ Never read, print or source `.env*` files at any step.
 Run it with the Bash tool's `run_in_background: true` (not `&`), so it keeps running after this turn:
 
 ```bash
-DATABASE_URL=postgresql://postgres@localhost:55432/tipfair_local DIRECT_URL=postgresql://postgres@localhost:55432/tipfair_local AUTH_SECRET="$(openssl rand -base64 32)" AUTH_TRUST_HOST=true npm run dev > <scratchpad>/tipfair-dev.log 2>&1
+DATABASE_URL=postgresql://postgres@localhost:55432/tipfair_local DIRECT_URL=postgresql://postgres@localhost:55432/tipfair_local AUTH_SECRET="$(openssl rand -base64 32)" AUTH_TRUST_HOST=true npm run dev -- -H 127.0.0.1 > <scratchpad>/tipfair-dev.log 2>&1
 ```
 
-`AUTH_SECRET` is generated per run inside the command and never printed. Google sign-in keys still come from
+`-H 127.0.0.1` keeps the server off the local network (`next dev` listens on `0.0.0.0` by default), which
+matters because Step 7 puts a working session token on it. `AUTH_SECRET` is generated per run inside the command and never printed. Google sign-in keys still come from
 `.env` if it has them (Next loads it); the skill does not need or check them. Then wait for the server with a
 bounded loop (at most ~60 s):
 `for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:3000/privacy && break; sleep 2; done`.

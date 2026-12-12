@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-7 set-aside and rule builder). Keep this file current when
+Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-8 coverage threshold and mutation testing). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -27,6 +27,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S2-5 Staff tip history by week and month: "Tip history" on `/dashboard` with a Weekly/Monthly toggle (`TipHistory`), last 12 weeks (Monday start) or months up to today (UTC), one total across venues, empty periods $0.00; pure `periodTotals` (boundary + fast-check tests), `listMyTipHistory`; no migration | [#30](https://github.com/chenx16/tipfair/issues/30) | see #30 |
 | S2-6 Correct an approved shift with an audit log: `/venues/[venueId]/shifts` (approved shifts, OWNER/MANAGER) and `.../shifts/[shiftId]/correct` (edit total or hours, preview, save with a reason; recalculated under the shift's own rule and saved points), `shift.corrected` `AuditLog` rows in the same transaction, read-only `/venues/[venueId]/audit` for OWNER/MANAGER (404 for STAFF), append-only guard test; nobody corrects a shift they worked on; no migration | [#31](https://github.com/chenx16/tipfair/issues/31) | see #31 |
 | S2-7 Rule builder with templates, sentence blocks and live preview: set-aside in the split engine (`splitWithSetAside`, fast-check properties; `rule_set_aside` migration: `PoolingRule.setAside*`, `Shift.setAsidePercent`, `ShiftEntry.inSetAside`) used by preview, approve, corrections and the staff breakdown; settings page shows it; OWNER-only `/venues/[venueId]/settings/builder` with 4 templates, role-ratio and set-aside sentences, a $400.00 sample preview, saved only on Approve (`approveRuleDraft`, audited) | [#32](https://github.com/chenx16/tipfair/issues/32) | see #32 |
+| S2-8 Coverage: 90.09% lines; `vitest.config.ts` enforces 70% lines so CI fails below it (guard test `src/vitest-config.test.ts`); Stryker mutation testing of `src/lib/split/` (`npm run test:mutation`, not in CI; dev deps `@stryker-mutator/core` + `vitest-runner`), reports in `docs/evidence/` | [#33](https://github.com/chenx16/tipfair/issues/33) | see #33 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
@@ -46,7 +47,7 @@ worktrees, Definition of Done); post standups in [`sprints/standups/sprint-2.md`
 
 Shared:
 
-- S2-8 Raise test coverage to 70%+ — [#33](https://github.com/chenx16/tipfair/issues/33)
+- S2-8 Raise test coverage to 70%+ — [#33](https://github.com/chenx16/tipfair/issues/33) (done; see Done)
 - S2-9 Final deliverables (README, blog, video, reflections, showcase) — [#34](https://github.com/chenx16/tipfair/issues/34)
 
 ## Known follow-ups
@@ -122,6 +123,11 @@ Shared:
   refuses a stale draft via `settingsVersion`); Low 1 (two-person set-aside groups can infer each
   other's share) is documented in `docs/claude/security.md`. Marking a role supervisor does not yet
   clear its set-aside automatically.
+
+- S2-8 follow-ups (from the Stryker run, `docs/evidence/s2-8-mutation.md`): add a split test with 3+
+  entries tied on remainder in reverse id order (the `compareIds` `true`/`false` mutants survive);
+  remove the dead `padEnd` branch in `formatWeight` (`share-weight.ts`). Stryker's bundled `minimatch`
+  has 3 moderate advisories with no fix (dev-only, not run in CI).
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

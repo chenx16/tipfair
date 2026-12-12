@@ -25,7 +25,8 @@ npm run lint           # ESLint (flat config, eslint-config-next core-web-vitals
 npm run typecheck      # next typegen (route types) + tsc --noEmit
 npm test               # Vitest, single run
 npm run test:watch     # Vitest watch mode
-npm run test:coverage  # V8 coverage over src/**
+npm run test:coverage  # V8 coverage over src/** (fails below 70% lines)
+npm run test:mutation  # Stryker mutation testing of src/lib/split (slow; not in CI)
 
 npx vitest run src/path/to/file.test.tsx   # run one test file
 npx vitest run -t "test name"              # run tests matching a name
@@ -48,7 +49,8 @@ Installed now:
   `@prisma/adapter-pg` driver adapter, CLI config in `prisma.config.ts`). The app uses the pooled
   `DATABASE_URL`; migrations use `DIRECT_URL`. Seed: `npx prisma db seed`.
 - Vitest 5 + React Testing Library (jsdom) for unit and integration tests; **fast-check** (dev) for
-  property-based tests of the split engine (`src/lib/split/split-tips.property.test.ts`)
+  property-based tests of the split engine (`src/lib/split/split-tips.property.test.ts`); **Stryker**
+  (dev, `@stryker-mutator/core` + `vitest-runner`) for mutation testing of `src/lib/split/`
 - Playwright for end-to-end tests (`playwright.config.ts`, Chromium only)
 - Vercel hosting: https://tipfair-brown.vercel.app. Deploys run from GitHub Actions, not the Vercel Git
   integration: a preview deploy per PR, production on merge to `main` after `prisma migrate deploy`.

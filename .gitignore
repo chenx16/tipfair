@@ -46,3 +46,7 @@ next-env.d.ts
 
 # prisma generated client
 /src/server/generated/
+
+# Stryker mutation testing (npm run test:mutation, #33)
+/reports/
+.stryker-tmp/

@@ -15,6 +15,8 @@ export default defineConfig({
       exclude: ["src/server/generated/**"],
       // json-summary feeds the coverage table in the CI job summary.
       reporter: ["text", "html", "json-summary"],
+      // CI fails below this (#33). Lines were 90% when it was set; raise it as coverage grows.
+      thresholds: { lines: 70 },
     },
   },
   resolve: {

@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 function renderBuilder(roles = ROLES): void {
-  render(<RuleBuilder venueId="venue-a" roles={roles} current={CURRENT} />);
+  render(<RuleBuilder venueId="venue-a" roles={roles} current={CURRENT} version="v-1" />);
 }
 
 function previewCell(name: string): string {
@@ -132,6 +132,7 @@ describe("RuleBuilder saves nothing until Approve (#32 AC4)", () => {
       "points.sr-lead": "1",
       setAsideRoleId: "sr-busser",
       setAsidePercent: "10",
+      version: "v-1",
     });
   });
 

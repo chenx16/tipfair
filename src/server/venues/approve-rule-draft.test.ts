@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
+import { settingsVersion, type SavedSettings } from "@/lib/rules/settings-version";
 import { approveRuleDraft } from "./approve-rule-draft";
 
 const mocks = vi.hoisted(() => ({
@@ -30,6 +31,13 @@ const ROLES = [
   { id: "sr-lead", name: "Shift lead", points: new Decimal("1.00"), isSupervisor: true },
 ];
 
+/** The saved settings the mocks return by default (rule, no set-aside, the ROLES points). */
+const SAVED: SavedSettings = {
+  type: "HOURS_X_POINTS",
+  setAside: null,
+  roles: ROLES.map((role) => ({ id: role.id, points: role.points.toNumber() })),
+};
+
 function draftForm(fields: Record<string, string> = {}): FormData {
   const data = new FormData();
   const all = {
@@ -40,6 +48,8 @@ function draftForm(fields: Record<string, string> = {}): FormData {
     "points.sr-lead": "1",
     setAsideRoleId: "",
     setAsidePercent: "",
+    // The builder sends back the version of the settings it started from (Low 4).
+    version: settingsVersion(SAVED),
     ...fields,
   };
   for (const [key, value] of Object.entries(all)) data.set(key, value);
@@ -160,7 +170,13 @@ describe("approveRuleDraft saves the draft (#32 AC4)", () => {
       setAsidePercent: 10,
     });
 
-    await approveRuleDraft("venue-a", { status: "idle" }, draftForm());
+    await approveRuleDraft(
+      "venue-a",
+      { status: "idle" },
+      draftForm({
+        version: settingsVersion({ ...SAVED, setAside: { staffRoleId: "sr-bar", percent: 10 } }),
+      }),
+    );
 
     expect(TX.poolingRule.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -201,6 +217,56 @@ describe("approveRuleDraft saves the draft (#32 AC4)", () => {
 
     expect(state).toMatchObject({ status: "invalid" });
     expect(mocks.lockVenueRow).not.toHaveBeenCalled();
+    nothingWritten();
+  });
+});
+
+describe("approveRuleDraft refuses a stale draft (#32 security review Low 4)", () => {
+  it("refuses when a role's points changed since the builder opened, and writes nothing", async () => {
+    TX.staffRole.findMany.mockResolvedValue([
+      { ...ROLES[0], points: new Decimal("1.50") },
+      ...ROLES.slice(1),
+    ]);
+
+    const state = await approveRuleDraft(
+      "venue-a",
+      { status: "idle" },
+      draftForm({ "points.sr-busser": "0.75" }),
+    );
+
+    expect(state).toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError:
+        "The rule or job roles changed since you opened the builder. Reload it and try again.",
+    });
+    nothingWritten();
+  });
+
+  it("refuses when the rule changed since the builder opened, and writes nothing", async () => {
+    TX.poolingRule.findUnique.mockResolvedValue({
+      type: "POINTS",
+      setAsideStaffRoleId: null,
+      setAsidePercent: null,
+    });
+
+    const state = await approveRuleDraft(
+      "venue-a",
+      { status: "idle" },
+      draftForm({ type: "HOURS" }),
+    );
+
+    expect(state).toMatchObject({
+      status: "invalid",
+      formError: expect.stringMatching(/changed since/),
+    });
+    nothingWritten();
+  });
+
+  it("refuses a draft without a version", async () => {
+    const state = await approveRuleDraft("venue-a", { status: "idle" }, draftForm({ version: "" }));
+
+    expect(state).toMatchObject({ status: "invalid" });
     nothingWritten();
   });
 });

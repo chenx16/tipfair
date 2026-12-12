@@ -24,6 +24,8 @@ interface RuleBuilderProps {
   roles: BuilderRole[];
   /** The venue's saved settings: the builder starts from them. */
   current: RuleDraft;
+  /** settingsVersion of `current`; approve refuses if the settings changed since (Low 4). */
+  version: string;
 }
 
 type KeyedBlock = RuleBlock & { key: number };

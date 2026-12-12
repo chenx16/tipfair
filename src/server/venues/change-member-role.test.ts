@@ -19,7 +19,7 @@ vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("../prisma", () => {
   const tx = {
     $queryRaw: mocks.lockVenue,
-    membership: { update: mocks.membershipUpdate },
+    membership: { findFirst: mocks.membershipFindFirst, update: mocks.membershipUpdate },
     auditLog: { create: mocks.auditLogCreate },
   };
   return {
@@ -193,6 +193,16 @@ describe("changeMemberRole serialises with shift approval (#61 AC2)", () => {
     expect(params).toEqual(["venue-a"]);
     expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.membershipUpdate.mock.invocationCallOrder[0],
+    );
+  });
+});
+
+describe("changeMemberRole reads the member under the lock (#62 security review Low 3)", () => {
+  it("reads the member's current role after locking the venue row", async () => {
+    await change("m-sam", { role: "MANAGER", staffRoleId: "" });
+
+    expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.membershipFindFirst.mock.invocationCallOrder[0],
     );
   });
 });

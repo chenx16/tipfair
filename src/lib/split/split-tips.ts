@@ -106,8 +106,11 @@ function toHundredths(value: number): bigint | null {
   return BigInt(rounded);
 }
 
-/** Weight of an entry = hours × points, exact, in hundredths × hundredths. Input is validated. */
-function weightOf(entry: SplitEntry): bigint {
+/**
+ * Weight of an entry = hours × points, exact, in hundredths × hundredths (6h × 0.5 → 30000).
+ * Expects validated input (at most 2 decimals); anything else counts as 0.
+ */
+export function weightOf(entry: Pick<SplitEntry, "hours" | "points">): bigint {
   return (toHundredths(entry.hours) ?? BigInt(0)) * (toHundredths(entry.points) ?? BigInt(0));
 }
 

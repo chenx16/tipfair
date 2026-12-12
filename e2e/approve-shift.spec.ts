@@ -79,6 +79,16 @@ test.describe("with a seeded database", () => {
         .filter({ hasText: "Demo Café" })
         .filter({ hasText: dollars(samCents) }),
     ).toHaveCount(1);
+
+    // The breakdown (#29): total tips, hours, points, weight / total weight (6 of 8), share.
+    const breakdown = shares
+      .getByRole("row", { name: /^Breakdown of your .* share at Demo Café$/ })
+      .filter({ hasText: `Your share${dollars(samCents)} of ${dollars(totalCents)}` });
+    await expect(breakdown).toHaveCount(1);
+    await breakdown.getByText("Breakdown", { exact: true }).click();
+    await expect(breakdown).toContainText(
+      `Total tips${dollars(totalCents)}Your hours6Your points1Your weight / total weight6.00 / 8.00`,
+    );
     await staffContext.close();
   });
 

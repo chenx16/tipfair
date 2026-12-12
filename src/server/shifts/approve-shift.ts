@@ -86,6 +86,7 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
         venueId: caller.venueId,
         date: new Date(`${submitted.date}T00:00:00.000Z`),
         totalCents: submitted.totalCents,
+        ruleType: rule,
         status: "APPROVED",
         createdById: caller.userId,
         approvedById: caller.userId,

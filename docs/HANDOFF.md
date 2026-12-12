@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-3 leftover cents). Keep this file current when
+Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-4 staff breakdown). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -23,6 +23,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Approve integrity: approve refuses a split that changed since the preview (fingerprint), reads roster + rule and saves in one transaction under the venue lock (`changeMemberRole` takes it too), roster rows carry the real role to the engine; PR #62 security review Lows fixed (approve re-checks the caller's role under the lock, role changes read the member under the lock, guard test for transaction-client helpers); split engine uses exact integer weights (BigInt, hours/points at most 2 decimals) | [#61](https://github.com/chenx16/tipfair/issues/61) | see #61 |
 | S2-2 Block pooling rules that pay managers or supervisors: job roles can be marked supervisor (`StaffRole.isSupervisor`, `staff_role_supervisor` migration, audited); `isPoolEligible` keeps MANAGER/OWNER/supervisors out of the shift roster, preview and approve with a tip-pool message; a MANAGER with a job role is rejected on role change and invite; forms hide the job-role select for MANAGER | [#27](https://github.com/chenx16/tipfair/issues/27) | see #27 |
 | S2-3 Show the leftover-cent rule: `splitTipsDetailed` marks who got a leftover cent; preview table shows "+1¢" and a rule note; approve saves `ShiftShare.leftoverCents` (`share_leftover_cents` migration); "Your shares" shows "+1¢ leftover" with the rule; fast-check property tests (sum, floor + leftover, order, determinism); `fast-check` dev dependency | [#28](https://github.com/chenx16/tipfair/issues/28) | see #28 |
+| S2-4 Staff view of their share and breakdown: approve saves `Shift.ruleType` (`shift_rule_type` migration, nullable); each row of "Your shares" opens a breakdown (total tips, hours, points, weight / total weight, share) via pure `shareWeights`; only the total weight leaves the server | [#29](https://github.com/chenx16/tipfair/issues/29) | see #29 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
@@ -87,15 +88,13 @@ Shared:
   `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
   duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
 
-- S2-1 follow-ups: `Shift` does not record which rule type split it. `ShiftEntry` keeps the hours and
-  the points the rule used (1 under HOURS), but under POINTS the weight is points only, so the staff
-  breakdown (S2-4, #29) cannot rebuild weight / total weight from hours × points: add a `ruleType`
-  column to `Shift` (migration) there. Job roles cannot be deleted yet. `DEFAULT_POOLING_RULE`
+- S2-1 follow-ups: `Shift.ruleType` now records the rule (#29); shifts approved before it have none,
+  so their breakdown says the weight was not recorded (no backfill). Job roles cannot be deleted yet. `DEFAULT_POOLING_RULE`
   (`src/lib/split/pooling-rule.ts`) duplicates `DEFAULT_POOLING_RULE_TYPE` (`default-venue-setup.ts`).
   PR #54 security review: fixed the Medium's stale-preview part (approve refuses if the rule changed
   since the preview), Low 1 (refused settings callers get a message, not an error page) and Low 3
-  (venue row lock + read inside the transaction). Still open: the Medium's storage part (the
-  `ruleType` column above) and Low 2 (validate the bound `staffRoleId` with a Zod schema; do it
+  (venue row lock + read inside the transaction). The Medium's storage part is done in #29
+  (`Shift.ruleType`). Still open: Low 2 (validate the bound `staffRoleId` with a Zod schema; do it
   together with S1-7 Low #2).
 
 - S2-3 follow-ups: shares approved before the `share_leftover_cents` migration show 0 leftover cents

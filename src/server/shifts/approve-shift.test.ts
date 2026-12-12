@@ -145,6 +145,14 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
       { membershipId: "m-ben", amountCents: 4000, leftoverCents: 0 },
     ]);
   });
+
+  it("records on the shift which rule split it (#29 AC2)", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
+
+    await approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS"));
+
+    expect(mocks.createShift.mock.calls[0][0].data.ruleType).toBe("HOURS");
+  });
 });
 
 describe("approveShift access (#24 AC5)", () => {
@@ -203,6 +211,7 @@ describe("approveShift saves the shift (#24 AC3)", () => {
         venueId: "venue-a",
         date: new Date("2026-12-11T00:00:00.000Z"),
         totalCents: 10000,
+        ruleType: "HOURS_X_POINTS",
         status: "APPROVED",
         createdById: "u-mgr",
         approvedById: "u-mgr",

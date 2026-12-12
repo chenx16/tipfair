@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertNotOwnShift,
   CorrectionMembersError,
   correctedSnapshot,
   NoRuleRecordedError,
+  OwnShiftError,
   recalculateShift,
   savedSnapshot,
   type SavedShift,
@@ -139,5 +141,15 @@ describe("audit snapshots (#31 AC2)", () => {
         { membershipId: "m-ben", hours: 6, cents: 3000 },
       ],
     });
+  });
+});
+
+describe("assertNotOwnShift (#31 security review Low 1)", () => {
+  it("refuses a caller who has an entry on the shift (e.g. promoted to MANAGER since)", () => {
+    expect(() => assertNotOwnShift(saved(), "m-ben")).toThrow(OwnShiftError);
+  });
+
+  it("allows a caller who did not work the shift", () => {
+    expect(() => assertNotOwnShift(saved(), "m-mgr")).not.toThrow();
   });
 });

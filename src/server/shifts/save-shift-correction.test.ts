@@ -220,3 +220,23 @@ describe("saveShiftCorrection writes an audit row (#31 AC2)", () => {
     });
   });
 });
+
+describe("saveShiftCorrection refuses the caller's own shift (#31 security review Low 1)", () => {
+  it("refuses a manager who worked the shift (promoted since), and saves nothing", async () => {
+    mocks.requireRole.mockResolvedValue({
+      id: "m-ben",
+      venueId: "venue-a",
+      userId: "u-ben",
+      role: "MANAGER",
+    });
+    TX.membership.findUnique.mockResolvedValue({ id: "m-ben", role: "MANAGER" });
+
+    const state = await saveShiftCorrection({ status: "idle" }, previewedForm());
+
+    expect(state).toEqual({
+      status: "error",
+      message: "You worked this shift, so another manager or the owner must correct it.",
+    });
+    nothingSaved();
+  });
+});

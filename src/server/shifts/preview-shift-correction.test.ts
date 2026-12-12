@@ -88,3 +88,21 @@ describe("previewShiftCorrection (#31 AC1)", () => {
     });
   });
 });
+
+describe("previewShiftCorrection refuses the caller's own shift (#31 security review Low 1)", () => {
+  it("refuses a manager who worked the shift (promoted since)", async () => {
+    mocks.requireRole.mockResolvedValue({
+      id: "m-ben",
+      venueId: "venue-a",
+      userId: "u-ben",
+      role: "MANAGER",
+    });
+
+    const state = await previewShiftCorrection({ status: "idle" }, correctionForm());
+
+    expect(state).toMatchObject({
+      status: "invalid",
+      formError: "You worked this shift, so another manager or the owner must correct it.",
+    });
+  });
+});

@@ -49,6 +49,20 @@ export class CorrectionMembersError extends ShiftSplitError {
   }
 }
 
+/** The caller worked this shift: someone else must correct it (security review Low 1, #31). */
+export class OwnShiftError extends ShiftSplitError {
+  constructor() {
+    super("You worked this shift, so another manager or the owner must correct it.");
+    this.name = "OwnShiftError";
+  }
+}
+
+/** Throws OwnShiftError if `callerMembershipId` has an entry on the shift. */
+export function assertNotOwnShift(saved: SavedShift, callerMembershipId: string): void {
+  void saved;
+  void callerMembershipId;
+}
+
 /**
  * Recalculates an approved shift with a corrected total and hours, under the shift's own rule
  * and the points saved in its entries (never the venue's current rule or job-role points).

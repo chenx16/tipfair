@@ -1,5 +1,5 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
-import { splitTips } from "@/lib/split/split-tips";
+import { splitTipsDetailed } from "@/lib/split/split-tips";
 import { isPoolEligible, TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
@@ -76,7 +76,7 @@ export function computeShiftSplit(
   const totalWeight = picked.reduce((acc, { ruled }) => acc + ruled.hours * ruled.points, 0);
   if (input.totalCents > 0 && totalWeight === 0) throw new NoWeightError();
 
-  const shares = splitTips({
+  const shares = splitTipsDetailed({
     totalCents: input.totalCents,
     entries: picked.map(({ ruled }) => ruled),
   });
@@ -88,6 +88,7 @@ export function computeShiftSplit(
     hours,
     points: ruled.points,
     cents: shares[i].cents,
+    leftoverCents: shares[i].leftoverCents,
   }));
 }
 

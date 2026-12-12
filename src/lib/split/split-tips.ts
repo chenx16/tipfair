@@ -33,21 +33,7 @@ export interface Share {
  * BigInt, so ties and remainders never depend on floating-point rounding (#61).
  */
 export function splitTips(input: SplitInput): Share[] {
-  validateInput(input);
-
-  const { totalCents, entries } = input;
-  if (totalCents === 0) {
-    return entries.map((entry) => ({ staffId: entry.staffId, cents: 0 }));
-  }
-
-  const total = BigInt(totalCents);
-  const weights = entries.map(weightOf);
-  const totalWeight = sumBig(weights);
-  const base = weights.map((weight) => (total * weight) / totalWeight);
-  const remainders = weights.map((weight) => (total * weight) % totalWeight);
-  const cents = distributeLeftover(total, entries, base, remainders);
-
-  return entries.map((entry, i) => ({ staffId: entry.staffId, cents: cents[i] }));
+  return splitTipsDetailed(input).map(({ staffId, cents }) => ({ staffId, cents }));
 }
 
 /** A share with the leftover cent it received from rounding (0 or 1). */
@@ -58,7 +44,24 @@ export interface DetailedShare extends Share {
 
 /** Like splitTips, but also says which shares got a leftover cent (#28). */
 export function splitTipsDetailed(input: SplitInput): DetailedShare[] {
-  return splitTips(input).map((share) => ({ ...share, leftoverCents: 0 }));
+  validateInput(input);
+
+  const { totalCents, entries } = input;
+  if (totalCents === 0) {
+    return entries.map((entry) => ({ staffId: entry.staffId, cents: 0, leftoverCents: 0 }));
+  }
+
+  const total = BigInt(totalCents);
+  const weights = entries.map(weightOf);
+  const totalWeight = sumBig(weights);
+  const base = weights.map((weight) => (total * weight) / totalWeight);
+  const remainders = weights.map((weight) => (total * weight) % totalWeight);
+  const recipients = leftoverRecipients(total, entries, base, remainders);
+
+  return entries.map((entry, i) => {
+    const leftoverCents = recipients.has(i) ? 1 : 0;
+    return { staffId: entry.staffId, cents: Number(base[i]) + leftoverCents, leftoverCents };
+  });
 }
 
 /** Throws if the input breaks a PRD rule. Checks run in a fixed order. */
@@ -109,21 +112,20 @@ function weightOf(entry: SplitEntry): bigint {
 }
 
 /**
- * Hands out the cents lost to rounding down, one at a time, in leftover order.
+ * The entries that get one of the cents lost to rounding down, in leftover order.
  * There are always fewer leftover cents than entries; anything else is a bug, so it throws.
  */
-function distributeLeftover(
+function leftoverRecipients(
   total: bigint,
   entries: SplitEntry[],
   base: bigint[],
   remainders: bigint[],
-): number[] {
+): Set<number> {
   const leftover = Number(total - sumBig(base));
   if (leftover < 0 || leftover > entries.length) {
     throw new Error("Split engine invariant broken: leftover cents out of range");
   }
-  const recipients = new Set(leftoverOrder(entries, remainders).slice(0, leftover));
-  return base.map((cents, i) => Number(cents) + (recipients.has(i) ? 1 : 0));
+  return new Set(leftoverOrder(entries, remainders).slice(0, leftover));
 }
 
 /** Entry indices ranked by largest remainder (exact, same denominator), ties by staffId ascending. */

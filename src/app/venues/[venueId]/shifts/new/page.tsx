@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ShiftPreviewForm } from "@/components/ShiftPreviewForm";
+import { POOLING_RULE_LABELS } from "@/lib/split/pooling-rule";
 import { requireUser } from "@/server/auth/current-user";
 import { ForbiddenError } from "@/server/auth/require-role";
 import { listShiftRoster, type RosterMember } from "@/server/shifts/shift-roster";
+import { loadPoolingRuleType } from "@/server/venues/pooling-rule";
 
 export const metadata: Metadata = {
   title: "Enter a shift · TipFair",
@@ -21,8 +23,8 @@ export default function NewShiftPage({ params }: PageProps<"/venues/[venueId]/sh
         </Link>
         <h1 className="text-2xl font-semibold">Enter a shift</h1>
         <p className="text-zinc-600 dark:text-zinc-400">
-          Pick who worked, enter the pooled tips and their hours, and preview the split. Shares use
-          hours × each staff member&apos;s role points. Staff see nothing until you approve.
+          Pick who worked, enter the pooled tips and their hours, and preview the split. Shares
+          follow the venue&apos;s pooling rule. Staff see nothing until you approve.
         </p>
       </header>
       <Suspense fallback={<p className="text-zinc-500">Loading staff…</p>}>
@@ -37,8 +39,20 @@ async function NewShift({ params }: { params: Promise<{ venueId: string }> }) {
   await requireUser();
   const { venueId } = await params;
   const roster = await rosterOrNotFound(venueId);
+  // The roster check above already refused anyone who is not OWNER or MANAGER here.
+  const rule = POOLING_RULE_LABELS[await loadPoolingRuleType(venueId)];
 
-  return <ShiftPreviewForm venueId={venueId} roster={roster} defaultDate={todayIso()} />;
+  return (
+    <>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Pooling rule: <span className="font-medium">{rule.label}</span>. {rule.description}{" "}
+        <Link href={`/venues/${venueId}/settings`} className="underline">
+          Pooling settings
+        </Link>
+      </p>
+      <ShiftPreviewForm venueId={venueId} roster={roster} defaultDate={todayIso()} />
+    </>
+  );
 }
 
 /** Not an OWNER or MANAGER of this venue: answer 404 so the page does not reveal the venue. */

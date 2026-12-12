@@ -6,7 +6,7 @@ export interface DefaultStaffRole {
   points: number;
 }
 
-/** Job roles every new venue starts with; owners edit them in S2-1 (#26). */
+/** Job roles every new venue starts with; owners edit them on the pooling settings page (#26). */
 export const DEFAULT_STAFF_ROLES: readonly DefaultStaffRole[] = [
   { name: "Server", points: 1 },
   { name: "Busser", points: 0.5 },

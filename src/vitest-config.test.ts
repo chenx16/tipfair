@@ -21,3 +21,23 @@ describe("coverage threshold (#33 AC2)", () => {
     expect(CI).toMatch(/- run: npm run test:coverage\n/);
   });
 });
+
+describe("Stryker mutation testing (#33 AC3)", () => {
+  const read = (path: string): string => readFileSync(join(process.cwd(), path), "utf8");
+
+  it("mutates only the split engine, with the Vitest runner", () => {
+    const config = JSON.parse(read("stryker.config.json")) as {
+      testRunner?: string;
+      mutate?: string[];
+    };
+    expect(config.testRunner).toBe("vitest");
+    expect(config.mutate).toEqual(["src/lib/split/**/*.ts", "!src/lib/split/**/*.test.ts"]);
+  });
+
+  it("has an npm script, and its reports and temp files are not committed", () => {
+    const pkg = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
+    expect(pkg.scripts["test:mutation"]).toBe("stryker run");
+    expect(read(".gitignore")).toMatch(/^\/reports\/?$/m);
+    expect(read(".gitignore")).toMatch(/^\/?\.stryker-tmp\/?$/m);
+  });
+});

@@ -1,5 +1,6 @@
 import {
   HISTORY_PERIODS,
+  nextPeriodStart,
   periodTotals,
   type HistoryPeriod,
   type PeriodTotal,
@@ -22,11 +23,19 @@ export async function listMyTipHistory(): Promise<MyTipHistory> {
   const user = await requireUser();
   const today = new Date().toISOString().slice(0, 10);
   const oldest = [oldestStart("week", today), oldestStart("month", today)].sort()[0];
+  // Exclusive end: shares dated after the current week and month are never shown, so not read.
+  const end = [nextPeriodStart("week", today), nextPeriodStart("month", today)].sort()[1];
 
   const shares = await getPrisma().shiftShare.findMany({
     where: {
       membership: { userId: user.id },
-      shift: { status: "APPROVED", date: { gte: new Date(`${oldest}T00:00:00.000Z`) } },
+      shift: {
+        status: "APPROVED",
+        date: {
+          gte: new Date(`${oldest}T00:00:00.000Z`),
+          lt: new Date(`${end}T00:00:00.000Z`),
+        },
+      },
     },
     select: { amountCents: true, shift: { select: { date: true } } },
   });

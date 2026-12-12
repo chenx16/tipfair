@@ -61,6 +61,11 @@ function periodBefore(period: HistoryPeriod, start: string, back: number): strin
   return toDateString(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() - back, 1)));
 }
 
+/** First day of the period after the one that contains `date` (an exclusive end bound). */
+export function nextPeriodStart(period: HistoryPeriod, date: string): string {
+  return periodBefore(period, periodStart(period, date), -1);
+}
+
 function periodLabel(period: HistoryPeriod, start: string): string {
   return period === "week"
     ? `Week of ${WEEK_LABEL.format(toUtc(start))}`

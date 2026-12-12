@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CreateVenueForm } from "@/components/CreateVenueForm";
 import { MySharesList } from "@/components/MySharesList";
+import { TipHistory } from "@/components/TipHistory";
 import { SignOutButton } from "@/components/SignOutButton";
 import { requireUser } from "@/server/auth/current-user";
 import { listMyApprovedShares } from "@/server/shifts/my-shares";
+import { listMyTipHistory } from "@/server/shifts/tip-history";
 import { listMyVenues } from "@/server/venues/my-venues";
 
 export const metadata: Metadata = {
@@ -25,7 +27,11 @@ export default function DashboardPage() {
 /** Reads the session, so it streams in behind the Suspense boundary (Cache Components). */
 async function Dashboard() {
   const user = await requireUser();
-  const [venues, shares] = await Promise.all([listMyVenues(), listMyApprovedShares()]);
+  const [venues, shares, history] = await Promise.all([
+    listMyVenues(),
+    listMyApprovedShares(),
+    listMyTipHistory(),
+  ]);
 
   return (
     <>
@@ -89,6 +95,12 @@ async function Dashboard() {
           Your shares
         </h2>
         <MySharesList shares={shares} />
+      </section>
+      <section aria-labelledby="history-heading" className="flex flex-col gap-2">
+        <h2 id="history-heading" className="text-lg font-medium">
+          Tip history
+        </h2>
+        <TipHistory weekly={history.weekly} monthly={history.monthly} />
       </section>
       <section aria-labelledby="create-venue-heading" className="flex flex-col gap-2">
         <h2 id="create-venue-heading" className="text-lg font-medium">

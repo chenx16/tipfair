@@ -94,6 +94,20 @@ describe("prisma migrations (AC3)", () => {
     expect(sql).toMatch(/ALTER TABLE "Shift" ADD COLUMN\s+"ruleType" "PoolingRuleType";/);
   });
 
+  it("has a rule_set_aside migration after shift_rule_type that adds the set-aside columns (#32)", () => {
+    const folders = migrationFolders();
+    const setAside = folders.find((name) => /^\d{14}_rule_set_aside$/.test(name));
+    const ruleType = folders.find((name) => /^\d{14}_shift_rule_type$/.test(name));
+    expect(setAside).toBeDefined();
+    expect(setAside! > ruleType!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, setAside!, "migration.sql"), "utf8");
+    expect(sql).toMatch(/"setAsidePercent" INTEGER/);
+    expect(sql).toMatch(/"setAsideStaffRoleId" TEXT/);
+    expect(sql).toMatch(/"inSetAside" BOOLEAN NOT NULL DEFAULT false/);
+    expect(sql).toMatch(/ON DELETE SET NULL/);
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

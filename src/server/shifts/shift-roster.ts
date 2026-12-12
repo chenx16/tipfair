@@ -46,6 +46,7 @@ export async function readShiftRoster(
     select: {
       id: true,
       role: true,
+      staffRoleId: true,
       user: { select: { name: true, email: true } },
       staffRole: { select: { name: true, points: true, isSupervisor: true } },
     },
@@ -55,6 +56,7 @@ export async function readShiftRoster(
     membershipId: member.id,
     role: member.role,
     name: member.user.name ?? member.user.email,
+    staffRoleId: member.staffRoleId ?? null,
     staffRoleName: member.staffRole?.name ?? null,
     points: member.staffRole ? member.staffRole.points.toNumber() : 1,
     supervisor: member.staffRole?.isSupervisor ?? false,

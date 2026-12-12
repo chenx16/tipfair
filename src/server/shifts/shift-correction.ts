@@ -82,6 +82,7 @@ export function recalculateShift(saved: SavedShift, input: ShiftSplitInput): Pre
     membershipId: entry.membershipId,
     name: entry.name,
     role: "STAFF",
+    staffRoleId: null,
     staffRoleName: null,
     points: entry.points,
     supervisor: false,

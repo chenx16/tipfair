@@ -19,9 +19,16 @@ export async function readSetAside(
   db: Prisma.TransactionClient,
   venueId: string,
 ): Promise<VenueSetAside | null> {
-  void db;
-  void venueId;
-  return null;
+  const rule = await db.poolingRule.findUnique({
+    where: { venueId },
+    select: {
+      setAsidePercent: true,
+      setAsideStaffRole: { select: { id: true, name: true, isSupervisor: true } },
+    },
+  });
+  const role = rule?.setAsideStaffRole;
+  if (!role || role.isSupervisor || rule.setAsidePercent === null) return null;
+  return { staffRoleId: role.id, staffRoleName: role.name, percent: rule.setAsidePercent };
 }
 
 /** The venue's set-aside for the shift preview. OWNER or MANAGER of the venue only. */

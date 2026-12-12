@@ -77,6 +77,22 @@ async function Dashboard() {
                     </Link>
                     {" · "}
                     <Link
+                      href={`/venues/${venue.venueId}/shifts`}
+                      aria-label={`Shifts for ${venue.venueName}`}
+                      className="underline"
+                    >
+                      Shifts
+                    </Link>
+                    {" · "}
+                    <Link
+                      href={`/venues/${venue.venueId}/audit`}
+                      aria-label={`Audit log for ${venue.venueName}`}
+                      className="underline"
+                    >
+                      Audit log
+                    </Link>
+                    {" · "}
+                    <Link
                       href={`/venues/${venue.venueId}/settings`}
                       aria-label={`Pooling settings for ${venue.venueName}`}
                       className="underline"

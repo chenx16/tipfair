@@ -37,14 +37,12 @@ export function splitWithSetAside(input: SplitInput, setAside: SetAside | null):
   if (!setAside) return { shares: splitTipsDetailed(input), setAsideCents: 0 };
   validatePercent(setAside.percent);
 
-  const inGroup = input.entries.map((entry) => setAside.staffIds.has(entry.staffId));
-  const hasWeight = (i: number): boolean => weightOf(input.entries[i]) > BigInt(0);
-  const indexes = input.entries.map((_, i) => i);
-  const group = indexes.filter((i) => inGroup[i]);
-  const rest = indexes.filter((i) => !inGroup[i]);
-  if (!group.some(hasWeight) || !rest.some(hasWeight)) {
+  if (!setAsideApplies(input.entries, setAside.staffIds)) {
     return { shares: splitTipsDetailed(input), setAsideCents: 0 };
   }
+  const indexes = input.entries.map((_, i) => i);
+  const group = indexes.filter((i) => setAside.staffIds.has(input.entries[i].staffId));
+  const rest = indexes.filter((i) => !setAside.staffIds.has(input.entries[i].staffId));
 
   const setAsideCents = Math.floor((input.totalCents * setAside.percent) / 100);
   const groupShares = splitTipsDetailed({
@@ -64,9 +62,11 @@ export function splitWithSetAside(input: SplitInput, setAside: SetAside | null):
 
 /** Whether a set-aside applies: someone in the group and someone outside it both have weight. */
 export function setAsideApplies(entries: SplitEntry[], staffIds: ReadonlySet<string>): boolean {
-  void entries;
-  void staffIds;
-  return true;
+  const hasWeight = (entry: SplitEntry): boolean => weightOf(entry) > BigInt(0);
+  return (
+    entries.some((entry) => staffIds.has(entry.staffId) && hasWeight(entry)) &&
+    entries.some((entry) => !staffIds.has(entry.staffId) && hasWeight(entry))
+  );
 }
 
 function validatePercent(percent: number): void {

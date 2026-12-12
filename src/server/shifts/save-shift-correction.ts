@@ -101,7 +101,7 @@ export async function saveShiftCorrection(
     }
 
     const before = savedSnapshot(saved);
-    const after = correctedSnapshot(correction.totalCents, rows);
+    const after = correctedSnapshot(correction.totalCents, rows, split.setAside);
     if (JSON.stringify(before) === JSON.stringify(after)) {
       return { status: "error", message: "Nothing changed: edit the total or hours first." };
     }

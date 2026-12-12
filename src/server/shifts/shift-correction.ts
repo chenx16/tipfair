@@ -131,7 +131,7 @@ export function savedSnapshot(saved: SavedShift): ShiftSnapshot {
       hours,
       cents,
     })),
-    setAside: null,
+    setAside: savedSetAside(saved),
   };
 }
 
@@ -141,10 +141,22 @@ export function correctedSnapshot(
   rows: PreviewRow[],
   setAside: AppliedSetAside | null = null,
 ): ShiftSnapshot {
-  void setAside;
   return {
     totalCents,
     entries: rows.map(({ membershipId, hours, cents }) => ({ membershipId, hours, cents })),
-    setAside: null,
+    setAside: setAside ? { percent: setAside.percent, cents: setAside.cents } : null,
   };
+}
+
+/**
+ * The set-aside the saved shift was split with, rebuilt from its saved total and hours (the
+ * split is deterministic, so this is what approve or the last correction saved).
+ */
+function savedSetAside(saved: SavedShift): ShiftSnapshot["setAside"] {
+  if (saved.setAsidePercent === null || !saved.ruleType) return null;
+  const { setAside } = recalculateShiftSplit(saved, {
+    totalCents: saved.totalCents,
+    entries: saved.entries.map(({ membershipId, hours }) => ({ membershipId, hours })),
+  });
+  return setAside ? { percent: setAside.percent, cents: setAside.cents } : null;
 }

@@ -1,3 +1,5 @@
+import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
+import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
@@ -67,7 +69,12 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
       inSetAside: entry.inSetAside,
     }));
     const mine = entries.find((entry) => entry.membershipId === membershipId);
-    const setAsidePercent = shift.setAsidePercent ?? null;
+    // Only a set-aside that applied to this shift counts (#32 security review Low 2): a
+    // correction can take the group's hours to 0, which splits the whole total normally.
+    const setAsidePercent =
+      shift.setAsidePercent !== null && shift.setAsidePercent !== undefined && shift.ruleType
+        ? appliedPercent(shift.ruleType, shift.setAsidePercent, entries)
+        : null;
     // With a set-aside (#32), each side is split on its own: weigh against your side only.
     const side =
       mine && setAsidePercent !== null
@@ -89,4 +96,22 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
       inSetAside: mine?.inSetAside ?? false,
     };
   });
+}
+
+/** The set-aside percent if it applied to these entries under the rule, else null. */
+function appliedPercent(
+  rule: PoolingRuleType,
+  percent: number,
+  entries: { membershipId: string; hours: number; points: number; inSetAside: boolean }[],
+): number | null {
+  const ruled = entries.map((entry) =>
+    applyPoolingRule(rule, {
+      staffId: entry.membershipId,
+      role: "STAFF",
+      hours: entry.hours,
+      points: entry.points,
+    }),
+  );
+  const group = new Set(entries.filter((e) => e.inSetAside).map((e) => e.membershipId));
+  return setAsideApplies(ruled, group) ? percent : null;
 }

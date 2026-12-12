@@ -23,7 +23,7 @@ export interface MyShare {
   totalWeight: string | null;
 }
 
-/** The newest shares to show; full history by week and month comes in S2-5. */
+/** The newest shares to list; totals over time are in the tip history (`tip-history.ts`). */
 const LIMIT = 50;
 
 /**

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { addStaffRole } from "./add-staff-role";
 import { initialSettingsFormState } from "./settings-form-state";
 
@@ -100,5 +101,21 @@ describe("addStaffRole (#26 AC2: owner adds a staff role)", () => {
       fieldErrors: {},
       formError: "Could not save the role. Please try again.",
     });
+  });
+});
+
+describe("only the OWNER can change rules (#26 AC5)", () => {
+  it.each([
+    ["a MANAGER", new ForbiddenError()],
+    ["a STAFF member", new ForbiddenError()],
+    ["an owner of another venue", new ForbiddenError()],
+    ["a signed-out user", new NotSignedInError()],
+  ])("rejects %s and writes nothing", async (_who, error) => {
+    mocks.requireRole.mockRejectedValue(error);
+
+    await expect(add({ name: "Host", points: "1" })).rejects.toBe(error);
+    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
+    expect(mocks.staffRoleCreate).not.toHaveBeenCalled();
+    expect(mocks.auditLogCreate).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { savePoolingRule } from "./save-pooling-rule";
 import { initialSettingsFormState } from "./settings-form-state";
 
@@ -104,5 +105,22 @@ describe("savePoolingRule (#26 AC1: owner chooses a rule type)", () => {
       fieldErrors: {},
       formError: "Could not save the pooling rule. Please try again.",
     });
+  });
+});
+
+describe("only the OWNER can change rules (#26 AC5)", () => {
+  it.each([
+    ["a MANAGER", new ForbiddenError()],
+    ["a STAFF member", new ForbiddenError()],
+    ["an owner of another venue", new ForbiddenError()],
+    ["a signed-out user", new NotSignedInError()],
+  ])("rejects %s and writes nothing", async (_who, error) => {
+    mocks.requireRole.mockRejectedValue(error);
+
+    await expect(save("HOURS")).rejects.toBe(error);
+    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.upsert).not.toHaveBeenCalled();
+    expect(mocks.auditLogCreate).not.toHaveBeenCalled();
   });
 });

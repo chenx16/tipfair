@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { initialSettingsFormState } from "./settings-form-state";
 import { updateStaffRole } from "./update-staff-role";
@@ -126,5 +127,22 @@ describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
       fieldErrors: {},
       formError: "Could not save the role. Please try again.",
     });
+  });
+});
+
+describe("only the OWNER can change rules (#26 AC5)", () => {
+  it.each([
+    ["a MANAGER", new ForbiddenError()],
+    ["a STAFF member", new ForbiddenError()],
+    ["an owner of another venue", new ForbiddenError()],
+    ["a signed-out user", new NotSignedInError()],
+  ])("rejects %s and writes nothing", async (_who, error) => {
+    mocks.requireRole.mockRejectedValue(error);
+
+    await expect(update("sr-busser", { name: "Runner", points: "2" })).rejects.toBe(error);
+    expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
+    expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
+    expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();
+    expect(mocks.auditLogCreate).not.toHaveBeenCalled();
   });
 });

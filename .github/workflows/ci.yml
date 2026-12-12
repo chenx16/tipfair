@@ -193,8 +193,9 @@ jobs:
     environment:
       name: preview
       url: ${{ steps.deploy.outputs.url }}
+    # The Vercel token is set only on the steps that talk to Vercel (#59). `vercel build` runs the
+    # PR's own install and build scripts, so it must never see the token.
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
@@ -204,6 +205,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - name: Check Vercel secrets
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           missing=""
           for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
@@ -215,8 +218,12 @@ jobs:
           fi
       - run: npm install --global vercel@69
       - run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
-      - run: vercel build --token="$VERCEL_TOKEN"
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      - run: vercel build
       - id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
           echo "url=$url" >> "$GITHUB_OUTPUT"

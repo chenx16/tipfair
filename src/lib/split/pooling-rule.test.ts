@@ -50,6 +50,11 @@ describe("applyPoolingRule (#26 AC4: each rule type on a sample shift)", () => {
     expect(cents.reduce((acc, c) => acc + c, 0)).toBe(totalCents);
   });
 
+  it.each(POOLING_RULE_TYPES)("%s: negative hours are still rejected by the engine", (rule) => {
+    const bad: SplitEntry = { staffId: "neg", role: "STAFF", hours: -2, points: 1 };
+    expect(() => splitUnder(rule, 10000, [SAM, bad])).toThrow(/Hours must not be negative/);
+  });
+
   it("does not mutate the entry it is given", () => {
     const entry = { ...BEN };
     applyPoolingRule("HOURS", entry);

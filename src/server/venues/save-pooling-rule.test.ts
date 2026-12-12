@@ -9,19 +9,21 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   upsert: vi.fn(),
   auditLogCreate: vi.fn(),
+  lockVenue: vi.fn(),
   refresh: vi.fn(),
 }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("../prisma", () => {
+  // The current rule is read inside the transaction, after locking the venue row (#26 review Low 3).
   const tx = {
-    poolingRule: { upsert: mocks.upsert },
+    $queryRaw: mocks.lockVenue,
+    poolingRule: { findUnique: mocks.findUnique, upsert: mocks.upsert },
     auditLog: { create: mocks.auditLogCreate },
   };
   return {
     getPrisma: () => ({
-      poolingRule: { findUnique: mocks.findUnique },
       $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
     }),
   };
@@ -42,6 +44,7 @@ beforeEach(() => {
   mocks.findUnique.mockResolvedValue({ type: "HOURS_X_POINTS" });
   mocks.upsert.mockResolvedValue({});
   mocks.auditLogCreate.mockResolvedValue({});
+  mocks.lockVenue.mockResolvedValue([{ id: "venue-a" }]);
 });
 
 describe("savePoolingRule (#26 AC1: owner chooses a rule type)", () => {
@@ -135,5 +138,21 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
     expect(mocks.findUnique).not.toHaveBeenCalled();
     expect(mocks.upsert).not.toHaveBeenCalled();
     expect(mocks.auditLogCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("concurrent saves (#26 security review Low 3)", () => {
+  it("locks the owner's venue row before reading the current rule", async () => {
+    await save("HOURS");
+
+    expect(mocks.lockVenue).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocks.lockVenue.mock.calls[0];
+    expect((sql as TemplateStringsArray).join("?")).toMatch(
+      /FROM "Venue" WHERE "id" = \? FOR UPDATE/,
+    );
+    expect(params).toEqual(["venue-a"]);
+    expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.findUnique.mock.invocationCallOrder[0],
+    );
   });
 });

@@ -10,19 +10,21 @@ const mocks = vi.hoisted(() => ({
   staffRoleFindFirst: vi.fn(),
   staffRoleUpdate: vi.fn(),
   auditLogCreate: vi.fn(),
+  lockVenue: vi.fn(),
   refresh: vi.fn(),
 }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("../prisma", () => {
+  // The current role is read inside the transaction, after locking the venue row (#26 review Low 3).
   const tx = {
-    staffRole: { update: mocks.staffRoleUpdate },
+    $queryRaw: mocks.lockVenue,
+    staffRole: { findFirst: mocks.staffRoleFindFirst, update: mocks.staffRoleUpdate },
     auditLog: { create: mocks.auditLogCreate },
   };
   return {
     getPrisma: () => ({
-      staffRole: { findFirst: mocks.staffRoleFindFirst },
       $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
     }),
   };
@@ -44,6 +46,7 @@ beforeEach(() => {
   mocks.staffRoleFindFirst.mockResolvedValue(BUSSER);
   mocks.staffRoleUpdate.mockResolvedValue({});
   mocks.auditLogCreate.mockResolvedValue({});
+  mocks.lockVenue.mockResolvedValue([{ id: "venue-a" }]);
 });
 
 describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
@@ -157,5 +160,21 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
     expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
     expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();
     expect(mocks.auditLogCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("concurrent edits (#26 security review Low 3)", () => {
+  it("locks the owner's venue row before reading the current role", async () => {
+    await update("sr-busser", { name: "Runner", points: "0.75" });
+
+    expect(mocks.lockVenue).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocks.lockVenue.mock.calls[0];
+    expect((sql as TemplateStringsArray).join("?")).toMatch(
+      /FROM "Venue" WHERE "id" = \? FOR UPDATE/,
+    );
+    expect(params).toEqual(["venue-a"]);
+    expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.staffRoleFindFirst.mock.invocationCallOrder[0],
+    );
   });
 });

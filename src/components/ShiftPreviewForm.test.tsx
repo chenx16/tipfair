@@ -29,15 +29,30 @@ vi.mock("@/server/prisma", () => {
 });
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-sam",
+    role: "STAFF",
+    name: "Sam Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
   {
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
     staffRoleName: "Busser",
     points: 0.5,
+    supervisor: false,
   },
-  { membershipId: "m-cy", role: "STAFF", name: "Cy", staffRoleName: null, points: 1 },
+  {
+    membershipId: "m-cy",
+    role: "STAFF",
+    name: "Cy",
+    staffRoleName: null,
+    points: 1,
+    supervisor: false,
+  },
 ];
 
 beforeEach(() => {

@@ -14,14 +14,18 @@ interface StaffRoleFieldsProps {
   idPrefix: string;
   nameLabel: string;
   pointsLabel: string;
+  /** Accessible name of the supervisor checkbox, e.g. "Busser is a supervisor (no tip share)". */
+  supervisorLabel: string;
   name?: string;
   points?: string;
+  isSupervisor?: boolean;
   errors: Record<string, string>;
 }
 
 /** Name and points inputs shared by the add and edit forms. */
 function StaffRoleFields(props: StaffRoleFieldsProps): React.JSX.Element {
-  const { idPrefix, nameLabel, pointsLabel, name, points, errors } = props;
+  const { idPrefix, nameLabel, pointsLabel, supervisorLabel, name, points, isSupervisor, errors } =
+    props;
   const errorId = (field: string): string => `${idPrefix}-${field}-error`;
   const aria = (field: string) =>
     field in errors ? { "aria-invalid": true, "aria-describedby": errorId(field) } : {};
@@ -44,7 +48,17 @@ function StaffRoleFields(props: StaffRoleFieldsProps): React.JSX.Element {
         className={`${inputClass} w-20`}
         {...aria("points")}
       />
-      {["name", "points"].map(
+      <label className="flex items-center gap-1 text-sm">
+        <input
+          type="checkbox"
+          name="isSupervisor"
+          aria-label={supervisorLabel}
+          defaultChecked={isSupervisor}
+          {...aria("isSupervisor")}
+        />
+        Supervisor (no tip share)
+      </label>
+      {["name", "points", "isSupervisor"].map(
         (field) =>
           errors[field] && (
             <p
@@ -77,10 +91,10 @@ const buttonClass = "rounded border border-zinc-300 px-2 py-1 text-sm dark:borde
 
 export interface StaffRoleFormProps {
   venueId: string;
-  role: { id: string; name: string; points: string };
+  role: { id: string; name: string; points: string; isSupervisor: boolean };
 }
 
-/** Owner control: rename a job role or change its points. */
+/** Owner control: rename a job role, change its points or mark it as supervisor. */
 export function StaffRoleForm({ venueId, role }: StaffRoleFormProps): React.JSX.Element {
   const [state, formAction, pending] = useActionState(
     updateStaffRole.bind(null, venueId, role.id),
@@ -94,8 +108,10 @@ export function StaffRoleForm({ venueId, role }: StaffRoleFormProps): React.JSX.
         idPrefix={`role-${role.id}`}
         nameLabel={`Name of ${role.name}`}
         pointsLabel={`Points for ${role.name}`}
+        supervisorLabel={`${role.name} is a supervisor (no tip share)`}
         name={role.name}
         points={role.points}
+        isSupervisor={role.isSupervisor}
         errors={errors}
       />
       <button
@@ -125,6 +141,7 @@ export function AddStaffRoleForm({ venueId }: { venueId: string }): React.JSX.El
         idPrefix="new-role"
         nameLabel="New role name"
         pointsLabel="New role points"
+        supervisorLabel="New role is a supervisor (no tip share)"
         errors={errors}
       />
       <button type="submit" disabled={pending} className={buttonClass}>

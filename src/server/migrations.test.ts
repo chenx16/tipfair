@@ -57,6 +57,19 @@ describe("prisma migrations (AC3)", () => {
     expect(sql).toMatch(/CREATE UNIQUE INDEX "Invite_tokenHash_key"/);
   });
 
+  it("has a staff_role_supervisor migration after invites that adds isSupervisor (#27)", () => {
+    const folders = migrationFolders();
+    const supervisor = folders.find((name) => /^\d{14}_staff_role_supervisor$/.test(name));
+    const invites = folders.find((name) => /^\d{14}_invites$/.test(name));
+    expect(supervisor).toBeDefined();
+    expect(supervisor! > invites!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, supervisor!, "migration.sql"), "utf8");
+    expect(sql).toMatch(
+      /ALTER TABLE "StaffRole" ADD COLUMN\s+"isSupervisor" BOOLEAN NOT NULL DEFAULT false/,
+    );
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

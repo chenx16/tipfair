@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { approveShift } from "./approve-shift";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { RosterMember } from "./shift-roster";
 import { computeShiftSplit, previewFingerprint } from "./shift-split";
 
@@ -31,13 +32,21 @@ vi.mock("../prisma", () => ({
 }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-sam",
+    role: "STAFF",
+    name: "Sam Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
   {
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
     staffRoleName: "Busser",
     points: 0.5,
+    supervisor: false,
   },
 ];
 
@@ -321,11 +330,12 @@ describe("approveShift reads and saves under the venue lock (#61 AC2)", () => {
 
   it("refuses a member who is no longer STAFF (promoted since the preview), and saves nothing", async () => {
     const previewed = shiftForm("100.00", SAM_AND_BEN);
-    mocks.listShiftRoster.mockResolvedValue([ROSTER[0]]); // Ben became a MANAGER
+    // Ben became a MANAGER: the roster now lists every member with their role (#27).
+    mocks.listShiftRoster.mockResolvedValue([ROSTER[0], { ...ROSTER[1], role: "MANAGER" }]);
 
     await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
       status: "error",
-      message: "Pick each staff member from this venue's staff list",
+      message: TIP_POOL_EXCLUSION_MESSAGE,
     });
     expect(mocks.createShift).not.toHaveBeenCalled();
   });
@@ -353,6 +363,19 @@ describe("approveShift re-checks the caller's role under the lock (#62 security 
     await expect(approve()).resolves.toEqual({
       status: "error",
       message: "You can't manage shifts for this venue",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveShift refuses a supervisor (#27)", () => {
+  it("refuses a member whose job role became supervisor since the preview, and saves nothing", async () => {
+    const previewed = shiftForm("100.00", SAM_AND_BEN);
+    mocks.listShiftRoster.mockResolvedValue([ROSTER[0], { ...ROSTER[1], supervisor: true }]);
+
+    await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
+      status: "error",
+      message: TIP_POOL_EXCLUSION_MESSAGE,
     });
     expect(mocks.createShift).not.toHaveBeenCalled();
   });

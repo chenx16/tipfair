@@ -75,7 +75,7 @@ Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/spl
 shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
-(`init`, `auth`, `invites`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+(`init`, `auth`, `invites`, `staff_role_supervisor`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
 `/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
@@ -97,7 +97,12 @@ STAFF see "Not allowed". Every change writes an `AuditLog` row (`pooling_rule.ch
 `staff_role.created`, `staff_role.updated`). The pure `applyPoolingRule` (`src/lib/split/pooling-rule.ts`)
 maps each entry before the split engine: HOURS → 1 point each; POINTS → 1 hour for anyone with hours > 0.
 Preview and approve load the rule with `loadPoolingRuleType` (`src/server/venues/pooling-rule.ts`;
-no saved row = HOURS_X_POINTS). See
+no saved row = HOURS_X_POINTS).
+Tip-pool block (S2-2): the OWNER can mark a job role as supervisor (`StaffRole.isSupervisor`, audited).
+`isPoolEligible` (`src/lib/split/tip-pool-rule.ts`) lets only STAFF who are not supervisors into the pool:
+the shift page offers only them (`listPoolStaff`), and preview/approve refuse a MANAGER, OWNER or supervisor
+with `TIP_POOL_EXCLUSION_MESSAGE`. Saving a MANAGER with a job role (role change or invite) is rejected with
+the same message, and the forms hide the job-role select for MANAGER. See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
@@ -152,6 +157,7 @@ docs/claude/      # CLAUDE.md imports (security, testing)
   for `PrismaAdapter`.
 - **New migrations** can be generated offline: `npx prisma migrate diff --from-schema <old schema copy>
   --to-schema prisma/schema.prisma --script > prisma/migrations/<UTC timestamp>_<name>/migration.sql`.
+  `prisma.config.ts` requires `DIRECT_URL` even for this offline diff: export a local URL (never Neon).
   CI applies them to production with `prisma migrate deploy` on merge to `main`.
 - **Tailwind is wired through a Turbopack loader rule** (`@tailwindcss/turbopack` on `*.css` in `next.config.ts`),
   not PostCSS — there is no `postcss.config`. Theme tokens live in `src/app/globals.css` via `@theme inline`.

@@ -18,8 +18,8 @@ const DATA: VenueSettingsData = {
   canEdit: true,
   ruleType: "HOURS_X_POINTS",
   staffRoles: [
-    { id: "sr-server", name: "Server", points: "1" },
-    { id: "sr-busser", name: "Busser", points: "0.5" },
+    { id: "sr-server", name: "Server", points: "1", isSupervisor: false },
+    { id: "sr-busser", name: "Busser", points: "0.5", isSupervisor: false },
   ],
 };
 
@@ -119,5 +119,39 @@ describe("PoolingSettings for a MANAGER (read-only)", () => {
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText(/Only the owner can change/)).toBeInTheDocument();
+  });
+});
+
+describe("PoolingSettings supervisor roles (#27)", () => {
+  it("lets the owner mark a role as supervisor", async () => {
+    render(<PoolingSettings data={DATA} />);
+
+    const box = screen.getByRole("checkbox", { name: "Busser is a supervisor (no tip share)" });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Save Busser" }));
+
+    await waitFor(() => expect(mocks.updateStaffRole).toHaveBeenCalled());
+    const [, , , formData] = mocks.updateStaffRole.mock.calls[0];
+    expect((formData as FormData).get("isSupervisor")).toBe("on");
+  });
+
+  it("can add a new role as a supervisor", () => {
+    render(<PoolingSettings data={DATA} />);
+
+    expect(
+      screen.getByRole("checkbox", { name: "New role is a supervisor (no tip share)" }),
+    ).not.toBeChecked();
+  });
+
+  it("shows managers which roles are supervisors", () => {
+    const staffRoles = [
+      DATA.staffRoles[0],
+      { ...DATA.staffRoles[1], name: "Shift lead", isSupervisor: true },
+    ];
+    render(<PoolingSettings data={{ ...DATA, canEdit: false, staffRoles }} />);
+
+    expect(screen.getByRole("row", { name: /Shift lead/ })).toHaveTextContent(/Supervisor/);
+    expect(screen.getByRole("row", { name: /Server/ })).not.toHaveTextContent(/Supervisor/);
   });
 });

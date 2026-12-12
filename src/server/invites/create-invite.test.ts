@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import { createInvite } from "./create-invite";
 import { initialCreateInviteState } from "./create-invite-state";
 import { hashInviteToken } from "./invite-token";
@@ -81,7 +82,7 @@ describe("createInvite (#23 AC2)", () => {
     await createInvite(
       "venue-a",
       initialCreateInviteState,
-      form({ email: "marco@example.com", role: "MANAGER", staffRoleId: "sr-server" }),
+      form({ email: "marco@example.com", role: "MANAGER", staffRoleId: "" }),
     );
 
     expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
@@ -89,6 +90,20 @@ describe("createInvite (#23 AC2)", () => {
       role: "MANAGER",
       staffRoleId: null,
     });
+  });
+
+  it("rejects a MANAGER invite with a job role and writes nothing (#27)", async () => {
+    const state = await createInvite(
+      "venue-a",
+      initialCreateInviteState,
+      form({ email: "marco@example.com", role: "MANAGER", staffRoleId: "sr-server" }),
+    );
+
+    expect(state).toMatchObject({
+      status: "invalid",
+      fieldErrors: { staffRoleId: TIP_POOL_EXCLUSION_MESSAGE },
+    });
+    expect(mocks.inviteCreate).not.toHaveBeenCalled();
   });
 
   it("rejects a job role from another venue (IDOR)", async () => {

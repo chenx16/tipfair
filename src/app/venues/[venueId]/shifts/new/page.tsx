@@ -6,7 +6,7 @@ import { ShiftPreviewForm } from "@/components/ShiftPreviewForm";
 import { POOLING_RULE_LABELS } from "@/lib/split/pooling-rule";
 import { requireUser } from "@/server/auth/current-user";
 import { ForbiddenError } from "@/server/auth/require-role";
-import { listShiftRoster, type RosterMember } from "@/server/shifts/shift-roster";
+import { listPoolStaff, type RosterMember } from "@/server/shifts/shift-roster";
 import { loadPoolingRuleType } from "@/server/venues/pooling-rule";
 
 export const metadata: Metadata = {
@@ -58,7 +58,8 @@ async function NewShift({ params }: { params: Promise<{ venueId: string }> }) {
 /** Not an OWNER or MANAGER of this venue: answer 404 so the page does not reveal the venue. */
 async function rosterOrNotFound(venueId: string): Promise<RosterMember[]> {
   try {
-    return await listShiftRoster(venueId);
+    // Only staff who may share in the pool are offered (no managers, owners or supervisors, #27).
+    return await listPoolStaff(venueId);
   } catch (error) {
     if (error instanceof ForbiddenError) notFound();
     throw error;

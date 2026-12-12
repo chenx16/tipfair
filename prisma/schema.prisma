@@ -149,12 +149,14 @@ model Invite {
 
 // A job role within a venue, e.g. Server 1.0, Busser 0.5.
 model StaffRole {
-  id        String   @id @default(cuid())
-  venueId   String
-  name      String
-  points    Decimal  @db.Decimal(4, 2)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  venueId      String
+  name         String
+  points       Decimal  @db.Decimal(4, 2)
+  /// A supervisor role (e.g. shift lead) keeps its members out of the tip pool (federal tip-pool rule, #27).
+  isSupervisor Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   venue       Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
   memberships Membership[]

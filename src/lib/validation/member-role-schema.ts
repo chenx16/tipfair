@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 
 /** Roles an owner can give: MANAGER or STAFF. OWNER is only ever set by creating a venue. */
 export const ASSIGNABLE_ROLES = ["MANAGER", "STAFF"] as const;
@@ -17,14 +18,20 @@ interface RoleValues {
   staffRoleId?: string | null;
 }
 
-/** STAFF need a job role (it carries their tip points); MANAGER gets none. */
+/**
+ * STAFF need a job role (it carries their tip points). A MANAGER sent with a job role is
+ * rejected, not silently fixed: managers can't be in the tip pool (federal tip-pool rule, #27).
+ */
 export function requireJobRoleForStaff(values: RoleValues, ctx: z.RefinementCtx): void {
   if (values.role === "STAFF" && !(values.staffRoleId && RECORD_ID.test(values.staffRoleId))) {
     ctx.addIssue({ code: "custom", path: ["staffRoleId"], message: "Choose a job role for staff" });
   }
+  if (values.role === "MANAGER" && values.staffRoleId) {
+    ctx.addIssue({ code: "custom", path: ["staffRoleId"], message: TIP_POOL_EXCLUSION_MESSAGE });
+  }
 }
 
-/** Drops the job role of a MANAGER (managers get no share of the pool). */
+/** A MANAGER has no job role (an empty field reads as none). */
 export function jobRoleFor(values: RoleValues): string | null {
   return values.role === "STAFF" ? (values.staffRoleId ?? null) : null;
 }

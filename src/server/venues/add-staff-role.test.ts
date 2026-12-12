@@ -49,7 +49,7 @@ describe("addStaffRole (#26 AC2: owner adds a staff role)", () => {
 
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.staffRoleCreate).toHaveBeenCalledWith({
-      data: { venueId: "venue-a", name: "Bartender", points: 0.75 },
+      data: { venueId: "venue-a", name: "Bartender", points: 0.75, isSupervisor: false },
       select: { id: true },
     });
     expect(mocks.auditLogCreate).toHaveBeenCalledWith({
@@ -59,7 +59,7 @@ describe("addStaffRole (#26 AC2: owner adds a staff role)", () => {
         action: "staff_role.created",
         entityType: "StaffRole",
         entityId: "sr-bar",
-        after: { name: "Bartender", points: 0.75 },
+        after: { name: "Bartender", points: 0.75, isSupervisor: false },
       },
     });
     expect(mocks.refresh).toHaveBeenCalled();
@@ -130,5 +130,21 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.staffRoleCreate).not.toHaveBeenCalled();
     expect(mocks.auditLogCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("addStaffRole supervisor flag (#27)", () => {
+  it("saves a role marked supervisor and records the flag in the audit row", async () => {
+    await add({ name: "Shift lead", points: "1", isSupervisor: "on" });
+
+    expect(mocks.staffRoleCreate).toHaveBeenCalledWith({
+      data: { venueId: "venue-a", name: "Shift lead", points: 1, isSupervisor: true },
+      select: { id: true },
+    });
+    expect(mocks.auditLogCreate.mock.calls[0][0].data.after).toEqual({
+      name: "Shift lead",
+      points: 1,
+      isSupervisor: true,
+    });
   });
 });

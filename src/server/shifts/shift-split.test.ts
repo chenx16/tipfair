@@ -5,17 +5,34 @@ import {
   NotOnRosterError,
   previewFingerprint,
   splitErrorMessage,
+  TipPoolExcludedError,
 } from "./shift-split";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-sky", role: "STAFF", name: "Sky Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-sam",
+    role: "STAFF",
+    name: "Sam Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
+  {
+    membershipId: "m-sky",
+    role: "STAFF",
+    name: "Sky Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
   {
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
     staffRoleName: "Busser",
     points: 0.5,
+    supervisor: false,
   },
 ];
 
@@ -138,7 +155,14 @@ describe("computeShiftSplit with the venue's pooling rule (#26 AC3)", () => {
 
   it("HOURS: a member whose role has 0 points still shares by hours (no zero-weight error)", () => {
     const zeroPoints: RosterMember[] = [
-      { membershipId: "m-sam", role: "STAFF", name: "Sam", staffRoleName: "Trainee", points: 0 },
+      {
+        membershipId: "m-sam",
+        role: "STAFF",
+        name: "Sam",
+        staffRoleName: "Trainee",
+        points: 0,
+        supervisor: false,
+      },
     ];
     const rows = computeShiftSplit(
       zeroPoints,
@@ -187,6 +211,7 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
         name: "Sam",
         staffRoleName: "Server",
         points: -1,
+        supervisor: false,
       },
     ];
     let thrown: unknown;
@@ -255,5 +280,33 @@ describe("computeShiftSplit passes each member's real role to the engine (#61 AC
         "HOURS_X_POINTS",
       ),
     ).toThrow();
+  });
+});
+
+describe("computeShiftSplit keeps managers, owners and supervisors out of the pool (#27)", () => {
+  it.each([
+    { name: "a supervisor", member: { ...ROSTER[1], supervisor: true } },
+    { name: "a MANAGER", member: { ...ROSTER[1], role: "MANAGER" as const } },
+    { name: "an OWNER", member: { ...ROSTER[1], role: "OWNER" as const } },
+  ])("refuses $name with the tip-pool message", ({ member }) => {
+    let thrown: unknown;
+    try {
+      computeShiftSplit(
+        [ROSTER[0], member],
+        {
+          totalCents: 10000,
+          entries: [
+            { membershipId: "m-sam", hours: 6 },
+            { membershipId: member.membershipId, hours: 4 },
+          ],
+        },
+        "HOURS",
+      );
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(TipPoolExcludedError);
+    expect(splitErrorMessage(thrown)).toBe(TIP_POOL_EXCLUSION_MESSAGE);
   });
 });

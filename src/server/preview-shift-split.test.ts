@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "./auth/role-guard";
 import { previewShiftSplit } from "./preview-shift-split";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { RosterMember } from "./shifts/shift-roster";
 
 const mocks = vi.hoisted(() => ({
@@ -15,14 +16,29 @@ vi.mock("./shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster
 vi.mock("./venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-sky", role: "STAFF", name: "Sky Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-sam",
+    role: "STAFF",
+    name: "Sam Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
+  {
+    membershipId: "m-sky",
+    role: "STAFF",
+    name: "Sky Server",
+    staffRoleName: "Server",
+    points: 1,
+    supervisor: false,
+  },
   {
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
     staffRoleName: "Busser",
     points: 0.5,
+    supervisor: false,
   },
 ];
 
@@ -217,5 +233,21 @@ describe("previewShiftSplit (#24 AC2)", () => {
         formError: expect.stringMatching(/weight/i),
       });
     });
+  });
+});
+
+describe("previewShiftSplit refuses managers and supervisors (#27)", () => {
+  it.each([
+    { name: "a supervisor", change: { supervisor: true } },
+    { name: "a MANAGER", change: { role: "MANAGER" as const } },
+  ])("shows the tip-pool message instead of a table for $name", async ({ change }) => {
+    mocks.listShiftRoster.mockResolvedValue([ROSTER[0], { ...ROSTER[2], ...change }]);
+
+    const state = await preview("100.00", [
+      { membershipId: "m-sam", hours: "6" },
+      { membershipId: "m-ben", hours: "4" },
+    ]);
+
+    expect(state).toMatchObject({ status: "invalid", formError: TIP_POOL_EXCLUSION_MESSAGE });
   });
 });

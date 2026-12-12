@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createInvite } from "@/server/invites/create-invite";
 import { initialCreateInviteState } from "@/server/invites/create-invite-state";
 import { FieldError, errorProps, inputClass } from "./form-fields";
@@ -20,6 +20,9 @@ export function InviteForm({ venueId, staffRoles }: InviteFormProps): React.JSX.
   );
   const values = state.status === "invalid" ? state.values : undefined;
   const errors = state.status === "invalid" ? state.fieldErrors : {};
+  // The job-role select is for STAFF only: managers can't be in the tip pool (#27).
+  const [chosenRole, setChosenRole] = useState<string | null>(null);
+  const role = chosenRole ?? values?.role ?? "STAFF";
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,7 +49,8 @@ export function InviteForm({ venueId, staffRoles }: InviteFormProps): React.JSX.
           <select
             id="invite-role"
             name="role"
-            defaultValue={values?.role ?? "STAFF"}
+            value={role}
+            onChange={(event) => setChosenRole(event.target.value)}
             className={inputClass}
             {...errorProps("role", errors)}
           >
@@ -59,22 +63,30 @@ export function InviteForm({ venueId, staffRoles }: InviteFormProps): React.JSX.
           <FieldError name="role" errors={errors} />
         </div>
         <div className="flex flex-col gap-1">
-          <label htmlFor="invite-staff-role" className="text-sm font-medium">
-            Job role (staff only)
-          </label>
-          <select
-            id="invite-staff-role"
-            name="staffRoleId"
-            defaultValue={values?.staffRoleId ?? staffRoles[0]?.id ?? ""}
-            className={inputClass}
-            {...errorProps("staffRoleId", errors)}
-          >
-            {staffRoles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.name}
-              </option>
-            ))}
-          </select>
+          {role === "MANAGER" ? (
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              Managers get no job role and no share of the tip pool.
+            </p>
+          ) : (
+            <>
+              <label htmlFor="invite-staff-role" className="text-sm font-medium">
+                Job role (staff only)
+              </label>
+              <select
+                id="invite-staff-role"
+                name="staffRoleId"
+                defaultValue={values?.staffRoleId ?? staffRoles[0]?.id ?? ""}
+                className={inputClass}
+                {...errorProps("staffRoleId", errors)}
+              >
+                {staffRoles.map((staffRole) => (
+                  <option key={staffRole.id} value={staffRole.id}>
+                    {staffRole.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
           <FieldError name="staffRoleId" errors={errors} />
         </div>
         <button

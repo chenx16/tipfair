@@ -19,7 +19,8 @@ const NOT_FOUND: SettingsFormState = {
 };
 
 /**
- * Owner-only: renames a job role or changes its points, and writes an AuditLog row.
+ * Owner-only: renames a job role, changes its points or marks it as supervisor (#27), and writes
+ * an AuditLog row.
  * `staffRoleId` is bound by the page but still comes from the client, so the role is loaded
  * scoped to the owner's venue (IDOR). New points apply to shifts entered from now on; saved
  * shifts keep the points copied into their entries.
@@ -47,14 +48,26 @@ export async function updateStaffRole(
       await lockVenueRow(tx, owner.venueId);
       const current = await tx.staffRole.findFirst({
         where: { id: staffRoleId, venueId: owner.venueId },
-        select: { id: true, name: true, points: true },
+        select: { id: true, name: true, points: true, isSupervisor: true },
       });
       if (!current) return false;
 
-      const before = { name: current.name, points: current.points.toNumber() };
-      if (before.name === next.name && before.points === next.points) return true;
+      const before = {
+        name: current.name,
+        points: current.points.toNumber(),
+        isSupervisor: current.isSupervisor,
+      };
+      const unchanged =
+        before.name === next.name &&
+        before.points === next.points &&
+        before.isSupervisor === next.isSupervisor;
+      if (unchanged) return true;
 
-      await tx.staffRole.update({ where: { id: current.id }, data: next });
+      // Built field by field from the parsed form, never the parsed object itself (A04).
+      await tx.staffRole.update({
+        where: { id: current.id },
+        data: { name: next.name, points: next.points, isSupervisor: next.isSupervisor },
+      });
       await tx.auditLog.create({
         data: {
           venueId: owner.venueId,

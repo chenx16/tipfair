@@ -23,7 +23,8 @@ Input: total tips in cents, and a list of entries `{ staffId, role, hours, point
   largest fractional remainder; ties are broken by `staffId` ascending. This is deterministic.
 - Entries with 0 hours get 0 cents.
 - Errors: negative total, negative hours or points, hours or points with more than 2 decimals,
-  all weights zero while total > 0, any entry with role MANAGER or OWNER.
+  all weights zero while total > 0, any entry with role MANAGER or OWNER. Members whose job role is
+  marked supervisor are kept out of the pool before the engine runs (Story 3).
 
 ## Feature 1 — Split Engine (built with TDD)
 Acceptance criteria:

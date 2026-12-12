@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import { changeMemberRole } from "./change-member-role";
 import { initialChangeMemberRoleState } from "./change-member-role-state";
 
@@ -55,7 +56,7 @@ beforeEach(() => {
 
 describe("changeMemberRole (#23 AC4)", () => {
   it("promotes STAFF to MANAGER, clears the job role and writes an audit row", async () => {
-    await expect(change("m-sam", { role: "MANAGER", staffRoleId: "sr-server" })).resolves.toEqual({
+    await expect(change("m-sam", { role: "MANAGER", staffRoleId: "" })).resolves.toEqual({
       status: "saved",
     });
 
@@ -204,5 +205,16 @@ describe("changeMemberRole reads the member under the lock (#62 security review 
     expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.membershipFindFirst.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe("changeMemberRole keeps managers out of the tip pool (#27)", () => {
+  it("rejects a MANAGER with a job role and writes nothing", async () => {
+    await expect(change("m-sam", { role: "MANAGER", staffRoleId: "sr-server" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: { staffRoleId: TIP_POOL_EXCLUSION_MESSAGE },
+    });
+    expect(mocks.membershipUpdate).not.toHaveBeenCalled();
+    expect(mocks.auditLogCreate).not.toHaveBeenCalled();
   });
 });

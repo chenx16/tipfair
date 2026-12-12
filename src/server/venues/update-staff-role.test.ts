@@ -31,7 +31,12 @@ vi.mock("../prisma", () => {
 });
 
 const OWNER = { id: "m-owner", userId: "u-owner", venueId: "venue-a", role: "OWNER" };
-const BUSSER = { id: "sr-busser", name: "Busser", points: new Decimal("0.50") };
+const BUSSER = {
+  id: "sr-busser",
+  name: "Busser",
+  points: new Decimal("0.50"),
+  isSupervisor: false,
+};
 
 function update(staffRoleId: string, fields: Record<string, string>) {
   const form = new FormData();
@@ -58,11 +63,11 @@ describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.staffRoleFindFirst).toHaveBeenCalledWith({
       where: { id: "sr-busser", venueId: "venue-a" },
-      select: { id: true, name: true, points: true },
+      select: { id: true, name: true, points: true, isSupervisor: true },
     });
     expect(mocks.staffRoleUpdate).toHaveBeenCalledWith({
       where: { id: "sr-busser" },
-      data: { name: "Runner", points: 0.75 },
+      data: { name: "Runner", points: 0.75, isSupervisor: false },
     });
     expect(mocks.auditLogCreate).toHaveBeenCalledWith({
       data: {
@@ -71,8 +76,8 @@ describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
         action: "staff_role.updated",
         entityType: "StaffRole",
         entityId: "sr-busser",
-        before: { name: "Busser", points: 0.5 },
-        after: { name: "Runner", points: 0.75 },
+        before: { name: "Busser", points: 0.5, isSupervisor: false },
+        after: { name: "Runner", points: 0.75, isSupervisor: false },
       },
     });
     expect(mocks.refresh).toHaveBeenCalled();
@@ -176,5 +181,29 @@ describe("concurrent edits (#26 security review Low 3)", () => {
     expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.staffRoleFindFirst.mock.invocationCallOrder[0],
     );
+  });
+});
+
+describe("updateStaffRole supervisor flag (#27)", () => {
+  it("marks a role as supervisor and audits the flag before and after", async () => {
+    await expect(
+      update("sr-busser", { name: "Busser", points: "0.50", isSupervisor: "on" }),
+    ).resolves.toEqual({ status: "saved" });
+
+    expect(mocks.staffRoleUpdate).toHaveBeenCalledWith({
+      where: { id: "sr-busser" },
+      data: { name: "Busser", points: 0.5, isSupervisor: true },
+    });
+    const { before, after } = mocks.auditLogCreate.mock.calls[0][0].data;
+    expect(before).toEqual({ name: "Busser", points: 0.5, isSupervisor: false });
+    expect(after).toEqual({ name: "Busser", points: 0.5, isSupervisor: true });
+  });
+
+  it("unmarks a supervisor role when the checkbox is not ticked", async () => {
+    mocks.staffRoleFindFirst.mockResolvedValue({ ...BUSSER, isSupervisor: true });
+
+    await update("sr-busser", { name: "Busser", points: "0.50" });
+
+    expect(mocks.staffRoleUpdate.mock.calls[0][0].data.isSupervisor).toBe(false);
   });
 });

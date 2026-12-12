@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { changeMemberRole } from "@/server/venues/change-member-role";
 import { initialChangeMemberRoleState } from "@/server/venues/change-member-role-state";
 import { FieldError, inputClass } from "./form-fields";
@@ -22,30 +22,35 @@ export function MemberRoleForm(props: MemberRoleFormProps): React.JSX.Element {
     initialChangeMemberRoleState,
   );
   const errors = state.status === "invalid" ? state.fieldErrors : {};
+  // The job-role select is for STAFF only: managers can't be in the tip pool (#27).
+  const [chosenRole, setChosenRole] = useState(role);
 
   return (
     <form action={formAction} className="flex flex-wrap items-center gap-2">
       <select
         name="role"
         aria-label={`Role for ${memberLabel}`}
-        defaultValue={role}
+        value={chosenRole}
+        onChange={(event) => setChosenRole(event.target.value as "MANAGER" | "STAFF")}
         className={`${inputClass} w-auto`}
       >
         <option value="STAFF">STAFF</option>
         <option value="MANAGER">MANAGER</option>
       </select>
-      <select
-        name="staffRoleId"
-        aria-label={`Job role for ${memberLabel}`}
-        defaultValue={staffRoleId ?? staffRoles[0]?.id ?? ""}
-        className={`${inputClass} w-auto`}
-      >
-        {staffRoles.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
+      {chosenRole === "STAFF" && (
+        <select
+          name="staffRoleId"
+          aria-label={`Job role for ${memberLabel}`}
+          defaultValue={staffRoleId ?? staffRoles[0]?.id ?? ""}
+          className={`${inputClass} w-auto`}
+        >
+          {staffRoles.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      )}
       <button
         type="submit"
         disabled={pending}

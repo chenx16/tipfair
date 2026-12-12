@@ -94,6 +94,7 @@ export function splitErrorMessage(error: unknown): string {
  * fingerprint differs, so the saved shares always match the table the manager checked (#61).
  */
 export function previewFingerprint(rows: PreviewRow[]): string {
-  void rows;
-  return "";
+  return rows
+    .map(({ membershipId, points, cents }) => `${membershipId}:${points}:${cents}`)
+    .join("|");
 }

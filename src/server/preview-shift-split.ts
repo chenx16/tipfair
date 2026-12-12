@@ -10,7 +10,7 @@ import type { PreviewState } from "./shift-preview-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shifts/shift-access";
 import { loadPoolingRuleType } from "./venues/pooling-rule";
 import { listShiftRoster } from "./shifts/shift-roster";
-import { computeShiftSplit, splitErrorMessage } from "./shifts/shift-split";
+import { computeShiftSplit, previewFingerprint, splitErrorMessage } from "./shifts/shift-split";
 
 /**
  * Previews a shift's split for the manager. Persists nothing.
@@ -40,7 +40,14 @@ export async function previewShiftSplit(
   ]);
   try {
     const rows = computeShiftSplit(roster, parsed.data, rule);
-    return { status: "ok", values, totalCents: parsed.data.totalCents, ruleType: rule, rows };
+    return {
+      status: "ok",
+      values,
+      totalCents: parsed.data.totalCents,
+      ruleType: rule,
+      preview: previewFingerprint(rows),
+      rows,
+    };
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };
   }

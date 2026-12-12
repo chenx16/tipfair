@@ -1,14 +1,63 @@
 "use server";
 
+import { refresh } from "next/cache";
+import { poolingRuleSchema } from "@/lib/validation/pooling-rule-schema";
+import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
 import { requireRole } from "../auth/require-role";
+import { getPrisma } from "../prisma";
 import type { SettingsFormState } from "./settings-form-state";
 
-/** Owner-only: saves the venue's pooling rule type. Stub: #26 AC1 (red). */
+/**
+ * Owner-only: saves the venue's pooling rule type and writes an AuditLog row, since the rule
+ * decides everyone's share. `venueId` is bound by the page but still comes from the client, so
+ * the write uses the venue requireRole returned. An unchanged type writes nothing.
+ */
 export async function savePoolingRule(
   venueId: string,
   _prevState: SettingsFormState,
-  _formData: FormData,
+  formData: FormData,
 ): Promise<SettingsFormState> {
-  await requireRole(venueId, ["OWNER"]);
-  return { status: "idle" };
+  const owner = await requireRole(venueId, ["OWNER"]);
+
+  const parsed = poolingRuleSchema.safeParse({ type: formData.get("type") });
+  if (!parsed.success) return { status: "invalid", fieldErrors: toFieldErrors(parsed.error) };
+  const { type } = parsed.data;
+
+  const prisma = getPrisma();
+  try {
+    const current = await prisma.poolingRule.findUnique({
+      where: { venueId: owner.venueId },
+      select: { type: true },
+    });
+    if (current?.type === type) return { status: "saved" };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.poolingRule.upsert({
+        where: { venueId: owner.venueId },
+        create: { venueId: owner.venueId, type },
+        update: { type },
+      });
+      await tx.auditLog.create({
+        data: {
+          venueId: owner.venueId,
+          actorId: owner.userId,
+          action: "pooling_rule.changed",
+          entityType: "PoolingRule",
+          entityId: owner.venueId,
+          before: { type: current?.type ?? null },
+          after: { type },
+        },
+      });
+    });
+  } catch (error) {
+    console.error("savePoolingRule failed", error);
+    return {
+      status: "invalid",
+      fieldErrors: {},
+      formError: "Could not save the pooling rule. Please try again.",
+    };
+  }
+
+  refresh();
+  return { status: "saved" };
 }

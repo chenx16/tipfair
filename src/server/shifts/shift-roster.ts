@@ -14,6 +14,8 @@ export interface RosterMember {
   name: string;
   /** Their membership role, read from the database and passed to the split engine (#61). */
   role: Role;
+  /** Their StaffRole's id, or null when none is assigned (decides the set-aside group, #32). */
+  staffRoleId: string | null;
   /** Their StaffRole's name, e.g. "Server", or null when none is assigned. */
   staffRoleName: string | null;
   /** Role points; 1 (hours-only) when no StaffRole is assigned. */

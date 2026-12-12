@@ -47,6 +47,42 @@ export class TipPoolExcludedError extends ShiftSplitError {
   }
 }
 
+/** A set-aside that applied to a split: who was in the group and how many cents it got (#32). */
+export interface AppliedSetAside {
+  staffRoleName: string;
+  percent: number;
+  cents: number;
+  /** The memberships in the set-aside group, in row order. */
+  membershipIds: string[];
+}
+
+/** A split's rows, and the set-aside if one applied. */
+export interface ShiftSplit {
+  rows: PreviewRow[];
+  setAside: AppliedSetAside | null;
+}
+
+/** The venue's set-aside as split needs it (see VenueSetAside). */
+export interface SetAsideSetting {
+  staffRoleId: string;
+  staffRoleName: string;
+  percent: number;
+}
+
+/**
+ * Splits a shift like computeShiftSplit, with the venue's set-aside (#32): members whose job
+ * role is the set-aside role share its percentage; the rest is split by the rule.
+ */
+export function splitShift(
+  roster: RosterMember[],
+  input: ShiftSplitInput,
+  rule: PoolingRuleType,
+  setAside: SetAsideSetting | null,
+): ShiftSplit {
+  void setAside;
+  return { rows: computeShiftSplit(roster, input, rule), setAside: null };
+}
+
 const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
 
 /**
@@ -105,7 +141,8 @@ export function splitErrorMessage(error: unknown): string {
  * The preview hands it to the approve form; approve recomputes the split and refuses if the
  * fingerprint differs, so the saved shares always match the table the manager checked (#61).
  */
-export function previewFingerprint(rows: PreviewRow[]): string {
+export function previewFingerprint(rows: PreviewRow[], setAside?: AppliedSetAside | null): string {
+  void setAside;
   return rows
     .map(({ membershipId, points, cents }) => `${membershipId}:${points}:${cents}`)
     .join("|");

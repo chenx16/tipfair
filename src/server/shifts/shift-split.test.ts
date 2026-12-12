@@ -6,6 +6,7 @@ import {
   previewFingerprint,
   splitErrorMessage,
   TipPoolExcludedError,
+  splitShift,
 } from "./shift-split";
 import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 
@@ -14,6 +15,7 @@ const ROSTER: RosterMember[] = [
     membershipId: "m-sam",
     role: "STAFF",
     name: "Sam Server",
+    staffRoleId: "sr-server",
     staffRoleName: "Server",
     points: 1,
     supervisor: false,
@@ -22,6 +24,7 @@ const ROSTER: RosterMember[] = [
     membershipId: "m-sky",
     role: "STAFF",
     name: "Sky Server",
+    staffRoleId: "sr-server",
     staffRoleName: "Server",
     points: 1,
     supervisor: false,
@@ -30,6 +33,7 @@ const ROSTER: RosterMember[] = [
     membershipId: "m-ben",
     role: "STAFF",
     name: "Ben Busser",
+    staffRoleId: "sr-busser",
     staffRoleName: "Busser",
     points: 0.5,
     supervisor: false,
@@ -161,6 +165,7 @@ describe("computeShiftSplit with the venue's pooling rule (#26 AC3)", () => {
         membershipId: "m-sam",
         role: "STAFF",
         name: "Sam",
+        staffRoleId: "sr-trainee",
         staffRoleName: "Trainee",
         points: 0,
         supervisor: false,
@@ -211,6 +216,7 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
         membershipId: "m-secret-id",
         role: "STAFF",
         name: "Sam",
+        staffRoleId: "sr-server",
         staffRoleName: "Server",
         points: -1,
         supervisor: false,
@@ -337,5 +343,91 @@ describe("computeShiftSplit rows carry the leftover cent (#28 AC4)", () => {
       { membershipId: "m-sky", cents: 50, leftoverCents: 0 },
       { membershipId: "m-sam", cents: 51, leftoverCents: 1 },
     ]);
+  });
+});
+
+describe("splitShift with the venue's set-aside (#32)", () => {
+  const BAR_ROSTER: RosterMember[] = [
+    {
+      membershipId: "m-sam",
+      role: "STAFF",
+      name: "Sam",
+      staffRoleId: "sr-server",
+      staffRoleName: "Server",
+      points: 1,
+      supervisor: false,
+    },
+    {
+      membershipId: "m-bo",
+      role: "STAFF",
+      name: "Bo",
+      staffRoleId: "sr-bar",
+      staffRoleName: "Bar",
+      points: 1,
+      supervisor: false,
+    },
+    {
+      membershipId: "m-bea",
+      role: "STAFF",
+      name: "Bea",
+      staffRoleId: "sr-bar",
+      staffRoleName: "Bar",
+      points: 1,
+      supervisor: false,
+    },
+  ];
+  const INPUT = {
+    totalCents: 40000,
+    entries: [
+      { membershipId: "m-sam", hours: 6 },
+      { membershipId: "m-bo", hours: 6 },
+      { membershipId: "m-bea", hours: 4 },
+    ],
+  };
+  const BAR = { staffRoleId: "sr-bar", staffRoleName: "Bar", percent: 10 };
+
+  it("gives the set-aside role its percentage and reports it", () => {
+    const { rows, setAside } = splitShift(BAR_ROSTER, INPUT, "HOURS_X_POINTS", BAR);
+
+    expect(rows.map((row) => [row.membershipId, row.cents])).toEqual([
+      ["m-sam", 36000],
+      ["m-bo", 2400],
+      ["m-bea", 1600],
+    ]);
+    expect(setAside).toEqual({
+      staffRoleName: "Bar",
+      percent: 10,
+      cents: 4000,
+      membershipIds: ["m-bo", "m-bea"],
+    });
+  });
+
+  it("reports no set-aside when nobody in the role worked", () => {
+    const { rows, setAside } = splitShift(
+      BAR_ROSTER,
+      { totalCents: 10000, entries: [{ membershipId: "m-sam", hours: 6 }] },
+      "HOURS_X_POINTS",
+      BAR,
+    );
+
+    expect(rows.map((row) => row.cents)).toEqual([10000]);
+    expect(setAside).toBeNull();
+  });
+
+  it("without a set-aside, matches computeShiftSplit", () => {
+    expect(splitShift(BAR_ROSTER, INPUT, "HOURS", null)).toEqual({
+      rows: computeShiftSplit(BAR_ROSTER, INPUT, "HOURS"),
+      setAside: null,
+    });
+  });
+
+  it("the preview fingerprint changes with the set-aside", () => {
+    const withBar = splitShift(BAR_ROSTER, INPUT, "HOURS_X_POINTS", BAR);
+    const without = splitShift(BAR_ROSTER, INPUT, "HOURS_X_POINTS", null);
+
+    expect(previewFingerprint(withBar.rows, withBar.setAside)).not.toBe(
+      previewFingerprint(without.rows, without.setAside),
+    );
+    expect(previewFingerprint(without.rows, null)).toBe(previewFingerprint(without.rows));
   });
 });

@@ -22,6 +22,7 @@ vi.mock("@/server/prisma", () => {
     poolingRule: { findUnique: async () => null },
     // Approve locks the venue row, then reads and saves in one transaction (#61).
     $queryRaw: async () => [],
+    membership: { findUnique: async () => ({ role: "MANAGER" }) },
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
   };
   return { getPrisma: () => db };

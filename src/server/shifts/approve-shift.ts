@@ -7,7 +7,8 @@ import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
 import type { PreviewRow } from "../shift-preview-state";
 import type { ApproveState } from "./approve-state";
-import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
+import { ForbiddenError } from "../auth/role-guard";
+import { accessErrorMessage, isShiftManagerRole, SHIFT_MANAGER_ROLES } from "./shift-access";
 import { readPoolingRuleType } from "../venues/pooling-rule";
 import { lockVenueRow } from "../venues/venue-lock";
 import { readShiftRoster } from "./shift-roster";
@@ -48,6 +49,15 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
   // so the roster and rule read here are still current when the shift is saved (#61).
   return getPrisma().$transaction(async (tx): Promise<ApproveState> => {
     await lockVenueRow(tx, caller.venueId);
+    // A role change commits only between transactions, so re-read the caller's role under the lock:
+    // a manager demoted after requireRole cannot approve (#62 security review Low 2).
+    const current = await tx.membership.findUnique({
+      where: { userId_venueId: { userId: caller.userId, venueId: caller.venueId } },
+      select: { role: true },
+    });
+    if (!current || !isShiftManagerRole(current.role)) {
+      return { status: "error", message: accessErrorMessage(new ForbiddenError()) };
+    }
     const [roster, rule] = await Promise.all([
       readShiftRoster(tx, caller.venueId),
       readPoolingRuleType(tx, caller.venueId),

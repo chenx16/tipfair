@@ -11,12 +11,14 @@ const mocks = vi.hoisted(() => ({
   membershipUpdate: vi.fn(),
   auditLogCreate: vi.fn(),
   refresh: vi.fn(),
+  lockVenue: vi.fn(),
 }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("next/cache", () => ({ refresh: mocks.refresh }));
 vi.mock("../prisma", () => {
   const tx = {
+    $queryRaw: mocks.lockVenue,
     membership: { update: mocks.membershipUpdate },
     auditLog: { create: mocks.auditLogCreate },
   };
@@ -176,5 +178,21 @@ describe("changeMemberRole (#23 AC4)", () => {
       fieldErrors: {},
       formError: "Could not change the role. Please try again.",
     });
+  });
+});
+
+describe("changeMemberRole serialises with shift approval (#61 AC2)", () => {
+  it("locks the venue row inside the transaction before changing the role", async () => {
+    await change("m-sam", { role: "MANAGER", staffRoleId: "" });
+
+    expect(mocks.lockVenue).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocks.lockVenue.mock.calls[0];
+    expect((sql as TemplateStringsArray).join("?")).toMatch(
+      /FROM "Venue" WHERE "id" = \? FOR UPDATE/,
+    );
+    expect(params).toEqual(["venue-a"]);
+    expect(mocks.lockVenue.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.membershipUpdate.mock.invocationCallOrder[0],
+    );
   });
 });

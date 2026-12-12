@@ -15,9 +15,15 @@ vi.mock("./shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster
 vi.mock("./venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-sky", name: "Sky Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  { membershipId: "m-sky", role: "STAFF", name: "Sky Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
 ];
 
 interface Row {

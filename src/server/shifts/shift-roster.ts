@@ -1,4 +1,6 @@
+import type { Role } from "@/lib/split/split-tips";
 import { requireRole } from "../auth/require-role";
+import type { Prisma } from "../generated/prisma/client";
 import { getPrisma } from "../prisma";
 import { SHIFT_MANAGER_ROLES } from "./shift-access";
 
@@ -6,6 +8,8 @@ import { SHIFT_MANAGER_ROLES } from "./shift-access";
 export interface RosterMember {
   membershipId: string;
   name: string;
+  /** Their membership role, read from the database and passed to the split engine (#61). */
+  role: Role;
   /** Their StaffRole's name, e.g. "Server", or null when none is assigned. */
   staffRoleName: string | null;
   /** Role points; 1 (hours-only) when no StaffRole is assigned. */
@@ -30,4 +34,17 @@ export async function listShiftRoster(venueId: string): Promise<RosterMember[]> 
     staffRoleName: member.staffRole?.name ?? null,
     points: member.staffRole ? member.staffRole.points.toNumber() : 1,
   }));
+}
+
+/**
+ * The venue's STAFF members, read with the given client (e.g. inside approve's transaction).
+ * No role check: the caller must already have called requireRole for this venue.
+ */
+export async function readShiftRoster(
+  db: Prisma.TransactionClient,
+  venueId: string,
+): Promise<RosterMember[]> {
+  void db;
+  void venueId;
+  return [];
 }

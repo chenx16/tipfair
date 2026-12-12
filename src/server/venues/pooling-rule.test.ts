@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
-import { loadPoolingRuleType } from "./pooling-rule";
+import { loadPoolingRuleType, readPoolingRuleType } from "./pooling-rule";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -46,4 +46,20 @@ describe("loadPoolingRuleType (#26 AC3: the rule is saved per venue)", () => {
       expect(mocks.findUnique).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("readPoolingRuleType (#61 AC2)", () => {
+  it("reads the venue's rule with the given client", async () => {
+    const findUnique = vi.fn().mockResolvedValue({ type: "POINTS" });
+    const tx = { poolingRule: { findUnique } } as unknown as Parameters<
+      typeof readPoolingRuleType
+    >[0];
+
+    await expect(readPoolingRuleType(tx, "venue-a")).resolves.toBe("POINTS");
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { venueId: "venue-a" },
+      select: { type: true },
+    });
+    expect(mocks.findUnique).not.toHaveBeenCalled();
+  });
 });

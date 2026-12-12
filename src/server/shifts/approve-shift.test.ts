@@ -10,18 +10,37 @@ const mocks = vi.hoisted(() => ({
   listShiftRoster: vi.fn(),
   createShift: vi.fn(),
   loadPoolingRuleType: vi.fn(),
+  lockVenue: vi.fn(),
 }));
 
+// The transaction client approve gets (#61 AC2): it locks the venue row, reads and saves.
+const TX = vi.hoisted(() => ({ $queryRaw: vi.fn(), shift: { create: vi.fn() } }));
+
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
-vi.mock("./shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
-vi.mock("../venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
+vi.mock("./shift-roster", () => ({
+  listShiftRoster: mocks.listShiftRoster,
+  readShiftRoster: mocks.listShiftRoster,
+}));
+vi.mock("../venues/pooling-rule", () => ({
+  loadPoolingRuleType: mocks.loadPoolingRuleType,
+  readPoolingRuleType: mocks.loadPoolingRuleType,
+}));
 vi.mock("../prisma", () => ({
-  getPrisma: () => ({ shift: { create: mocks.createShift } }),
+  getPrisma: () => ({
+    shift: { create: mocks.createShift },
+    $transaction: (fn: (tx: typeof TX) => Promise<unknown>) => fn(TX),
+  }),
 }));
 
 const ROSTER: RosterMember[] = [
-  { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
-  { membershipId: "m-ben", name: "Ben Busser", staffRoleName: "Busser", points: 0.5 },
+  { membershipId: "m-sam", role: "STAFF", name: "Sam Server", staffRoleName: "Server", points: 1 },
+  {
+    membershipId: "m-ben",
+    role: "STAFF",
+    name: "Ben Busser",
+    staffRoleName: "Busser",
+    points: 0.5,
+  },
 ];
 
 interface Row {
@@ -94,6 +113,10 @@ beforeEach(() => {
   mocks.createShift.mockResolvedValue({ id: "shift-1" });
   mocks.loadPoolingRuleType.mockReset();
   mocks.loadPoolingRuleType.mockResolvedValue("HOURS_X_POINTS");
+  mocks.lockVenue.mockReset();
+  mocks.lockVenue.mockResolvedValue([{ id: "venue-a" }]);
+  TX.$queryRaw = mocks.lockVenue;
+  TX.shift.create = mocks.createShift;
 });
 
 describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
@@ -275,5 +298,35 @@ describe("approveShift refuses a split that changed since the preview (#61 AC1)"
 
   it("saves when the split still matches the preview", async () => {
     await expect(approve()).resolves.toEqual({ status: "approved", shiftId: "shift-1" });
+  });
+});
+
+describe("approveShift reads and saves under the venue lock (#61 AC2)", () => {
+  it("locks the venue row, then reads the roster and rule and saves, in one transaction", async () => {
+    await expect(approve()).resolves.toEqual({ status: "approved", shiftId: "shift-1" });
+
+    expect(mocks.lockVenue).toHaveBeenCalledTimes(1);
+    const [sql, ...params] = mocks.lockVenue.mock.calls[0];
+    expect((sql as TemplateStringsArray).join("?")).toMatch(
+      /FROM "Venue" WHERE "id" = \? FOR UPDATE/,
+    );
+    expect(params).toEqual(["venue-a"]);
+    expect(mocks.listShiftRoster).toHaveBeenCalledWith(TX, "venue-a");
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith(TX, "venue-a");
+    const lockedAt = mocks.lockVenue.mock.invocationCallOrder[0];
+    expect(lockedAt).toBeLessThan(mocks.listShiftRoster.mock.invocationCallOrder[0]);
+    expect(lockedAt).toBeLessThan(mocks.loadPoolingRuleType.mock.invocationCallOrder[0]);
+    expect(mocks.createShift.mock.contexts[0]).toBe(TX.shift);
+  });
+
+  it("refuses a member who is no longer STAFF (promoted since the preview), and saves nothing", async () => {
+    const previewed = shiftForm("100.00", SAM_AND_BEN);
+    mocks.listShiftRoster.mockResolvedValue([ROSTER[0]]); // Ben became a MANAGER
+
+    await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
+      status: "error",
+      message: "Pick each staff member from this venue's staff list",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
   });
 });

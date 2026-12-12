@@ -9,7 +9,8 @@ const POINTS_FORMAT = /^\d{1,3}(\.\d{1,2})?$/;
 const MIN_POINTS = 0.01;
 const MAX_POINTS = 99.99;
 
-const points = z
+/** Job-role points: a plain number with at most 2 decimals, 0.01–99.99. */
+export const pointsSchema = z
   .string("Points must be a number with at most 2 decimals")
   .trim()
   .regex(POINTS_FORMAT, "Points must be a number with at most 2 decimals")
@@ -30,7 +31,7 @@ export const staffRoleSchema = z.object({
     .trim()
     .min(1, "Role name is required")
     .max(MAX_ROLE_NAME, `Role name must be at most ${MAX_ROLE_NAME} characters`),
-  points,
+  points: pointsSchema,
   /** The "supervisor" checkbox: "on" when ticked, absent otherwise (#27). */
   isSupervisor: z
     .literal("on", "Supervisor must be ticked or left empty")

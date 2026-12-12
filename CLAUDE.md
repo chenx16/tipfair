@@ -85,7 +85,10 @@ MANAGER and STAFF (audited); `/invites/[token]` accepts an invite (`src/server/i
 Shifts (S1-8): OWNER/MANAGER open `/venues/[venueId]/shifts/new`, pick STAFF members from the venue's
 roster (`src/server/shifts/shift-roster.ts`; points from their StaffRole, 1.0 if none), preview
 (`src/server/preview-shift-split.ts`) and approve (`src/server/shifts/approve-shift.ts`), which
-recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as APPROVED. Staff see only
+recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as APPROVED. Approve runs in
+one transaction under the venue row lock (`lockVenueRow`; role changes take the same lock), reads the roster
+and rule inside it, and refuses if the rule or the split (`previewFingerprint` in `shift-split.ts`) differs
+from what the manager previewed. Staff see only
 their own shares on approved shifts (`src/server/shifts/my-shares.ts`). The client sends only ids, a
 date, the total and hours; names, points and cents are never taken from the client.
 Pooling rules (S2-1): `/venues/[venueId]/settings` lets the OWNER pick the venue's rule (HOURS,

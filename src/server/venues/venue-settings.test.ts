@@ -107,3 +107,21 @@ describe("getVenueSettingsPage shows the set-aside (#32)", () => {
     });
   });
 });
+
+describe("getVenueSettingsPage ignores a supervisor set-aside (#32 security review Low 3)", () => {
+  it("shows no set-aside when its role is now a supervisor (it no longer applies)", async () => {
+    mocks.venueFindUnique.mockResolvedValue({
+      name: "Corner Café",
+      poolingRule: {
+        type: "HOURS_X_POINTS",
+        setAsidePercent: 10,
+        setAsideStaffRole: { id: "sr-lead", name: "Shift lead", isSupervisor: true },
+      },
+      staffRoles: [],
+    });
+
+    const page = await getVenueSettingsPage("venue-a");
+
+    expect(page.status === "ok" && page.data.setAside).toBeNull();
+  });
+});

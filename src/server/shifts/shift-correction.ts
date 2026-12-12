@@ -27,10 +27,11 @@ export interface SavedShift {
 }
 
 /** What an audit row records for a shift, before or after a correction. */
-export interface ShiftSnapshot {
+// A type alias, not an interface: Prisma's Json input accepts it (interfaces lack an index signature).
+export type ShiftSnapshot = {
   totalCents: number;
   entries: { membershipId: string; hours: number; cents: number }[];
-}
+};
 
 /** The shift has no saved rule (approved before #29), so it can't be recalculated the same way. */
 export class NoRuleRecordedError extends ShiftSplitError {

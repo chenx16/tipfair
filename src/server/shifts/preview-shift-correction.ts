@@ -1,15 +1,55 @@
 "use server";
 
+import {
+  correctionPreviewSchema,
+  formDataToCorrectionInput,
+} from "@/lib/validation/shift-correction-schema";
+import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
+import { requireRole } from "../auth/require-role";
+import { getPrisma } from "../prisma";
 import type { CorrectionPreviewState } from "./correction-state";
+import { readSavedShift } from "./saved-shift";
+import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
+import { recalculateShift } from "./shift-correction";
+import { previewFingerprint, splitErrorMessage } from "./shift-split";
 
 /**
  * Previews a correction of an approved shift: the split recalculated with the new total and
- * hours under the shift's own rule and saved points. Persists nothing. OWNER or MANAGER only.
+ * hours under the shift's own rule and saved points. Persists nothing. OWNER or MANAGER only;
+ * the shift is loaded scoped to the caller's venue (IDOR).
  */
 export async function previewShiftCorrection(
   _prev: CorrectionPreviewState,
   formData: FormData,
 ): Promise<CorrectionPreviewState> {
-  void formData;
-  return { status: "idle" };
+  const values = formDataToCorrectionInput(formData);
+
+  let venueId: string;
+  try {
+    venueId = (await requireRole(values.venueId, SHIFT_MANAGER_ROLES)).venueId;
+  } catch (error) {
+    return { status: "invalid", values, fieldErrors: {}, formError: accessErrorMessage(error) };
+  }
+
+  const parsed = correctionPreviewSchema.safeParse(values);
+  if (!parsed.success) {
+    return { status: "invalid", values, fieldErrors: toFieldErrors(parsed.error) };
+  }
+
+  const saved = await readSavedShift(getPrisma(), venueId, parsed.data.shiftId);
+  if (!saved) return { status: "invalid", values, fieldErrors: {}, formError: "Shift not found." };
+
+  try {
+    const rows = recalculateShift(saved, parsed.data);
+    return {
+      status: "ok",
+      values,
+      totalCents: parsed.data.totalCents,
+      preview: previewFingerprint(rows),
+      version: saved.version,
+      rows,
+    };
+  } catch (error) {
+    return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };
+  }
 }

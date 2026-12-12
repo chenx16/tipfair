@@ -81,7 +81,14 @@ roster (`src/server/shifts/shift-roster.ts`; points from their StaffRole, 1.0 if
 (`src/server/preview-shift-split.ts`) and approve (`src/server/shifts/approve-shift.ts`), which
 recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as APPROVED. Staff see only
 their own shares on approved shifts (`src/server/shifts/my-shares.ts`). The client sends only ids, a
-date, the total and hours; names, points and cents are never taken from the client. See
+date, the total and hours; names, points and cents are never taken from the client.
+Pooling rules (S2-1): `/venues/[venueId]/settings` lets the OWNER pick the venue's rule (HOURS,
+POINTS, HOURS_X_POINTS) and add/edit job roles and points (0.01–99.99, no delete); MANAGER reads it,
+STAFF see "Not allowed". Every change writes an `AuditLog` row (`pooling_rule.changed`,
+`staff_role.created`, `staff_role.updated`). The pure `applyPoolingRule` (`src/lib/split/pooling-rule.ts`)
+maps each entry before the split engine: HOURS → 1 point each; POINTS → 1 hour for anyone with hours > 0.
+Preview and approve load the rule with `loadPoolingRuleType` (`src/server/venues/pooling-rule.ts`;
+no saved row = HOURS_X_POINTS). See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

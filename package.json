@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "typecheck": "next typegen && tsc --noEmit",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate",

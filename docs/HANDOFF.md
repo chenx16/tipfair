@@ -50,7 +50,6 @@ Shared:
   test sign-in on production / localhost only).
 - `/deploy` (v1) needs Docker Desktop running. Under Node 26 (`.nvmrc` pins 24) it worked; `npm ci` warns that
   Prisma/esbuild install scripts are not covered by `allowScripts`, but the generated client was still created.
-  `/deploy stop` was not tried in the first run.
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in
   that session (see their CHANGELOGs).
 

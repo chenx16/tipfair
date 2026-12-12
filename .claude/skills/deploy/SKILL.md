@@ -145,8 +145,11 @@ user (the same thing `e2e/helpers/session.ts` does).
 
 ## Step 8 — Stop (`/deploy stop`)
 
-1. Find the dev server: `lsof -tiTCP:3000 -sTCP:LISTEN`. Check it is this repo's `next dev`
-   (`ps -o command= -p <pid>`); if so, stop it with `kill <pid>`. If it is something else, ask first.
+1. Find the dev server: `lsof -tiTCP:3000 -sTCP:LISTEN`. The listener shows up as `next-server (v16…)`; its
+   parent is the `next dev` process. Check both: the listener's working directory is this checkout
+   (`lsof -a -p <pid> -d cwd -Fn`) and its parent (`ps -o ppid= -p <pid>`, then `ps -o command= -p <ppid>`)
+   runs this checkout's `node_modules/.bin/next dev`. If so, `kill <ppid>` (that stops both) and wait until
+   port 3000 is free (bounded loop, ~15 s). If either check fails, ask first.
 2. `docker stop tipfair-local-db`. Keep the container (and its data) so the next `/deploy` is fast; remove it
    (`docker rm tipfair-local-db`) only if the user asks — that deletes the local demo data.
 3. Report what was stopped.

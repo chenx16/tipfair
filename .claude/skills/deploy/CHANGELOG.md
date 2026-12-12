@@ -21,5 +21,9 @@ that worktree had no `.env`; in a checkout with one, Prisma would have taken `.e
 now says to write the prefix out literally, and runs a read-only `prisma migrate status` first and stops unless
 it reports `localhost:55432`.
 
+`/deploy stop` was tried right after: killing the parent `next dev` freed port 3000 and `docker stop` left the
+container `Exited (0)`. Step 8 now says the listener is named `next-server (v16…)`, not `next dev`, and checks
+its working directory and parent before killing.
+
 Includes the same "When to run" rule as `/add-feature` and `/create-pr` v2.1+: the skill runs only when the
 user asked for it directly in this session.

@@ -8,6 +8,8 @@ export interface MyShare {
   /** Shift date, YYYY-MM-DD. */
   date: string;
   amountCents: number;
+  /** Cents of the share that came from leftover rounding (0 or 1). */
+  leftoverCents: number;
 }
 
 /** The newest shares to show; full history by week and month comes in S2-5. */

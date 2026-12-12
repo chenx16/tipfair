@@ -23,6 +23,7 @@ describe("listMyApprovedShares (#24 AC4)", () => {
     mocks.findMany.mockResolvedValue([
       {
         amountCents: 7500,
+        leftoverCents: 1,
         shift: {
           id: "shift-1",
           date: new Date("2026-12-11T00:00:00.000Z"),
@@ -32,7 +33,13 @@ describe("listMyApprovedShares (#24 AC4)", () => {
     ]);
 
     await expect(listMyApprovedShares()).resolves.toEqual([
-      { shiftId: "shift-1", venueName: "Demo Café", date: "2026-12-11", amountCents: 7500 },
+      {
+        shiftId: "shift-1",
+        venueName: "Demo Café",
+        date: "2026-12-11",
+        amountCents: 7500,
+        leftoverCents: 1,
+      },
     ]);
     expect(mocks.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

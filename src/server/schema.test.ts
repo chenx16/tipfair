@@ -78,6 +78,11 @@ describe("prisma schema models (AC1)", () => {
     expect(fieldType("StaffRole", "isSupervisor")).toBe("Boolean");
     expect(blockBody("model", "StaffRole")).toMatch(/isSupervisor\s+Boolean\s+@default\(false\)/);
   });
+
+  it("ShiftShare records how many leftover cents the share got (#28 AC5)", () => {
+    expect(fieldType("ShiftShare", "leftoverCents")).toBe("Int");
+    expect(blockBody("model", "ShiftShare")).toMatch(/leftoverCents\s+Int\s+@default\(0\)/);
+  });
 });
 
 describe("Auth.js adapter models (#18 AC1)", () => {

@@ -70,6 +70,19 @@ describe("prisma migrations (AC3)", () => {
     );
   });
 
+  it("has a share_leftover_cents migration after staff_role_supervisor that adds leftoverCents (#28 AC5)", () => {
+    const folders = migrationFolders();
+    const leftover = folders.find((name) => /^\d{14}_share_leftover_cents$/.test(name));
+    const supervisor = folders.find((name) => /^\d{14}_staff_role_supervisor$/.test(name));
+    expect(leftover).toBeDefined();
+    expect(leftover! > supervisor!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, leftover!, "migration.sql"), "utf8");
+    expect(sql).toMatch(
+      /ALTER TABLE "ShiftShare" ADD COLUMN\s+"leftoverCents" INTEGER NOT NULL DEFAULT 0/,
+    );
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

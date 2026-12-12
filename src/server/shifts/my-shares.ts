@@ -10,6 +10,16 @@ export interface MyShare {
   amountCents: number;
   /** Cents of the share that came from leftover rounding (0 or 1). */
   leftoverCents: number;
+  /** The shift's total tips in cents. */
+  totalCents: number;
+  /** Your hours on the shift (null if your entry is missing). */
+  hours: number | null;
+  /** The points the rule used for you (null if your entry is missing). */
+  points: number | null;
+  /** Your weight under the shift's rule, e.g. "6.00"; null if the rule was not recorded. */
+  weight: string | null;
+  /** Sum of everyone's weight on the shift; null if the rule was not recorded. */
+  totalWeight: string | null;
 }
 
 /** The newest shares to show; full history by week and month comes in S2-5. */

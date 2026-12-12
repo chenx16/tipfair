@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { MySharesList } from "./MySharesList";
 
+/** Breakdown fields the existing fixtures don't care about (#29). */
+const BREAKDOWN = {
+  totalCents: 10000,
+  hours: 6,
+  points: 1,
+  weight: "6.00",
+  totalWeight: "8.00",
+};
+
 describe("MySharesList (#24 AC4)", () => {
   it("shows each approved share with its date and venue", () => {
     render(
@@ -13,6 +22,7 @@ describe("MySharesList (#24 AC4)", () => {
             date: "2026-12-11",
             amountCents: 7500,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
           {
             shiftId: "s-1",
@@ -20,6 +30,7 @@ describe("MySharesList (#24 AC4)", () => {
             date: "2026-12-10",
             amountCents: 123456,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
         ]}
       />,
@@ -43,6 +54,7 @@ describe("MySharesList (#24 AC4)", () => {
             date: "2026-12-11",
             amountCents: 7501,
             leftoverCents: 1,
+            ...BREAKDOWN,
           },
           {
             shiftId: "s-1",
@@ -50,6 +62,7 @@ describe("MySharesList (#24 AC4)", () => {
             date: "2026-12-10",
             amountCents: 2500,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
         ]}
       />,
@@ -74,6 +87,7 @@ describe("MySharesList (#24 AC4)", () => {
             date: "2026-12-10",
             amountCents: 2500,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
         ]}
       />,
@@ -101,6 +115,7 @@ describe("MySharesList lists approved shifts with the share (#29 AC1)", () => {
             date: "2026-12-12",
             amountCents: 4200,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
           {
             shiftId: "s-2",
@@ -108,6 +123,7 @@ describe("MySharesList lists approved shifts with the share (#29 AC1)", () => {
             date: "2026-12-11",
             amountCents: 1999,
             leftoverCents: 0,
+            ...BREAKDOWN,
           },
         ]}
       />,

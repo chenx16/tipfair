@@ -89,6 +89,12 @@ test.describe("with a seeded database", () => {
     await expect(breakdown).toContainText(
       `Total tips${dollars(totalCents)}Your hours6Your points1Your weight / total weight6.00 / 8.00`,
     );
+
+    // Tip history (#30): this week includes the share just approved; toggle to months.
+    const weekly = staffPage.getByRole("table", { name: "Tip history by week" });
+    await expect(weekly.getByRole("row").nth(1)).not.toContainText("$0.00");
+    await staffPage.getByRole("button", { name: "Monthly" }).click();
+    await expect(staffPage.getByRole("table", { name: "Tip history by month" })).toBeVisible();
     await staffContext.close();
   });
 

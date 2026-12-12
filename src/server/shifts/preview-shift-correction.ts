@@ -10,7 +10,7 @@ import { getPrisma } from "../prisma";
 import type { CorrectionPreviewState } from "./correction-state";
 import { readSavedShift } from "./saved-shift";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
-import { recalculateShift } from "./shift-correction";
+import { assertNotOwnShift, recalculateShift } from "./shift-correction";
 import { previewFingerprint, splitErrorMessage } from "./shift-split";
 
 /**
@@ -24,9 +24,9 @@ export async function previewShiftCorrection(
 ): Promise<CorrectionPreviewState> {
   const values = formDataToCorrectionInput(formData);
 
-  let venueId: string;
+  let caller: { id: string; venueId: string };
   try {
-    venueId = (await requireRole(values.venueId, SHIFT_MANAGER_ROLES)).venueId;
+    caller = await requireRole(values.venueId, SHIFT_MANAGER_ROLES);
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: accessErrorMessage(error) };
   }
@@ -36,10 +36,11 @@ export async function previewShiftCorrection(
     return { status: "invalid", values, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const saved = await readSavedShift(getPrisma(), venueId, parsed.data.shiftId);
+  const saved = await readSavedShift(getPrisma(), caller.venueId, parsed.data.shiftId);
   if (!saved) return { status: "invalid", values, fieldErrors: {}, formError: "Shift not found." };
 
   try {
+    assertNotOwnShift(saved, caller.id);
     const rows = recalculateShift(saved, parsed.data);
     return {
       status: "ok",

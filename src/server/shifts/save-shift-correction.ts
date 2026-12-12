@@ -15,7 +15,12 @@ import { lockVenueRow } from "../venues/venue-lock";
 import type { CorrectionSaveState } from "./correction-state";
 import { readSavedShift } from "./saved-shift";
 import { accessErrorMessage, isShiftManagerRole, SHIFT_MANAGER_ROLES } from "./shift-access";
-import { correctedSnapshot, recalculateShift, savedSnapshot } from "./shift-correction";
+import {
+  assertNotOwnShift,
+  correctedSnapshot,
+  recalculateShift,
+  savedSnapshot,
+} from "./shift-correction";
 import { previewFingerprint, splitErrorMessage } from "./shift-split";
 
 /** Sent back by the form from the preview; only compared, never saved. */
@@ -39,7 +44,7 @@ export async function saveShiftCorrection(
 ): Promise<CorrectionSaveState> {
   const values = formDataToCorrectionInput(formData);
 
-  let caller: { userId: string; venueId: string };
+  let caller: { id: string; userId: string; venueId: string };
   try {
     caller = await requireRole(values.venueId, SHIFT_MANAGER_ROLES);
   } catch (error) {
@@ -82,6 +87,8 @@ export async function saveShiftCorrection(
 
     let rows: PreviewRow[];
     try {
+      // Nobody corrects a shift they worked on, e.g. a member promoted to MANAGER since.
+      assertNotOwnShift(saved, caller.id);
       rows = recalculateShift(saved, correction);
     } catch (error) {
       return { status: "error", message: splitErrorMessage(error) };

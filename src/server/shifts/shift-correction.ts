@@ -59,8 +59,9 @@ export class OwnShiftError extends ShiftSplitError {
 
 /** Throws OwnShiftError if `callerMembershipId` has an entry on the shift. */
 export function assertNotOwnShift(saved: SavedShift, callerMembershipId: string): void {
-  void saved;
-  void callerMembershipId;
+  if (saved.entries.some((entry) => entry.membershipId === callerMembershipId)) {
+    throw new OwnShiftError();
+  }
 }
 
 /**

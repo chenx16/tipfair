@@ -76,7 +76,7 @@ Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/spl
 shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
-(`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+(`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`, `shift_rule_type`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
 `/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
@@ -106,7 +106,11 @@ with `TIP_POOL_EXCLUSION_MESSAGE`. Saving a MANAGER with a job role (role change
 the same message, and the forms hide the job-role select for MANAGER.
 Leftover cents (S2-3): `splitTipsDetailed` (`split-tips.ts`) marks each share's `leftoverCents` (0 or 1);
 preview rows carry it, approve saves it on `ShiftShare.leftoverCents`, and the preview table and
-"Your shares" show "+1¢" with the rule (`LEFTOVER_CENT_RULE`, `src/lib/split/leftover-rule.ts`). See
+"Your shares" show "+1¢" with the rule (`LEFTOVER_CENT_RULE`, `src/lib/split/leftover-rule.ts`).
+Staff breakdown (S2-4): approve saves the rule on `Shift.ruleType` (null for older shifts). Each row of
+"Your shares" opens a breakdown (total tips, your hours, points, weight / total weight, share); weights
+come from the pure `shareWeights` (`src/lib/split/share-weight.ts`). `listMyApprovedShares` reads
+coworkers' entries only to sum the total weight and returns just that sum. See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

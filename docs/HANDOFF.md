@@ -21,7 +21,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S1-9 CLAUDE.md split into `docs/claude/security.md` (OWASP Top 10) + `docs/claude/testing.md`; stack updated; PRD lists all 9 stories; Story 9 is the non-AI rule builder | [#25](https://github.com/chenx16/tipfair/issues/25) | this PR |
 | S2-1 Pooling rule settings: `/venues/[venueId]/settings` (OWNER edits, MANAGER reads, STAFF "Not allowed"), rule type HOURS / POINTS / HOURS_X_POINTS used by shift preview and approve (pure `applyPoolingRule`), add/edit job roles with points 0.01–99.99, audited (`pooling_rule.changed`, `staff_role.created`, `staff_role.updated`); no migration | [#26](https://github.com/chenx16/tipfair/issues/26) | see #26 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
-| `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | — | see branch `chore/deploy-skill` |
+| `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 

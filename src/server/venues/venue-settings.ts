@@ -37,7 +37,13 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
     where: { id: viewer.venueId },
     select: {
       name: true,
-      poolingRule: { select: { type: true } },
+      poolingRule: {
+        select: {
+          type: true,
+          setAsidePercent: true,
+          setAsideStaffRole: { select: { id: true, name: true } },
+        },
+      },
       staffRoles: {
         select: { id: true, name: true, points: true, isSupervisor: true },
         orderBy: [{ points: "desc" }, { name: "asc" }],
@@ -59,6 +65,20 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
         points: r.points.toString(),
         isSupervisor: r.isSupervisor,
       })),
+      setAside: setAsideOf(venue.poolingRule),
     },
   };
+}
+
+type SavedRule = {
+  setAsidePercent?: number | null;
+  setAsideStaffRole?: { id: string; name: string } | null;
+} | null;
+
+/** The saved set-aside, or null when no role or percent is saved. */
+function setAsideOf(rule: SavedRule): VenueSettingsData["setAside"] {
+  const role = rule?.setAsideStaffRole;
+  const percent = rule?.setAsidePercent;
+  if (!role || percent === null || percent === undefined) return null;
+  return { staffRoleId: role.id, staffRoleName: role.name, percent };
 }

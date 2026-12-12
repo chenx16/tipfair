@@ -36,13 +36,6 @@ export async function changeMemberRole(
   if (!RECORD_ID.test(membershipId)) return formError("Member not found.");
 
   const prisma = getPrisma();
-  const target = await prisma.membership.findFirst({
-    where: { id: membershipId, venueId: owner.venueId },
-    select: { id: true, role: true, staffRoleId: true },
-  });
-  if (!target) return formError("Member not found.");
-  if (target.role === "OWNER") return formError("The owner's role cannot be changed.");
-
   const next = parsed.data;
   if (next.staffRoleId) {
     const staffRole = await prisma.staffRole.findFirst({
@@ -57,11 +50,20 @@ export async function changeMemberRole(
     }
   }
 
+  let refused: ChangeMemberRoleState | null;
   try {
-    await prisma.$transaction(async (tx) => {
+    refused = await prisma.$transaction(async (tx) => {
       // Waits for an approve of this venue in progress, so it never saves a share for someone
-      // who stopped being STAFF mid-approve (#61).
+      // who stopped being STAFF mid-approve (#61). The member is read under the lock, so the
+      // OWNER check and the audit "before" are current (#62 security review Low 3).
       await lockVenueRow(tx, owner.venueId);
+      const target = await tx.membership.findFirst({
+        where: { id: membershipId, venueId: owner.venueId },
+        select: { id: true, role: true, staffRoleId: true },
+      });
+      if (!target) return formError("Member not found.");
+      if (target.role === "OWNER") return formError("The owner's role cannot be changed.");
+
       await tx.membership.update({
         where: { id: target.id },
         data: { role: next.role, staffRoleId: next.staffRoleId },
@@ -77,11 +79,13 @@ export async function changeMemberRole(
           after: { role: next.role, staffRoleId: next.staffRoleId },
         },
       });
+      return null;
     });
   } catch (error) {
     console.error("changeMemberRole failed", error);
     return formError("Could not change the role. Please try again.");
   }
+  if (refused) return refused;
 
   refresh();
   return { status: "saved" };

@@ -13,6 +13,12 @@ export interface SavedSettings {
  * draft never silently undoes another change.
  */
 export function settingsVersion(settings: SavedSettings): string {
-  void settings;
-  return "";
+  const aside = settings.setAside
+    ? `${settings.setAside.staffRoleId}:${settings.setAside.percent}`
+    : "none";
+  const roles = [...settings.roles]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((role) => `${role.id}:${role.points}`)
+    .join(",");
+  return `${settings.type}|${aside}|${roles}`;
 }

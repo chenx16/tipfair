@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RuleBuilder } from "@/components/RuleBuilder";
 import type { BuilderRole, RuleDraft } from "@/lib/rules/rule-builder";
+import { settingsVersion } from "@/lib/rules/settings-version";
 import { requireUser } from "@/server/auth/current-user";
 import { getVenueSettingsPage } from "@/server/venues/venue-settings";
 
@@ -64,7 +65,16 @@ async function Builder({ params }: { params: Promise<{ venueId: string }> }) {
           saved until you approve. Managers, owners and supervisors never get a share.
         </p>
       </header>
-      <RuleBuilder venueId={data.venueId} roles={roles} current={current} />
+      <RuleBuilder
+        venueId={data.venueId}
+        roles={roles}
+        current={current}
+        version={settingsVersion({
+          type: current.type,
+          setAside: current.setAside,
+          roles: roles.map((role) => ({ id: role.id, points: role.points })),
+        })}
+      />
     </>
   );
 }

@@ -1,6 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { z } from "zod";
+import { settingsVersion } from "@/lib/rules/settings-version";
+import { DEFAULT_POOLING_RULE } from "@/lib/split/pooling-rule";
 import { parseRuleDraftForm } from "@/lib/validation/rule-draft-schema";
 import { requireRole } from "../auth/require-role";
 import type { Membership } from "../generated/prisma/client";
@@ -13,6 +16,12 @@ import { lockVenueRow } from "./venue-lock";
 const AUDIT_REASON = "Rule builder";
 
 const UNKNOWN_ROLE = "Unknown job role. Reload the builder and try again.";
+
+const STALE_DRAFT =
+  "The rule or job roles changed since you opened the builder. Reload it and try again.";
+
+/** The settings version the builder started from (see settingsVersion); only compared. */
+const versionSchema = z.string().min(1).max(20_000);
 
 /** A refusal the form shows; nothing was written. */
 class DraftRefused extends Error {}
@@ -38,6 +47,8 @@ export async function approveRuleDraft(
   const parsed = parseRuleDraftForm(formData);
   if (!parsed.success) return refusal(parsed.message);
   const draft = parsed.data;
+  const version = versionSchema.safeParse(formData.get("version"));
+  if (!version.success) return refusal(STALE_DRAFT);
 
   try {
     await getPrisma().$transaction(async (tx) => {
@@ -47,6 +58,23 @@ export async function approveRuleDraft(
         select: { id: true, name: true, points: true, isSupervisor: true },
       });
       const byId = new Map(roles.map((role) => [role.id, role]));
+      const current = await tx.poolingRule.findUnique({
+        where: { venueId: owner.venueId },
+        select: { type: true, setAsideStaffRoleId: true, setAsidePercent: true },
+      });
+      // The settings the owner's draft started from must still be the saved ones (Low 4).
+      const savedSetAsideRole = current?.setAsideStaffRoleId
+        ? byId.get(current.setAsideStaffRoleId)
+        : undefined;
+      const saved = settingsVersion({
+        type: current?.type ?? DEFAULT_POOLING_RULE,
+        setAside:
+          savedSetAsideRole && !savedSetAsideRole.isSupervisor && current?.setAsidePercent != null
+            ? { staffRoleId: savedSetAsideRole.id, percent: current.setAsidePercent }
+            : null,
+        roles: roles.map((role) => ({ id: role.id, points: role.points.toNumber() })),
+      });
+      if (saved !== version.data) throw new DraftRefused(STALE_DRAFT);
       if (Object.keys(draft.points).some((id) => !byId.has(id))) {
         throw new DraftRefused(UNKNOWN_ROLE);
       }
@@ -81,10 +109,6 @@ export async function approveRuleDraft(
         });
       }
 
-      const current = await tx.poolingRule.findUnique({
-        where: { venueId: owner.venueId },
-        select: { type: true, setAsideStaffRoleId: true, setAsidePercent: true },
-      });
       const before = {
         type: current?.type ?? null,
         setAside:

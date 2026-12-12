@@ -42,7 +42,12 @@ let nextKey = 0;
  * shift preview, then Approve. Everything before Approve happens in the browser: nothing is
  * saved until the owner clicks it, and the server checks and audits the draft again.
  */
-export function RuleBuilder({ venueId, roles, current }: RuleBuilderProps): React.JSX.Element {
+export function RuleBuilder({
+  venueId,
+  roles,
+  current,
+  version,
+}: RuleBuilderProps): React.JSX.Element {
   const [template, setTemplate] = useState<TemplateId | null>(null);
   const [blocks, setBlocks] = useState<KeyedBlock[]>([]);
   const eligible = roles.filter((role) => !role.isSupervisor);
@@ -154,7 +159,7 @@ export function RuleBuilder({ venueId, roles, current }: RuleBuilderProps): Reac
         <SampleTable preview={preview} percent={draft.setAside?.percent ?? null} />
       </section>
 
-      <ApproveDraft venueId={venueId} draft={draft} disabled={hasErrors} />
+      <ApproveDraft venueId={venueId} draft={draft} version={version} disabled={hasErrors} />
     </div>
   );
 }
@@ -318,11 +323,12 @@ function SampleTable({
 interface ApproveDraftProps {
   venueId: string;
   draft: RuleDraft;
+  version: string;
   disabled: boolean;
 }
 
 /** The only place the builder talks to the server: the owner's explicit Approve. */
-function ApproveDraft({ venueId, draft, disabled }: ApproveDraftProps): React.JSX.Element {
+function ApproveDraft({ venueId, draft, version, disabled }: ApproveDraftProps): React.JSX.Element {
   const [state, formAction, pending] = useActionState(
     approveRuleDraft.bind(null, venueId),
     initialSettingsFormState,
@@ -340,6 +346,7 @@ function ApproveDraft({ venueId, draft, disabled }: ApproveDraftProps): React.JS
         name="setAsidePercent"
         value={draft.setAside ? String(draft.setAside.percent) : ""}
       />
+      <input type="hidden" name="version" value={version} />
       {state.status === "saved" && (
         <p role="status" className="text-green-800 dark:text-green-300">
           Rule saved. Shifts previewed from now on use it.

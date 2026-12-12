@@ -56,7 +56,8 @@ export function computeShiftSplit(
     if (!member) throw new NotOnRosterError();
     const ruled = applyPoolingRule(rule, {
       staffId: member.membershipId,
-      role: "STAFF",
+      // The membership's real role: the engine refuses MANAGER/OWNER entries (defence in depth).
+      role: member.role,
       hours: entry.hours,
       points: member.points,
     });
@@ -73,7 +74,7 @@ export function computeShiftSplit(
   return picked.map(({ member, hours, ruled }, i) => ({
     membershipId: member.membershipId,
     name: member.name,
-    role: "STAFF",
+    role: member.role,
     hours,
     points: ruled.points,
     cents: shares[i].cents,

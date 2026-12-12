@@ -8,8 +8,9 @@ import { getPrisma } from "../prisma";
 import type { PreviewRow } from "../shift-preview-state";
 import type { ApproveState } from "./approve-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shift-access";
-import { loadPoolingRuleType } from "../venues/pooling-rule";
-import { listShiftRoster } from "./shift-roster";
+import { readPoolingRuleType } from "../venues/pooling-rule";
+import { lockVenueRow } from "../venues/venue-lock";
+import { readShiftRoster } from "./shift-roster";
 import { computeShiftSplit, previewFingerprint, splitErrorMessage } from "./shift-split";
 
 /** The previewed split's fingerprint, sent back by the approve form. Only compared, never saved. */
@@ -40,46 +41,54 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
     return { status: "error", message: "Preview the shift again before approving" };
   }
 
-  const [roster, rule] = await Promise.all([
-    listShiftRoster(caller.venueId),
-    loadPoolingRuleType(caller.venueId),
-  ]);
-  if (rule !== previewed.data.type) {
-    return {
-      status: "error",
-      message: "The pooling rule changed since your preview. Preview the shift again.",
-    };
-  }
-  let rows: PreviewRow[];
-  try {
-    rows = computeShiftSplit(roster, parsed.data, rule);
-  } catch (error) {
-    return { status: "error", message: splitErrorMessage(error) };
-  }
-  if (previewFingerprint(rows) !== fingerprint.data) {
-    return {
-      status: "error",
-      message: "The split changed since your preview. Preview the shift again.",
-    };
-  }
+  const submitted = parsed.data;
+  const previewedRule = previewed.data.type;
+  const previewedSplit = fingerprint.data;
+  // One transaction under the venue lock: role, job-role and rule changes for this venue wait,
+  // so the roster and rule read here are still current when the shift is saved (#61).
+  return getPrisma().$transaction(async (tx): Promise<ApproveState> => {
+    await lockVenueRow(tx, caller.venueId);
+    const [roster, rule] = await Promise.all([
+      readShiftRoster(tx, caller.venueId),
+      readPoolingRuleType(tx, caller.venueId),
+    ]);
+    if (rule !== previewedRule) {
+      return {
+        status: "error",
+        message: "The pooling rule changed since your preview. Preview the shift again.",
+      };
+    }
+    let rows: PreviewRow[];
+    try {
+      rows = computeShiftSplit(roster, submitted, rule);
+    } catch (error) {
+      return { status: "error", message: splitErrorMessage(error) };
+    }
+    if (previewFingerprint(rows) !== previewedSplit) {
+      return {
+        status: "error",
+        message: "The split changed since your preview. Preview the shift again.",
+      };
+    }
 
-  const shift = await getPrisma().shift.create({
-    data: {
-      venueId: caller.venueId,
-      date: new Date(`${parsed.data.date}T00:00:00.000Z`),
-      totalCents: parsed.data.totalCents,
-      status: "APPROVED",
-      createdById: caller.userId,
-      approvedById: caller.userId,
-      approvedAt: new Date(),
-      entries: {
-        create: rows.map(({ membershipId, hours, points }) => ({ membershipId, hours, points })),
+    const shift = await tx.shift.create({
+      data: {
+        venueId: caller.venueId,
+        date: new Date(`${submitted.date}T00:00:00.000Z`),
+        totalCents: submitted.totalCents,
+        status: "APPROVED",
+        createdById: caller.userId,
+        approvedById: caller.userId,
+        approvedAt: new Date(),
+        entries: {
+          create: rows.map(({ membershipId, hours, points }) => ({ membershipId, hours, points })),
+        },
+        shares: {
+          create: rows.map(({ membershipId, cents }) => ({ membershipId, amountCents: cents })),
+        },
       },
-      shares: {
-        create: rows.map(({ membershipId, cents }) => ({ membershipId, amountCents: cents })),
-      },
-    },
-    select: { id: true },
+      select: { id: true },
+    });
+    return { status: "approved", shiftId: shift.id };
   });
-  return { status: "approved", shiftId: shift.id };
 }

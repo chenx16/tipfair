@@ -17,17 +17,11 @@ const mocks = vi.hoisted(() => ({
 const TX = vi.hoisted(() => ({ $queryRaw: vi.fn(), shift: { create: vi.fn() } }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
-vi.mock("./shift-roster", () => ({
-  listShiftRoster: mocks.listShiftRoster,
-  readShiftRoster: mocks.listShiftRoster,
-}));
-vi.mock("../venues/pooling-rule", () => ({
-  loadPoolingRuleType: mocks.loadPoolingRuleType,
-  readPoolingRuleType: mocks.loadPoolingRuleType,
-}));
+// Approve reads the roster and rule inside its transaction (#61 AC2).
+vi.mock("./shift-roster", () => ({ readShiftRoster: mocks.listShiftRoster }));
+vi.mock("../venues/pooling-rule", () => ({ readPoolingRuleType: mocks.loadPoolingRuleType }));
 vi.mock("../prisma", () => ({
   getPrisma: () => ({
-    shift: { create: mocks.createShift },
     $transaction: (fn: (tx: typeof TX) => Promise<unknown>) => fn(TX),
   }),
 }));
@@ -125,7 +119,7 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
 
     await approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS"));
 
-    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith("venue-a");
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith(TX, "venue-a");
     const { entries, shares } = mocks.createShift.mock.calls[0][0].data;
     expect(entries.create).toEqual([
       { membershipId: "m-sam", hours: 6, points: 1 },

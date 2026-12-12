@@ -181,7 +181,13 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
 
   it("hides raw engine messages that interpolate ids (e.g. negative role points)", () => {
     const badRoster: RosterMember[] = [
-      { membershipId: "m-secret-id", name: "Sam", staffRoleName: "Server", points: -1 },
+      {
+        membershipId: "m-secret-id",
+        role: "STAFF",
+        name: "Sam",
+        staffRoleName: "Server",
+        points: -1,
+      },
     ];
     let thrown: unknown;
     try {

@@ -19,21 +19,7 @@ export interface RosterMember {
 /** The venue's STAFF members for the shift form. OWNER or MANAGER only. */
 export async function listShiftRoster(venueId: string): Promise<RosterMember[]> {
   const membership = await requireRole(venueId, SHIFT_MANAGER_ROLES);
-  const staff = await getPrisma().membership.findMany({
-    where: { venueId: membership.venueId, role: "STAFF" },
-    select: {
-      id: true,
-      user: { select: { name: true, email: true } },
-      staffRole: { select: { name: true, points: true } },
-    },
-    orderBy: { createdAt: "asc" },
-  });
-  return staff.map((member) => ({
-    membershipId: member.id,
-    name: member.user.name ?? member.user.email,
-    staffRoleName: member.staffRole?.name ?? null,
-    points: member.staffRole ? member.staffRole.points.toNumber() : 1,
-  }));
+  return readShiftRoster(getPrisma(), membership.venueId);
 }
 
 /**
@@ -44,7 +30,21 @@ export async function readShiftRoster(
   db: Prisma.TransactionClient,
   venueId: string,
 ): Promise<RosterMember[]> {
-  void db;
-  void venueId;
-  return [];
+  const staff = await db.membership.findMany({
+    where: { venueId, role: "STAFF" },
+    select: {
+      id: true,
+      role: true,
+      user: { select: { name: true, email: true } },
+      staffRole: { select: { name: true, points: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return staff.map((member) => ({
+    membershipId: member.id,
+    role: member.role,
+    name: member.user.name ?? member.user.email,
+    staffRoleName: member.staffRole?.name ?? null,
+    points: member.staffRole ? member.staffRole.points.toNumber() : 1,
+  }));
 }

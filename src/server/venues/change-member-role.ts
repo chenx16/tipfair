@@ -5,6 +5,7 @@ import { RECORD_ID, memberRoleSchema } from "@/lib/validation/member-role-schema
 import { toFieldErrors } from "@/lib/validation/shift-preview-schema";
 import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
+import { lockVenueRow } from "./venue-lock";
 import type { ChangeMemberRoleState } from "./change-member-role-state";
 
 const formError = (message: string): ChangeMemberRoleState => ({
@@ -58,6 +59,9 @@ export async function changeMemberRole(
 
   try {
     await prisma.$transaction(async (tx) => {
+      // Waits for an approve of this venue in progress, so it never saves a share for someone
+      // who stopped being STAFF mid-approve (#61).
+      await lockVenueRow(tx, owner.venueId);
       await tx.membership.update({
         where: { id: target.id },
         data: { role: next.role, staffRoleId: next.staffRoleId },

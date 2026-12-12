@@ -12,11 +12,7 @@ export const RULE_READER_ROLES = ["OWNER", "MANAGER"] as const;
  */
 export async function loadPoolingRuleType(venueId: string): Promise<PoolingRuleType> {
   const membership = await requireRole(venueId, RULE_READER_ROLES);
-  const rule = await getPrisma().poolingRule.findUnique({
-    where: { venueId: membership.venueId },
-    select: { type: true },
-  });
-  return rule?.type ?? DEFAULT_POOLING_RULE;
+  return readPoolingRuleType(getPrisma(), membership.venueId);
 }
 
 /**
@@ -27,7 +23,9 @@ export async function readPoolingRuleType(
   db: Prisma.TransactionClient,
   venueId: string,
 ): Promise<PoolingRuleType> {
-  void db;
-  void venueId;
-  return DEFAULT_POOLING_RULE;
+  const rule = await db.poolingRule.findUnique({
+    where: { venueId },
+    select: { type: true },
+  });
+  return rule?.type ?? DEFAULT_POOLING_RULE;
 }

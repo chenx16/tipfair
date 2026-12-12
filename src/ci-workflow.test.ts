@@ -75,3 +75,11 @@ describe("actions (AC2: pinned to a commit)", () => {
     },
   );
 });
+
+describe("Vercel CLI (AC3: exact version)", () => {
+  it("installs the Vercel CLI at an exact version in every deploy job", () => {
+    const installs = [...CI.matchAll(/npm install --global vercel@(\S+)/g)].map(([, v]) => v);
+    expect(installs.length).toBe(2);
+    expect(installs.filter((v) => !/^\d+\.\d+\.\d+$/.test(v))).toEqual([]);
+  });
+});

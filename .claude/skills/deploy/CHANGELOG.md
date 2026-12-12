@@ -25,5 +25,11 @@ it reports `localhost:55432`.
 container `Exited (0)`. Step 8 now says the listener is named `next-server (v16…)`, not `next dev`, and checks
 its working directory and parent before killing.
 
+Security review on PR (security-reviewer agent, before opening): Medium 1 — the no-Docker mode started the
+dev server without the prefix, so a sign-in would have used `.env`'s database; it now keeps the prefix
+pointing at the (absent) local container, so DB access fails closed. Low 1 — a running server is reused only
+if this session's `/deploy` started it. Low 2 — Step 7 repeats the `migrate status` host check before creating
+a session.
+
 Includes the same "When to run" rule as `/add-feature` and `/create-pr` v2.1+: the skill runs only when the
 user asked for it directly in this session.

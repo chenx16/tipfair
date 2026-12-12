@@ -53,14 +53,19 @@ production: never do that.
    `nvm install` (it downloads Node from nodejs.org); if they decline, continue on the current version and note
    it in the report.
 3. **Port 3000:** `lsof -iTCP:3000 -sTCP:LISTEN`. If something listens, check whether it is already TipFair
-   (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/privacy` returns 200). If it is, ask whether to
-   reuse it (skip Step 4) or stop it; if it is something else, stop and ask.
+   (`curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/privacy` returns 200). Offer to reuse it
+   (skip Step 4) only if this session started it with `/deploy` (its `<scratchpad>/tipfair-dev.log` exists);
+   any other TipFair server may be using `.env`'s database, so recommend stopping it (Step 8.1) and starting
+   fresh. If the user still reuses it, say in the report that its database was not checked. If it is something
+   else, stop and ask.
 4. **Docker:** `docker info --format '{{.ServerVersion}}'`. If the daemon is not running, ask the user whether
    to start Docker Desktop (`open -a Docker`), then wait with a bounded loop (at most ~90 s), e.g.
    `for i in $(seq 1 45); do docker info >/dev/null 2>&1 && break; sleep 2; done`. If Docker is not installed
    or the user declines, say that only signed-out pages (`/`, `/privacy`, `/terms`) will work without a
-   database, and ask whether to continue that way (then skip Step 2 and Step 7, and start the dev server in
-   Step 4 **without** the DB prefix — signed-out pages never connect to a database).
+   database, and ask whether to continue that way. Then skip Step 2 and Step 7, but still start the dev server
+   in Step 4 **with** the full prefix: nothing listens on `localhost:55432`, so any page that touches the
+   database fails instead of falling back to `.env` (which may be Neon production). Say that sign-in and
+   signed-in pages will not work in this mode.
 
 Never read, print or source `.env*` files at any step.
 
@@ -135,12 +140,14 @@ user (the same thing `e2e/helpers/session.ts` does).
 
 1. The email must be one of the seeded users in `src/server/seed/demo-seed.ts` (`owner@`, `manager@`, `sam@`,
    `sky@`, `ben@example.com`); refuse anything else.
-2. `<prefix> npx tsx e2e/helpers/db-task.ts create-session <email>` — prints a session token valid for 1 hour.
-3. Give the user the token and these steps: open `http://localhost:3000`, open the browser console and run
+2. Repeat the read-only host check from Step 2.3 (`<prefix> npx prisma migrate status` must name
+   `localhost:55432`); `db-task.ts` itself accepts any `DATABASE_URL` (open S1-7 Low #5).
+3. `<prefix> npx tsx e2e/helpers/db-task.ts create-session <email>` — prints a session token valid for 1 hour.
+4. Give the user the token and these steps: open `http://localhost:3000`, open the browser console and run
    `document.cookie = "authjs.session-token=<token>; path=/"`, then open `/dashboard`.
    Say that the token works only against this throwaway local database and expires in an hour. Never create a
    session against any other database.
-4. Optional check: `curl -s -o /dev/null -w '%{http_code}' -b "authjs.session-token=<token>" http://localhost:3000/dashboard`
+5. Optional check: `curl -s -o /dev/null -w '%{http_code}' -b "authjs.session-token=<token>" http://localhost:3000/dashboard`
    should be 200 and the body should contain the user's name.
 
 ## Step 8 — Stop (`/deploy stop`)

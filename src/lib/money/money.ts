@@ -26,8 +26,7 @@ export function formatCents(cents: number): string {
 
 /** Integer cents as a plain amount for a form field: 12345 → "123.45" (no $, no commas). */
 export function centsToAmount(cents: number): string {
-  void cents;
-  return "";
+  return formatCents(cents).slice(1).replaceAll(",", "");
 }
 
 function groupThousands(digits: string): string {

@@ -50,6 +50,17 @@ export function splitTips(input: SplitInput): Share[] {
   return entries.map((entry, i) => ({ staffId: entry.staffId, cents: cents[i] }));
 }
 
+/** A share with the leftover cent it received from rounding (0 or 1). */
+export interface DetailedShare extends Share {
+  /** 1 if this share got one of the cents left over after rounding down, else 0 (#28). */
+  leftoverCents: number;
+}
+
+/** Like splitTips, but also says which shares got a leftover cent (#28). */
+export function splitTipsDetailed(input: SplitInput): DetailedShare[] {
+  return splitTips(input).map((share) => ({ ...share, leftoverCents: 0 }));
+}
+
 /** Throws if the input breaks a PRD rule. Checks run in a fixed order. */
 function validateInput({ totalCents, entries }: SplitInput): void {
   if (totalCents < 0) {

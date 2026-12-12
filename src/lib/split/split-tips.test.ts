@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitTips, type SplitEntry } from "./split-tips";
+import { splitTips, splitTipsDetailed, type SplitEntry } from "./split-tips";
 
 function staff(staffId: string, hours: number, points = 1): SplitEntry {
   return { staffId, role: "STAFF", hours, points };
@@ -316,5 +316,47 @@ describe("splitTips", () => {
       expect(shares.reduce((acc, share) => acc + share.cents, 0)).toBe(99_999_999);
       expect(shares.every((share) => Number.isInteger(share.cents) && share.cents >= 0)).toBe(true);
     });
+  });
+});
+
+describe("splitTipsDetailed reports leftover cents (#28 AC1)", () => {
+  it("marks the entry that got the leftover cent ($100.00 across 3 equal entries)", () => {
+    expect(
+      splitTipsDetailed({
+        totalCents: 10000,
+        entries: [staff("b", 1), staff("a", 1), staff("c", 1)],
+      }),
+    ).toEqual([
+      { staffId: "b", cents: 3333, leftoverCents: 0 },
+      { staffId: "a", cents: 3334, leftoverCents: 1 },
+      { staffId: "c", cents: 3333, leftoverCents: 0 },
+    ]);
+  });
+
+  it("marks each of several leftover cents by largest remainder", () => {
+    // 5 cents over 3 equal entries: base 1 each, 2 left over, to a and b (ties by staffId).
+    expect(
+      splitTipsDetailed({ totalCents: 5, entries: [staff("c", 1), staff("b", 1), staff("a", 1)] }),
+    ).toEqual([
+      { staffId: "c", cents: 1, leftoverCents: 0 },
+      { staffId: "b", cents: 2, leftoverCents: 1 },
+      { staffId: "a", cents: 2, leftoverCents: 1 },
+    ]);
+  });
+
+  it("marks no leftover when the split is exact or the total is 0", () => {
+    const exact = splitTipsDetailed({ totalCents: 10000, entries: [staff("a", 6), staff("b", 4)] });
+    const zero = splitTipsDetailed({ totalCents: 0, entries: [staff("a", 6)] });
+
+    expect(exact.map((s) => s.leftoverCents)).toEqual([0, 0]);
+    expect(zero).toEqual([{ staffId: "a", cents: 0, leftoverCents: 0 }]);
+  });
+
+  it("gives the same cents as splitTips", () => {
+    const input = { totalCents: 10001, entries: [staff("a", 3, 0.3), staff("b", 7, 0.7)] };
+
+    expect(splitTipsDetailed(input).map(({ staffId, cents }) => ({ staffId, cents }))).toEqual(
+      splitTips(input),
+    );
   });
 });

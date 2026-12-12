@@ -8,10 +8,12 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   listShiftRoster: vi.fn(),
   createShift: vi.fn(),
+  loadPoolingRuleType: vi.fn(),
 }));
 
 vi.mock("../auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("./shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
+vi.mock("../venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
 vi.mock("../prisma", () => ({
   getPrisma: () => ({ shift: { create: mocks.createShift } }),
 }));
@@ -59,6 +61,27 @@ beforeEach(() => {
   });
   mocks.listShiftRoster.mockResolvedValue(ROSTER);
   mocks.createShift.mockResolvedValue({ id: "shift-1" });
+  mocks.loadPoolingRuleType.mockReset();
+  mocks.loadPoolingRuleType.mockResolvedValue("HOURS_X_POINTS");
+});
+
+describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
+  it("saves shares and the points the rule used when the venue's rule is HOURS", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
+
+    await approve("100.00", SAM_AND_BEN);
+
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith("venue-a");
+    const { entries, shares } = mocks.createShift.mock.calls[0][0].data;
+    expect(entries.create).toEqual([
+      { membershipId: "m-sam", hours: 6, points: 1 },
+      { membershipId: "m-ben", hours: 4, points: 1 },
+    ]);
+    expect(shares.create).toEqual([
+      { membershipId: "m-sam", amountCents: 6000 },
+      { membershipId: "m-ben", amountCents: 4000 },
+    ]);
+  });
 });
 
 describe("approveShift access (#24 AC5)", () => {

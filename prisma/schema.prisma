@@ -215,11 +215,13 @@ model ShiftEntry {
 
 // The split engine's result for one staff member on a shift, in integer cents.
 model ShiftShare {
-  id           String   @id @default(cuid())
-  shiftId      String
-  membershipId String
-  amountCents  Int
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  shiftId       String
+  membershipId  String
+  amountCents   Int
+  /// Cents of amountCents that came from leftover rounding (0 or 1; #28).
+  leftoverCents Int      @default(0)
+  createdAt     DateTime @default(now())
 
   shift      Shift      @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   membership Membership @relation(fields: [membershipId], references: [id])

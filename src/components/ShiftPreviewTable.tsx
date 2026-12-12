@@ -45,7 +45,8 @@ export function ShiftPreviewTable({ rows }: ShiftPreviewTableProps): React.JSX.E
               <td className="py-2 text-right tabular-nums">
                 {formatCents(row.cents)}
                 {row.leftoverCents > 0 && (
-                  <span className="ml-1 text-xs text-zinc-600 dark:text-zinc-400">
+                  <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                    {" "}
                     +{row.leftoverCents}¢
                   </span>
                 )}

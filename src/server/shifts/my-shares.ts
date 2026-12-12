@@ -25,15 +25,17 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
     where: { membership: { userId: user.id }, shift: { status: "APPROVED" } },
     select: {
       amountCents: true,
+      leftoverCents: true,
       shift: { select: { id: true, date: true, venue: { select: { name: true } } } },
     },
     orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
     take: LIMIT,
   });
-  return shares.map(({ amountCents, shift }) => ({
+  return shares.map(({ amountCents, leftoverCents, shift }) => ({
     shiftId: shift.id,
     venueName: shift.venue.name,
     date: shift.date.toISOString().slice(0, 10),
     amountCents,
+    leftoverCents,
   }));
 }

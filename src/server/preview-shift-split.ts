@@ -1,6 +1,5 @@
 "use server";
 
-import { DEFAULT_POOLING_RULE } from "@/lib/split/pooling-rule";
 import {
   formDataToShiftInput,
   shiftPreviewSchema,
@@ -9,6 +8,7 @@ import {
 import { requireRole } from "./auth/require-role";
 import type { PreviewState } from "./shift-preview-state";
 import { accessErrorMessage, SHIFT_MANAGER_ROLES } from "./shifts/shift-access";
+import { loadPoolingRuleType } from "./venues/pooling-rule";
 import { listShiftRoster } from "./shifts/shift-roster";
 import { computeShiftSplit, splitErrorMessage } from "./shifts/shift-split";
 
@@ -34,9 +34,12 @@ export async function previewShiftSplit(
     return { status: "invalid", values, fieldErrors: toFieldErrors(parsed.error) };
   }
 
-  const roster = await listShiftRoster(venueId);
+  const [roster, rule] = await Promise.all([
+    listShiftRoster(venueId),
+    loadPoolingRuleType(venueId),
+  ]);
   try {
-    const rows = computeShiftSplit(roster, parsed.data, DEFAULT_POOLING_RULE);
+    const rows = computeShiftSplit(roster, parsed.data, rule);
     return { status: "ok", values, totalCents: parsed.data.totalCents, rows };
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };

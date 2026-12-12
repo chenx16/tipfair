@@ -110,7 +110,11 @@ preview rows carry it, approve saves it on `ShiftShare.leftoverCents`, and the p
 Staff breakdown (S2-4): approve saves the rule on `Shift.ruleType` (null for older shifts). Each row of
 "Your shares" opens a breakdown (total tips, your hours, points, weight / total weight, share); weights
 come from the pure `shareWeights` (`src/lib/split/share-weight.ts`). `listMyApprovedShares` reads
-coworkers' entries only to sum the total weight and returns just that sum. See
+coworkers' entries only to sum the total weight and returns just that sum.
+Tip history (S2-5): the dashboard's "Tip history" (`TipHistory`, client toggle Weekly/Monthly) shows the
+caller's approved shares across all venues totalled per week (Monday start) and per month, the last 12
+periods up to today (UTC), empty periods $0.00. Pure `periodTotals` in `src/lib/history/tip-history.ts`;
+data from `listMyTipHistory` (`src/server/shifts/tip-history.ts`, `requireUser`). See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

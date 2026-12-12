@@ -83,6 +83,17 @@ describe("prisma migrations (AC3)", () => {
     );
   });
 
+  it("has a shift_rule_type migration after share_leftover_cents that adds a nullable ruleType (#29)", () => {
+    const folders = migrationFolders();
+    const ruleType = folders.find((name) => /^\d{14}_shift_rule_type$/.test(name));
+    const leftover = folders.find((name) => /^\d{14}_share_leftover_cents$/.test(name));
+    expect(ruleType).toBeDefined();
+    expect(ruleType! > leftover!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, ruleType!, "migration.sql"), "utf8");
+    expect(sql).toMatch(/ALTER TABLE "Shift" ADD COLUMN\s+"ruleType" "PoolingRuleType";/);
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

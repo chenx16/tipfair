@@ -84,6 +84,11 @@ Shared:
   column to `Shift` (migration) there. Job roles cannot be deleted yet. `DEFAULT_POOLING_RULE`
   (`src/lib/split/pooling-rule.ts`) duplicates `DEFAULT_POOLING_RULE_TYPE` (`default-venue-setup.ts`).
   The supervisor flag and the manager-block messages are S2-2 (#27).
+  PR #54 security review: fixed the Medium's stale-preview part (approve refuses if the rule changed
+  since the preview), Low 1 (refused settings callers get a message, not an error page) and Low 3
+  (venue row lock + read inside the transaction). Still open: the Medium's storage part (the
+  `ruleType` column above) and Low 2 (validate the bound `staffRoleId` with a Zod schema; do it
+  together with S1-7 Low #2).
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

@@ -58,6 +58,7 @@ describe("computeShiftSplit (#24 AC2)", () => {
         hours: 5,
         points: 1,
         cents: 6000,
+        leftoverCents: 0,
       },
       {
         membershipId: "m-ben",
@@ -66,6 +67,7 @@ describe("computeShiftSplit (#24 AC2)", () => {
         hours: 5,
         points: 0.5,
         cents: 3000,
+        leftoverCents: 0,
       },
     ]);
   });
@@ -308,5 +310,32 @@ describe("computeShiftSplit keeps managers, owners and supervisors out of the po
 
     expect(thrown).toBeInstanceOf(TipPoolExcludedError);
     expect(splitErrorMessage(thrown)).toBe(TIP_POOL_EXCLUSION_MESSAGE);
+  });
+});
+
+describe("computeShiftSplit rows carry the leftover cent (#28 AC4)", () => {
+  it("marks the row that got the cent left over after rounding down", () => {
+    const rows = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents: 101,
+        entries: [
+          { membershipId: "m-sky", hours: 1 },
+          { membershipId: "m-sam", hours: 1 },
+        ],
+      },
+      "HOURS",
+    );
+
+    expect(
+      rows.map(({ membershipId, cents, leftoverCents }) => ({
+        membershipId,
+        cents,
+        leftoverCents,
+      })),
+    ).toEqual([
+      { membershipId: "m-sky", cents: 50, leftoverCents: 0 },
+      { membershipId: "m-sam", cents: 51, leftoverCents: 1 },
+    ]);
   });
 });

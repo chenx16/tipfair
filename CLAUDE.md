@@ -58,7 +58,10 @@ Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
   4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan), 6 Claude PR review
   (advisory), 7 Vercel preview deploy (PRs), 8 Vercel production deploy (`main`). Both deploys wait for
-  stages 1–5 and the secret scan.
+  stages 1–5 and the secret scan. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
+  action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;
+  `VERCEL_TOKEN` is set only on the steps that call Vercel (never on `vercel build`); the Claude review
+  keeps no git credentials and reads the PRD from the base branch (`.base/docs/`).
 - **Claude Code hooks** and the **Gitleaks** pre-commit hook (see Non-obvious Configuration).
 - **Skills:** `/add-feature` (Explore → Plan → TDD → Commit → PR), `/create-pr` (PR with linked issue,
   test plan, C.L.E.A.R. self-check, AI disclosure), `/review-pr <n>` (review a partner's PR and post one
@@ -160,7 +163,9 @@ docs/claude/      # CLAUDE.md imports (security, testing)
 - **Claude Code hooks** (`.claude/settings.json`, scripts in `.claude/hooks/`): after every Edit/Write,
   Prettier and `eslint --fix` run on the file and unfixable lint errors are reported back; edits to
   `.env*`, `prisma/migrations/**` and `package-lock.json` are blocked; on Stop, `npm test` runs and
-  failures keep Claude working. Hooks need `jq` on the PATH.
+  failures keep Claude working. Hooks need `jq` on the PATH. Permissions ask before `npm install *`,
+  `npm i *` and `npm add *` (bare `npm install` prompts too; `npm ci` does not), guarded by
+  `src/claude-settings.test.ts`.
 - **Git pre-commit hook** `.githooks/pre-commit` runs Gitleaks on staged changes. `npm install` enables it
   (the `prepare` script sets `core.hooksPath`); install Gitleaks itself with `brew install gitleaks`.
   CI also runs a Gitleaks scan (`secrets` job), and deploys wait for it.

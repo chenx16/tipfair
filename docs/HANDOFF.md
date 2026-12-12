@@ -23,6 +23,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
+| CI hardening: preview `VERCEL_TOKEN` only on `vercel pull`/`deploy`, actions pinned to commit SHAs, Vercel CLI 69.1.0, Claude review without git credentials and with the base-branch PRD, `npm install`/`i`/`add` ask rules; guard tests `src/ci-workflow.test.ts`, `src/claude-settings.test.ts` | [#59](https://github.com/chenx16/tipfair/issues/59) | see #59 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -54,8 +55,10 @@ Shared:
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in
   that session (see their CHANGELOGs).
 
-- CI preview deploy job sets `VERCEL_TOKEN` at job level; scope it to the deploy steps as #19 did for
-  production. Needs a careful human review (workflow PRs skip the Claude review).
+- #59 follow-ups: `persist-credentials: false` on the other jobs' checkouts; the production `vercel build`
+  step still gets `VERCEL_TOKEN` (only reviewed `main` code runs there). Pinned action SHAs need bumping
+  (Dependabot for `github-actions` could do it). The Claude review hardening (#59) shows only on the first
+  PR after it merges, because the review job is skipped while the workflow differs from `main`.
 - Confirm the Vercel Preview environment uses a separate Neon branch, not the production database.
 
 - **S1-7 follow-ups:**

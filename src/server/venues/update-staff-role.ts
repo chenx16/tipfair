@@ -63,7 +63,11 @@ export async function updateStaffRole(
         before.isSupervisor === next.isSupervisor;
       if (unchanged) return true;
 
-      await tx.staffRole.update({ where: { id: current.id }, data: next });
+      // Built field by field from the parsed form, never the parsed object itself (A04).
+      await tx.staffRole.update({
+        where: { id: current.id },
+        data: { name: next.name, points: next.points, isSupervisor: next.isSupervisor },
+      });
       await tx.auditLog.create({
         data: {
           venueId: owner.venueId,

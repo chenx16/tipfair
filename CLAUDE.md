@@ -114,7 +114,15 @@ coworkers' entries only to sum the total weight and returns just that sum.
 Tip history (S2-5): the dashboard's "Tip history" (`TipHistory`, client toggle Weekly/Monthly) shows the
 caller's approved shares across all venues totalled per week (Monday start) and per month, the last 12
 periods up to today (UTC), empty periods $0.00. Pure `periodTotals` in `src/lib/history/tip-history.ts`;
-data from `listMyTipHistory` (`src/server/shifts/tip-history.ts`, `requireUser`). See
+data from `listMyTipHistory` (`src/server/shifts/tip-history.ts`, `requireUser`).
+Shift corrections (S2-6): OWNER/MANAGER list approved shifts at `/venues/[venueId]/shifts` and correct one at
+`.../shifts/[shiftId]/correct` (total and hours only; preview, then save with a required reason).
+`recalculateShift` (`src/server/shifts/shift-correction.ts`) uses the shift's own `ruleType` and the points
+saved in its entries (shifts with no saved rule are refused). `saveShiftCorrection` runs under the venue
+lock, re-checks the caller's role, refuses a changed shift (`updatedAt`) or split (fingerprint) and writes a
+`shift.corrected` `AuditLog` row (who, before, after, reason) in the same transaction. The audit log page
+`/venues/[venueId]/audit` (`listAuditLog`, OWNER/MANAGER, newest 100) is read-only;
+`src/server/audit/audit-append-only.test.ts` fails if app code updates or deletes `AuditLog` rows. See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

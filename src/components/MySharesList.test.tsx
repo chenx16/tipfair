@@ -89,3 +89,34 @@ describe("MySharesList (#24 AC4)", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
+
+describe("MySharesList lists approved shifts with the share (#29 AC1)", () => {
+  it("shows one entry per approved shift, each with its share in dollars", () => {
+    render(
+      <MySharesList
+        shares={[
+          {
+            shiftId: "s-3",
+            venueName: "Demo Café",
+            date: "2026-12-12",
+            amountCents: 4200,
+            leftoverCents: 0,
+          },
+          {
+            shiftId: "s-2",
+            venueName: "Corner Bar",
+            date: "2026-12-11",
+            amountCents: 1999,
+            leftoverCents: 0,
+          },
+        ]}
+      />,
+    );
+
+    const table = screen.getByRole("table", { name: "Your approved shares" });
+    expect(within(table).getByRole("cell", { name: "2026-12-12" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "2026-12-11" })).toBeInTheDocument();
+    expect(within(table).getByText("$42.00")).toBeInTheDocument();
+    expect(within(table).getByText("$19.99")).toBeInTheDocument();
+  });
+});

@@ -15,6 +15,5 @@ export interface PoolCandidate {
  * Federal tip-pool rule: only STAFF who are not supervisors may share in the pool. Pure.
  */
 export function isPoolEligible(candidate: PoolCandidate): boolean {
-  void candidate;
-  return true;
+  return candidate.role === "STAFF" && !candidate.supervisor;
 }

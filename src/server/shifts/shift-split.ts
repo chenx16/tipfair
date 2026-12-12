@@ -1,6 +1,6 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { splitTips } from "@/lib/split/split-tips";
-import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
+import { isPoolEligible, TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
 
@@ -63,6 +63,7 @@ export function computeShiftSplit(
   const picked = input.entries.map((entry) => {
     const member = byId.get(entry.membershipId);
     if (!member) throw new NotOnRosterError();
+    if (!isPoolEligible(member)) throw new TipPoolExcludedError();
     const ruled = applyPoolingRule(rule, {
       staffId: member.membershipId,
       // The membership's real role: the engine refuses MANAGER/OWNER entries (defence in depth).

@@ -5,10 +5,11 @@ const DOLLAR_AMOUNT = /^\d+(\.\d{1,2})?$/;
 const NUMBER = /^-?\d+(\.\d+)?$/;
 const AT_MOST_2_DECIMALS = /^-?\d+(\.\d{1,2})?$/; // ShiftEntry.hours is Decimal(5,2)
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A record id (cuid or seeded id) as bound by a page or form. */
+export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_TOTAL_CENTS = 100_000_000; // $1,000,000.00
 const MAX_HOURS = 24;
-const MAX_ENTRIES = 100;
+export const MAX_ENTRIES = 100;
 const MIN_YEAR = 2000;
 const MAX_YEAR = 2100;
 const ROW_FIELDS = ["membershipId", "hours"] as const;
@@ -28,7 +29,8 @@ export interface ShiftFormValues {
   entries: ShiftRowValues[];
 }
 
-const totalSchema = z
+/** A dollar amount string → integer cents, at most $1,000,000.00. */
+export const totalSchema = z
   .string()
   .trim()
   .regex(DOLLAR_AMOUNT, "Enter an amount like 123.45")
@@ -53,7 +55,8 @@ const hoursSchema = z
 /** A real calendar date, YYYY-MM-DD, between 2000 and 2100. */
 const dateSchema = z.string().refine(isPlausibleDate, "Enter the shift date");
 
-const entrySchema = z.object({
+/** One staff row: a membership id and its hours. */
+export const entrySchema = z.object({
   membershipId: z.string().regex(ID, "Choose a staff member"),
   hours: hoursSchema,
 });
@@ -72,19 +75,7 @@ export const shiftPreviewSchema = z
       .min(1, "Add at least one staff member")
       .max(MAX_ENTRIES, `A shift can have at most ${MAX_ENTRIES} staff members`),
   })
-  .superRefine(({ entries }, ctx) => {
-    const seen = new Set<string>();
-    entries.forEach((entry, i) => {
-      if (seen.has(entry.membershipId)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["entries", i, "membershipId"],
-          message: "Each staff member can appear only once",
-        });
-      }
-      seen.add(entry.membershipId);
-    });
-  })
+  .superRefine(({ entries }, ctx) => refineUniqueMembers(entries, ctx))
   .transform(({ venueId, date, total, entries }) => ({
     venueId,
     date,
@@ -93,6 +84,24 @@ export const shiftPreviewSchema = z
   }));
 
 export type ShiftPreview = z.output<typeof shiftPreviewSchema>;
+
+/** Adds an issue for each staff member who appears more than once. */
+export function refineUniqueMembers(
+  entries: { membershipId: string }[],
+  ctx: z.RefinementCtx,
+): void {
+  const seen = new Set<string>();
+  entries.forEach((entry, i) => {
+    if (seen.has(entry.membershipId)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["entries", i, "membershipId"],
+        message: "Each staff member can appear only once",
+      });
+    }
+    seen.add(entry.membershipId);
+  });
+}
 
 /** Maps Zod issues to `{ "entries.1.hours": message }`, keeping the first message per field. */
 export function toFieldErrors(error: z.ZodError): Record<string, string> {
@@ -135,6 +144,7 @@ function isPlausibleDate(text: string): boolean {
   return date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-function stringValue(value: FormDataEntryValue | null): string {
+/** A form value as a string ("" when missing or a file). */
+export function stringValue(value: FormDataEntryValue | null): string {
   return typeof value === "string" ? value : "";
 }

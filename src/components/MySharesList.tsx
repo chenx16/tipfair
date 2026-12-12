@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { formatCents } from "@/lib/money/money";
 import { LEFTOVER_CENT_RULE } from "@/lib/split/leftover-rule";
 import type { MyShare } from "@/server/shifts/my-shares";
@@ -33,19 +34,22 @@ export function MySharesList({ shares }: MySharesListProps): React.JSX.Element {
         </thead>
         <tbody>
           {shares.map((share) => (
-            <tr key={share.shiftId} className="border-b border-zinc-200 dark:border-zinc-800">
-              <td className="py-2 pr-4 tabular-nums">{share.date}</td>
-              <td className="py-2 pr-4">{share.venueName}</td>
-              <td className="py-2 text-right tabular-nums">
-                {formatCents(share.amountCents)}
-                {share.leftoverCents > 0 && (
-                  <span className="text-xs text-zinc-600 dark:text-zinc-400">
-                    {" "}
-                    +{share.leftoverCents}¢ leftover
-                  </span>
-                )}
-              </td>
-            </tr>
+            <Fragment key={share.shiftId}>
+              <tr>
+                <td className="py-2 pr-4 tabular-nums">{share.date}</td>
+                <td className="py-2 pr-4">{share.venueName}</td>
+                <td className="py-2 text-right tabular-nums">
+                  {formatCents(share.amountCents)}
+                  {share.leftoverCents > 0 && (
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                      {" "}
+                      +{share.leftoverCents}¢ leftover
+                    </span>
+                  )}
+                </td>
+              </tr>
+              <ShareBreakdownRow share={share} />
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -55,5 +59,48 @@ export function MySharesList({ shares }: MySharesListProps): React.JSX.Element {
         </p>
       )}
     </div>
+  );
+}
+
+/** The share's breakdown (#29), in its own row, closed until opened. */
+function ShareBreakdownRow({ share }: { share: MyShare }): React.JSX.Element {
+  const items: [string, string][] = [
+    ["Total tips", formatCents(share.totalCents)],
+    ["Your hours", share.hours === null ? "—" : String(share.hours)],
+    ["Your points", share.points === null ? "—" : String(share.points)],
+    [
+      "Your weight / total weight",
+      share.weight === null || share.totalWeight === null
+        ? "Not recorded for this shift"
+        : `${share.weight} / ${share.totalWeight}`,
+    ],
+    ["Your share", `${formatCents(share.amountCents)} of ${formatCents(share.totalCents)}`],
+  ];
+
+  return (
+    <tr
+      aria-label={`Breakdown of your ${share.date} share at ${share.venueName}`}
+      className="border-b border-zinc-200 dark:border-zinc-800"
+    >
+      <td colSpan={3} className="pb-2">
+        <details>
+          <summary className="cursor-pointer text-xs text-zinc-600 dark:text-zinc-400">
+            Breakdown
+          </summary>
+          <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-xs">
+            {items.map(([term, value]) => (
+              <Fragment key={term}>
+                <dt className="text-zinc-600 dark:text-zinc-400">{term}</dt>
+                <dd className="tabular-nums">{value}</dd>
+              </Fragment>
+            ))}
+          </dl>
+          <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+            Your share = total tips × your weight ÷ total weight, rounded down to the cent, plus any
+            leftover cent.
+          </p>
+        </details>
+      </td>
+    </tr>
   );
 }

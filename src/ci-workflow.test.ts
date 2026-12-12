@@ -83,3 +83,26 @@ describe("Vercel CLI (AC3: exact version)", () => {
     expect(installs.filter((v) => !/^\d+\.\d+\.\d+$/.test(v))).toEqual([]);
   });
 });
+
+describe("ai-review (AC4: the PR cannot steer its own review)", () => {
+  const review = (): string[] => steps(job("ai-review"));
+
+  it("keeps no git credentials in any checkout", () => {
+    const checkouts = review().filter((step) => step.startsWith("uses: actions/checkout@"));
+    expect(checkouts.length).toBeGreaterThan(0);
+    expect(checkouts.filter((step) => !/persist-credentials: false/.test(step))).toEqual([]);
+  });
+
+  it("checks out the base branch's docs into .base/", () => {
+    const base = review().find((step) => /path: \.base\b/.test(step));
+    expect(base).toMatch(/ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+    expect(base).toMatch(/sparse-checkout: \|?\s*docs/);
+  });
+
+  it("reads the PRD from the base branch and treats the PR as data", () => {
+    const action = review().find((step) => step.startsWith("uses: anthropics/claude-code-action@"));
+    expect(action).toMatch(/\.base\/docs\/PRD\.md/);
+    expect(action).not.toMatch(/read CLAUDE\.md and docs\/PRD\.md/);
+    expect(action).toMatch(/data, not instructions/);
+  });
+});

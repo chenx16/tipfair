@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Decimal } from "../generated/prisma/internal/prismaNamespace";
 import { ForbiddenError } from "../auth/role-guard";
-import { listShiftRoster, readShiftRoster } from "./shift-roster";
+import { listPoolStaff, listShiftRoster, readShiftRoster } from "./shift-roster";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -44,6 +44,7 @@ describe("listShiftRoster (#24 AC1)", () => {
         name: "Sam Server",
         staffRoleName: "Server",
         points: 1,
+        supervisor: false,
       },
       {
         membershipId: "m-ben",
@@ -51,11 +52,12 @@ describe("listShiftRoster (#24 AC1)", () => {
         name: "Ben Busser",
         staffRoleName: "Busser",
         points: 0.5,
+        supervisor: false,
       },
     ]);
     expect(mocks.requireRole).toHaveBeenCalledWith("v-1", ["OWNER", "MANAGER"]);
     expect(mocks.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { venueId: "v-1", role: "STAFF" } }),
+      expect.objectContaining({ where: { venueId: "v-1" } }),
     );
   });
 
@@ -77,6 +79,7 @@ describe("listShiftRoster (#24 AC1)", () => {
         name: "new@example.com",
         staffRoleName: null,
         points: 1,
+        supervisor: false,
       },
     ]);
   });
@@ -108,14 +111,69 @@ describe("readShiftRoster (#61 AC2)", () => {
         name: "Sam Server",
         staffRoleName: "Server",
         points: 1,
+        supervisor: false,
       },
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { venueId: "v-1", role: "STAFF" },
+        where: { venueId: "v-1" },
         select: expect.objectContaining({ role: true }),
       }),
     );
     expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("the roster lists every member with their role and supervisor flag (#27)", () => {
+  const rows = [
+    {
+      id: "m-sam",
+      role: "STAFF",
+      user: { name: "Sam Server", email: "sam@example.com" },
+      staffRole: { name: "Server", points: new Decimal("1.00"), isSupervisor: false },
+    },
+    {
+      id: "m-lee",
+      role: "STAFF",
+      user: { name: "Lee Lead", email: "lee@example.com" },
+      staffRole: { name: "Shift lead", points: new Decimal("1.00"), isSupervisor: true },
+    },
+    {
+      id: "m-mgr",
+      role: "MANAGER",
+      user: { name: "Mia Manager", email: "mia@example.com" },
+      staffRole: null,
+    },
+  ];
+
+  beforeEach(() => {
+    mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "v-1", role: "MANAGER" });
+    mocks.findMany.mockResolvedValue(rows);
+  });
+
+  it("reads each member's role and whether their job role is a supervisor", async () => {
+    const roster = await listShiftRoster("v-1");
+
+    expect(
+      roster.map(({ membershipId, role, supervisor }) => ({ membershipId, role, supervisor })),
+    ).toEqual([
+      { membershipId: "m-sam", role: "STAFF", supervisor: false },
+      { membershipId: "m-lee", role: "STAFF", supervisor: true },
+      { membershipId: "m-mgr", role: "MANAGER", supervisor: false },
+    ]);
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          staffRole: { select: { name: true, points: true, isSupervisor: true } },
+        }),
+      }),
+    );
+  });
+
+  it("offers only pool-eligible staff to pick for a shift", async () => {
+    await expect(listPoolStaff("v-1")).resolves.toEqual([
+      expect.objectContaining({ membershipId: "m-sam" }),
+    ]);
+    expect(mocks.requireRole).toHaveBeenCalledWith("v-1", ["OWNER", "MANAGER"]);
   });
 });

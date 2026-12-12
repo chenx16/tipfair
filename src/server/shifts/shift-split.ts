@@ -1,5 +1,6 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { splitTips } from "@/lib/split/split-tips";
+import { TIP_POOL_EXCLUSION_MESSAGE } from "@/lib/split/tip-pool-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
 
@@ -35,6 +36,14 @@ export class NoWeightError extends ShiftSplitError {
   constructor() {
     super("Every weight is zero: enter hours for at least one staff member");
     this.name = "NoWeightError";
+  }
+}
+
+/** Thrown when a submitted row is a MANAGER, OWNER or supervisor (federal tip-pool rule, #27). */
+export class TipPoolExcludedError extends ShiftSplitError {
+  constructor() {
+    super(TIP_POOL_EXCLUSION_MESSAGE);
+    this.name = "TipPoolExcludedError";
   }
 }
 

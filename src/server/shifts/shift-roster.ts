@@ -14,6 +14,8 @@ export interface RosterMember {
   staffRoleName: string | null;
   /** Role points; 1 (hours-only) when no StaffRole is assigned. */
   points: number;
+  /** Their job role is marked supervisor: kept out of the tip pool (#27). */
+  supervisor: boolean;
 }
 
 /** The venue's STAFF members for the shift form. OWNER or MANAGER only. */
@@ -47,4 +49,9 @@ export async function readShiftRoster(
     staffRoleName: member.staffRole?.name ?? null,
     points: member.staffRole ? member.staffRole.points.toNumber() : 1,
   }));
+}
+
+/** The members a manager may pick for a shift (pool-eligible only). OWNER or MANAGER only. */
+export async function listPoolStaff(venueId: string): Promise<RosterMember[]> {
+  return listShiftRoster(venueId);
 }

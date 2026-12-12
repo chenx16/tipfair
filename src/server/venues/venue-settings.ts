@@ -41,7 +41,7 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
         select: {
           type: true,
           setAsidePercent: true,
-          setAsideStaffRole: { select: { id: true, name: true } },
+          setAsideStaffRole: { select: { id: true, name: true, isSupervisor: true } },
         },
       },
       staffRoles: {
@@ -72,13 +72,17 @@ export async function getVenueSettingsPage(venueId: string): Promise<VenueSettin
 
 type SavedRule = {
   setAsidePercent?: number | null;
-  setAsideStaffRole?: { id: string; name: string } | null;
+  setAsideStaffRole?: { id: string; name: string; isSupervisor?: boolean } | null;
 } | null;
 
-/** The saved set-aside, or null when no role or percent is saved. */
+/**
+ * The saved set-aside, or null when no role or percent is saved, or when its role is now a
+ * supervisor: then it no longer applies (readSetAside ignores it too), and approving the
+ * builder's draft clears it (#32 security review Low 3).
+ */
 function setAsideOf(rule: SavedRule): VenueSettingsData["setAside"] {
   const role = rule?.setAsideStaffRole;
   const percent = rule?.setAsidePercent;
-  if (!role || percent === null || percent === undefined) return null;
+  if (!role || role.isSupervisor || percent === null || percent === undefined) return null;
   return { staffRoleId: role.id, staffRoleName: role.name, percent };
 }

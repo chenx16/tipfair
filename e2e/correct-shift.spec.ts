@@ -87,6 +87,8 @@ test.describe("with a seeded database", () => {
       staffPage
         .getByRole("table", { name: "Your approved shares" })
         .getByRole("row")
+        // Share rows only: each share's breakdown row (#29) repeats the amount, not the venue.
+        .filter({ hasText: "Demo Café" })
         .filter({ hasText: dollars(3 * (unit + 1)) }),
     ).toHaveCount(1);
 

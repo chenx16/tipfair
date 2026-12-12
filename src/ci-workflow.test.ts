@@ -56,3 +56,22 @@ describe("deploy-preview (AC1: VERCEL_TOKEN only where needed)", () => {
     }
   });
 });
+
+describe("actions (AC2: pinned to a commit)", () => {
+  const files = [".github/workflows/ci.yml", ".github/actions/setup/action.yml"];
+
+  it.each(files)(
+    "pins every remote action in %s to a full commit SHA with a version comment",
+    (file) => {
+      const text = readFileSync(join(process.cwd(), file), "utf8");
+      const uses = [...text.matchAll(/^\s*-?\s*uses:\s*(\S+)(.*)$/gm)]
+        .map(([, ref, rest]) => ({ ref, rest: rest.trim() }))
+        .filter(({ ref }) => !ref.startsWith("./"));
+      expect(uses.length).toBeGreaterThan(0);
+      const unpinned = uses.filter(
+        ({ ref, rest }) => !/@[0-9a-f]{40}$/.test(ref) || !/^# v\d+\.\d+\.\d+$/.test(rest),
+      );
+      expect(unpinned).toEqual([]);
+    },
+  );
+});

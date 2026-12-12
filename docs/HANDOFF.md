@@ -98,6 +98,10 @@ Shared:
   `ruleType` column above) and Low 2 (validate the bound `staffRoleId` with a Zod schema; do it
   together with S1-7 Low #2).
 
+- S2-3 follow-ups: shares approved before the `share_leftover_cents` migration show 0 leftover cents
+  (the column defaults to 0; no backfill). `previewFingerprint` does not include `leftoverCents` (it is
+  fully determined by the fingerprinted inputs and cents).
+
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise
   name/email instead of deleting the row) before the first request.

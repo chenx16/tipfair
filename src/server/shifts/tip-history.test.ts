@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe("listMyTipHistory (#30 AC2)", () => {
-  it("reads only the signed-in user's shares on APPROVED shifts since the oldest period", async () => {
+  it("reads only the signed-in user's shares on APPROVED shifts within the shown periods", async () => {
     mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
     mocks.findMany.mockResolvedValue([]);
 
@@ -37,7 +37,15 @@ describe("listMyTipHistory (#30 AC2)", () => {
     expect(mocks.findMany).toHaveBeenCalledWith({
       where: {
         membership: { userId: "u-sam" },
-        shift: { status: "APPROVED", date: { gte: new Date("2026-01-01T00:00:00.000Z") } },
+        shift: {
+          status: "APPROVED",
+          // From the oldest month (Jan 1) up to, not including, the end of the current
+          // periods: next Monday is Dec 14, next month Jan 1, 2027, so the later one.
+          date: {
+            gte: new Date("2026-01-01T00:00:00.000Z"),
+            lt: new Date("2027-01-01T00:00:00.000Z"),
+          },
+        },
       },
       select: { amountCents: true, shift: { select: { date: true } } },
     });

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useActionState } from "react";
+import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { ShiftFormValues } from "@/lib/validation/shift-preview-schema";
 import { approveShift } from "@/server/shifts/approve-shift";
 import { initialApproveState } from "@/server/shifts/approve-state";
@@ -8,10 +9,12 @@ import { initialApproveState } from "@/server/shifts/approve-state";
 interface ApproveShiftFormProps {
   /** The values that were previewed; approving sends exactly these. */
   values: ShiftFormValues;
+  /** The pooling rule the preview used; the server refuses to approve if it has changed. */
+  ruleType: PoolingRuleType;
 }
 
 /** Approves the previewed shift. The server recomputes and saves the split. */
-export function ApproveShiftForm({ values }: ApproveShiftFormProps): React.JSX.Element {
+export function ApproveShiftForm({ values, ruleType }: ApproveShiftFormProps): React.JSX.Element {
   const [state, formAction, pending] = useActionState(approveShift, initialApproveState);
 
   if (state.status === "approved") {
@@ -30,6 +33,7 @@ export function ApproveShiftForm({ values }: ApproveShiftFormProps): React.JSX.E
       <input type="hidden" name="venueId" value={values.venueId} />
       <input type="hidden" name="date" value={values.date} />
       <input type="hidden" name="total" value={values.total} />
+      <input type="hidden" name="ruleType" value={ruleType} />
       {values.entries.map((entry, i) => (
         <Fragment key={i}>
           <input type="hidden" name={`entries.${i}.membershipId`} value={entry.membershipId} />

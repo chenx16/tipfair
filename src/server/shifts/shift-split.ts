@@ -1,3 +1,4 @@
+import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { splitTips } from "@/lib/split/split-tips";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
@@ -40,35 +41,41 @@ export class NoWeightError extends ShiftSplitError {
 const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
 
 /**
- * Splits a shift by hours × role points. Points and names come from the venue's roster,
- * never from the client. Pure: no I/O.
+ * Splits a shift under the venue's pooling rule (see applyPoolingRule). Points and names come
+ * from the venue's roster, never from the client. Rows show the real hours and the points the
+ * rule used (1 under HOURS). Pure: no I/O.
  */
-export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput): PreviewRow[] {
+export function computeShiftSplit(
+  roster: RosterMember[],
+  input: ShiftSplitInput,
+  rule: PoolingRuleType,
+): PreviewRow[] {
   const byId = new Map(roster.map((member) => [member.membershipId, member]));
   const picked = input.entries.map((entry) => {
     const member = byId.get(entry.membershipId);
     if (!member) throw new NotOnRosterError();
-    return { member, hours: entry.hours };
+    const ruled = applyPoolingRule(rule, {
+      staffId: member.membershipId,
+      role: "STAFF",
+      hours: entry.hours,
+      points: member.points,
+    });
+    return { member, hours: entry.hours, ruled };
   });
-  const totalWeight = picked.reduce((acc, { member, hours }) => acc + hours * member.points, 0);
+  const totalWeight = picked.reduce((acc, { ruled }) => acc + ruled.hours * ruled.points, 0);
   if (input.totalCents > 0 && totalWeight === 0) throw new NoWeightError();
 
   const shares = splitTips({
     totalCents: input.totalCents,
-    entries: picked.map(({ member, hours }) => ({
-      staffId: member.membershipId,
-      role: "STAFF",
-      hours,
-      points: member.points,
-    })),
+    entries: picked.map(({ ruled }) => ruled),
   });
 
-  return picked.map(({ member, hours }, i) => ({
+  return picked.map(({ member, hours, ruled }, i) => ({
     membershipId: member.membershipId,
     name: member.name,
     role: "STAFF",
     hours,
-    points: member.points,
+    points: ruled.points,
     cents: shares[i].cents,
   }));
 }

@@ -69,6 +69,14 @@ async function Dashboard() {
                     >
                       Enter a shift
                     </Link>
+                    {" · "}
+                    <Link
+                      href={`/venues/${venue.venueId}/settings`}
+                      aria-label={`Pooling settings for ${venue.venueName}`}
+                      className="underline"
+                    >
+                      Pooling settings
+                    </Link>
                   </>
                 )}
               </li>

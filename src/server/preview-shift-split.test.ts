@@ -7,10 +7,12 @@ import type { RosterMember } from "./shifts/shift-roster";
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   listShiftRoster: vi.fn(),
+  loadPoolingRuleType: vi.fn(),
 }));
 
 vi.mock("./auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("./shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
+vi.mock("./venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
 
 const ROSTER: RosterMember[] = [
   { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
@@ -44,6 +46,46 @@ beforeEach(() => {
   mocks.listShiftRoster.mockReset();
   mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "venue-a", role: "MANAGER" });
   mocks.listShiftRoster.mockResolvedValue(ROSTER);
+  mocks.loadPoolingRuleType.mockReset();
+  mocks.loadPoolingRuleType.mockResolvedValue("HOURS_X_POINTS");
+});
+
+describe("previewShiftSplit uses the venue's saved pooling rule (#26 AC3)", () => {
+  it("splits by hours only when the venue's rule is HOURS", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
+
+    const state = await preview("100.00", [
+      { membershipId: "m-sam", hours: "6" },
+      { membershipId: "m-ben", hours: "4" },
+    ]);
+
+    expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith("venue-a");
+    expect(state.status).toBe("ok");
+    if (state.status !== "ok") return;
+    expect(state.rows.map(({ points, cents }) => ({ points, cents }))).toEqual([
+      { points: 1, cents: 6000 },
+      { points: 1, cents: 4000 },
+    ]);
+  });
+
+  it("splits by role points when the venue's rule is POINTS", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("POINTS");
+
+    const state = await preview("100.00", [
+      { membershipId: "m-sam", hours: "6" },
+      { membershipId: "m-ben", hours: "4" },
+    ]);
+
+    expect(state.status === "ok" && state.rows.map((r) => r.cents)).toEqual([6667, 3333]);
+  });
+
+  it("returns the rule it used, so approve can check it has not changed (#26 review)", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("POINTS");
+
+    const state = await preview("100.00", [{ membershipId: "m-sam", hours: "6" }]);
+
+    expect(state.status === "ok" && state.ruleType).toBe("POINTS");
+  });
 });
 
 describe("previewShiftSplit (#24 AC2)", () => {
@@ -58,6 +100,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
         status: "ok",
         values: expect.any(Object),
         totalCents: 10000,
+        ruleType: "HOURS_X_POINTS",
         rows: [
           {
             membershipId: "m-sam",

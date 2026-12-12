@@ -12,7 +12,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/server/auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("@/server/shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
 vi.mock("@/server/prisma", () => ({
-  getPrisma: () => ({ shift: { create: mocks.createShift } }),
+  getPrisma: () => ({
+    shift: { create: mocks.createShift },
+    // No saved pooling rule: the venue uses the default (HOURS_X_POINTS). #26
+    poolingRule: { findUnique: async () => null },
+  }),
 }));
 
 const ROSTER: RosterMember[] = [

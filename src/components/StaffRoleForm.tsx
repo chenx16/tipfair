@@ -1,0 +1,136 @@
+"use client";
+
+import { useActionState } from "react";
+import { addStaffRole } from "@/server/venues/add-staff-role";
+import {
+  initialSettingsFormState,
+  type SettingsFormState,
+} from "@/server/venues/settings-form-state";
+import { updateStaffRole } from "@/server/venues/update-staff-role";
+import { inputClass } from "./form-fields";
+
+interface StaffRoleFieldsProps {
+  /** Unique per form, so error ids do not clash between rows. */
+  idPrefix: string;
+  nameLabel: string;
+  pointsLabel: string;
+  name?: string;
+  points?: string;
+  errors: Record<string, string>;
+}
+
+/** Name and points inputs shared by the add and edit forms. */
+function StaffRoleFields(props: StaffRoleFieldsProps): React.JSX.Element {
+  const { idPrefix, nameLabel, pointsLabel, name, points, errors } = props;
+  const errorId = (field: string): string => `${idPrefix}-${field}-error`;
+  const aria = (field: string) =>
+    field in errors ? { "aria-invalid": true, "aria-describedby": errorId(field) } : {};
+
+  return (
+    <>
+      <input
+        name="name"
+        aria-label={nameLabel}
+        defaultValue={name}
+        maxLength={40}
+        className={`${inputClass} w-40`}
+        {...aria("name")}
+      />
+      <input
+        name="points"
+        aria-label={pointsLabel}
+        defaultValue={points}
+        inputMode="decimal"
+        className={`${inputClass} w-20`}
+        {...aria("points")}
+      />
+      {["name", "points"].map(
+        (field) =>
+          errors[field] && (
+            <p
+              key={field}
+              id={errorId(field)}
+              className="w-full text-sm text-red-700 dark:text-red-400"
+            >
+              {errors[field]}
+            </p>
+          ),
+      )}
+    </>
+  );
+}
+
+function FormStatus({ state, savedText }: { state: SettingsFormState; savedText: string }) {
+  if (state.status === "saved")
+    return <span className="text-sm text-emerald-700">{savedText}</span>;
+  if (state.status === "invalid" && state.formError) {
+    return (
+      <span role="alert" className="text-sm text-red-700 dark:text-red-400">
+        {state.formError}
+      </span>
+    );
+  }
+  return null;
+}
+
+const buttonClass = "rounded border border-zinc-300 px-2 py-1 text-sm dark:border-zinc-700";
+
+export interface StaffRoleFormProps {
+  venueId: string;
+  role: { id: string; name: string; points: string };
+}
+
+/** Owner control: rename a job role or change its points. */
+export function StaffRoleForm({ venueId, role }: StaffRoleFormProps): React.JSX.Element {
+  const [state, formAction, pending] = useActionState(
+    updateStaffRole.bind(null, venueId, role.id),
+    initialSettingsFormState,
+  );
+  const errors = state.status === "invalid" ? state.fieldErrors : {};
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-2">
+      <StaffRoleFields
+        idPrefix={`role-${role.id}`}
+        nameLabel={`Name of ${role.name}`}
+        pointsLabel={`Points for ${role.name}`}
+        name={role.name}
+        points={role.points}
+        errors={errors}
+      />
+      <button
+        type="submit"
+        disabled={pending}
+        aria-label={`Save ${role.name}`}
+        className={buttonClass}
+      >
+        Save
+      </button>
+      <FormStatus state={state} savedText="Saved" />
+    </form>
+  );
+}
+
+/** Owner control: add a job role with points. */
+export function AddStaffRoleForm({ venueId }: { venueId: string }): React.JSX.Element {
+  const [state, formAction, pending] = useActionState(
+    addStaffRole.bind(null, venueId),
+    initialSettingsFormState,
+  );
+  const errors = state.status === "invalid" ? state.fieldErrors : {};
+
+  return (
+    <form action={formAction} className="flex flex-wrap items-center gap-2">
+      <StaffRoleFields
+        idPrefix="new-role"
+        nameLabel="New role name"
+        pointsLabel="New role points"
+        errors={errors}
+      />
+      <button type="submit" disabled={pending} className={buttonClass}>
+        Add role
+      </button>
+      <FormStatus state={state} savedText="Role added" />
+    </form>
+  );
+}

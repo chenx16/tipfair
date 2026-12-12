@@ -1,0 +1,60 @@
+import { DEFAULT_POOLING_RULE, type PoolingRuleType } from "@/lib/split/pooling-rule";
+import { requireRole } from "../auth/require-role";
+import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
+import { getPrisma } from "../prisma";
+
+export interface VenueSettingsData {
+  venueId: string;
+  venueName: string;
+  /** Only the OWNER may change the rule or roles; managers read them. */
+  canEdit: boolean;
+  ruleType: PoolingRuleType;
+  /** Points as strings (Decimal), for display and client components. */
+  staffRoles: Array<{ id: string; name: string; points: string }>;
+}
+
+export type VenueSettingsPage = { status: "ok"; data: VenueSettingsData } | { status: "forbidden" };
+
+/**
+ * The pooling settings page of a venue: its rule and job roles. OWNER edits, MANAGER reads;
+ * STAFF, other venues and signed-out users get "forbidden" and no data.
+ */
+export async function getVenueSettingsPage(venueId: string): Promise<VenueSettingsPage> {
+  let viewer;
+  try {
+    viewer = await requireRole(venueId, ["OWNER", "MANAGER"]);
+  } catch (error) {
+    if (error instanceof ForbiddenError || error instanceof NotSignedInError) {
+      return { status: "forbidden" };
+    }
+    throw error;
+  }
+
+  const venue = await getPrisma().venue.findUnique({
+    where: { id: viewer.venueId },
+    select: {
+      name: true,
+      poolingRule: { select: { type: true } },
+      staffRoles: {
+        select: { id: true, name: true, points: true },
+        orderBy: [{ points: "desc" }, { name: "asc" }],
+      },
+    },
+  });
+  if (!venue) return { status: "forbidden" };
+
+  return {
+    status: "ok",
+    data: {
+      venueId: viewer.venueId,
+      venueName: venue.name,
+      canEdit: viewer.role === "OWNER",
+      ruleType: venue.poolingRule?.type ?? DEFAULT_POOLING_RULE,
+      staffRoles: venue.staffRoles.map((r) => ({
+        id: r.id,
+        name: r.name,
+        points: r.points.toString(),
+      })),
+    },
+  };
+}

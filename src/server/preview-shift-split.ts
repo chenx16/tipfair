@@ -40,7 +40,7 @@ export async function previewShiftSplit(
   ]);
   try {
     const rows = computeShiftSplit(roster, parsed.data, rule);
-    return { status: "ok", values, totalCents: parsed.data.totalCents, rows };
+    return { status: "ok", values, totalCents: parsed.data.totalCents, ruleType: rule, rows };
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };
   }

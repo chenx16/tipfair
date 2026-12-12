@@ -1,3 +1,4 @@
+import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { Role } from "@/lib/split/split-tips";
 import type { ShiftFormValues } from "@/lib/validation/shift-preview-schema";
 
@@ -23,6 +24,13 @@ export type PreviewState =
       /** A whole-form error, e.g. access refused or a member not on the venue's staff. */
       formError?: string;
     }
-  | { status: "ok"; values: ShiftFormValues; totalCents: number; rows: PreviewRow[] };
+  | {
+      status: "ok";
+      values: ShiftFormValues;
+      totalCents: number;
+      /** The venue's pooling rule this preview used; approve refuses if it has changed. */
+      ruleType: PoolingRuleType;
+      rows: PreviewRow[];
+    };
 
 export const initialPreviewState: PreviewState = { status: "idle" };

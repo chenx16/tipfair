@@ -10,13 +10,17 @@ const ROSTER: RosterMember[] = [
 
 describe("computeShiftSplit (#24 AC2)", () => {
   it("weights by hours × role points from the roster: Server 1.0 gets 2× Busser 0.5", () => {
-    const rows = computeShiftSplit(ROSTER, {
-      totalCents: 9000,
-      entries: [
-        { membershipId: "m-sam", hours: 5 },
-        { membershipId: "m-ben", hours: 5 },
-      ],
-    });
+    const rows = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents: 9000,
+        entries: [
+          { membershipId: "m-sam", hours: 5 },
+          { membershipId: "m-ben", hours: 5 },
+        ],
+      },
+      "HOURS_X_POINTS",
+    );
 
     expect(rows).toEqual([
       {
@@ -39,13 +43,17 @@ describe("computeShiftSplit (#24 AC2)", () => {
   });
 
   it("splits $100 across Sam 6h and Ben 4h as $75.00 / $25.00", () => {
-    const rows = computeShiftSplit(ROSTER, {
-      totalCents: 10000,
-      entries: [
-        { membershipId: "m-sam", hours: 6 },
-        { membershipId: "m-ben", hours: 4 },
-      ],
-    });
+    const rows = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents: 10000,
+        entries: [
+          { membershipId: "m-sam", hours: 6 },
+          { membershipId: "m-ben", hours: 4 },
+        ],
+      },
+      "HOURS_X_POINTS",
+    );
 
     expect(rows.map((r) => r.cents)).toEqual([7500, 2500]);
   });
@@ -55,24 +63,79 @@ describe("computeShiftSplit (#24 AC2)", () => {
     { totalCents: 12345, hours: [7, 5.5, 3] },
     { totalCents: 1, hours: [2, 3, 4] },
   ])("shares always sum to the total ($totalCents)", ({ totalCents, hours }) => {
-    const rows = computeShiftSplit(ROSTER, {
-      totalCents,
-      entries: ROSTER.map((m, i) => ({ membershipId: m.membershipId, hours: hours[i] })),
-    });
+    const rows = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents,
+        entries: ROSTER.map((m, i) => ({ membershipId: m.membershipId, hours: hours[i] })),
+      },
+      "HOURS_X_POINTS",
+    );
 
     expect(rows.reduce((acc, r) => acc + r.cents, 0)).toBe(totalCents);
   });
 
   it("rejects a membership that is not on the venue's roster (other venue, manager, made up)", () => {
     expect(() =>
-      computeShiftSplit(ROSTER, {
-        totalCents: 100,
-        entries: [
-          { membershipId: "m-sam", hours: 4 },
-          { membershipId: "m-other-venue", hours: 4 },
-        ],
-      }),
+      computeShiftSplit(
+        ROSTER,
+        {
+          totalCents: 100,
+          entries: [
+            { membershipId: "m-sam", hours: 4 },
+            { membershipId: "m-other-venue", hours: 4 },
+          ],
+        },
+        "HOURS_X_POINTS",
+      ),
     ).toThrow(NotOnRosterError);
+  });
+});
+
+describe("computeShiftSplit with the venue's pooling rule (#26 AC3)", () => {
+  const SAM_6H_BEN_4H = {
+    totalCents: 10000,
+    entries: [
+      { membershipId: "m-sam", hours: 6 },
+      { membershipId: "m-ben", hours: 4 },
+    ],
+  };
+
+  it("HOURS: splits by hours only and shows 1 point for everyone", () => {
+    const rows = computeShiftSplit(ROSTER, SAM_6H_BEN_4H, "HOURS");
+
+    expect(rows.map(({ hours, points, cents }) => ({ hours, points, cents }))).toEqual([
+      { hours: 6, points: 1, cents: 6000 },
+      { hours: 4, points: 1, cents: 4000 },
+    ]);
+  });
+
+  it("POINTS: splits by role points for anyone who worked, showing their real hours", () => {
+    const rows = computeShiftSplit(ROSTER, SAM_6H_BEN_4H, "POINTS");
+
+    expect(rows.map(({ hours, points, cents }) => ({ hours, points, cents }))).toEqual([
+      { hours: 6, points: 1, cents: 6667 },
+      { hours: 4, points: 0.5, cents: 3333 },
+    ]);
+  });
+
+  it("HOURS_X_POINTS: splits by hours × role points", () => {
+    const rows = computeShiftSplit(ROSTER, SAM_6H_BEN_4H, "HOURS_X_POINTS");
+
+    expect(rows.map((r) => r.cents)).toEqual([7500, 2500]);
+  });
+
+  it("HOURS: a member whose role has 0 points still shares by hours (no zero-weight error)", () => {
+    const zeroPoints: RosterMember[] = [
+      { membershipId: "m-sam", name: "Sam", staffRoleName: "Trainee", points: 0 },
+    ];
+    const rows = computeShiftSplit(
+      zeroPoints,
+      { totalCents: 500, entries: [{ membershipId: "m-sam", hours: 3 }] },
+      "HOURS",
+    );
+
+    expect(rows.map((r) => r.cents)).toEqual([500]);
   });
 });
 
@@ -88,10 +151,14 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
   it("explains a positive total where every weight is zero, without naming anyone", () => {
     let thrown: unknown;
     try {
-      computeShiftSplit(ROSTER, {
-        totalCents: 100,
-        entries: [{ membershipId: "m-sam", hours: 0 }],
-      });
+      computeShiftSplit(
+        ROSTER,
+        {
+          totalCents: 100,
+          entries: [{ membershipId: "m-sam", hours: 0 }],
+        },
+        "HOURS_X_POINTS",
+      );
     } catch (error) {
       thrown = error;
     }
@@ -107,10 +174,14 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
     ];
     let thrown: unknown;
     try {
-      computeShiftSplit(badRoster, {
-        totalCents: 100,
-        entries: [{ membershipId: "m-secret-id", hours: 4 }],
-      });
+      computeShiftSplit(
+        badRoster,
+        {
+          totalCents: 100,
+          entries: [{ membershipId: "m-secret-id", hours: 4 }],
+        },
+        "HOURS_X_POINTS",
+      );
     } catch (error) {
       thrown = error;
     }

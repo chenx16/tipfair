@@ -1,5 +1,6 @@
 "use server";
 
+import { DEFAULT_POOLING_RULE } from "@/lib/split/pooling-rule";
 import {
   formDataToShiftInput,
   shiftPreviewSchema,
@@ -35,7 +36,7 @@ export async function previewShiftSplit(
 
   const roster = await listShiftRoster(venueId);
   try {
-    const rows = computeShiftSplit(roster, parsed.data);
+    const rows = computeShiftSplit(roster, parsed.data, DEFAULT_POOLING_RULE);
     return { status: "ok", values, totalCents: parsed.data.totalCents, rows };
   } catch (error) {
     return { status: "invalid", values, fieldErrors: {}, formError: splitErrorMessage(error) };

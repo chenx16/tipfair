@@ -1,3 +1,4 @@
+import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import { splitTips } from "@/lib/split/split-tips";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
@@ -43,7 +44,11 @@ const GENERIC_SPLIT_ERROR = "Could not split the tips for this shift";
  * Splits a shift by hours × role points. Points and names come from the venue's roster,
  * never from the client. Pure: no I/O.
  */
-export function computeShiftSplit(roster: RosterMember[], input: ShiftSplitInput): PreviewRow[] {
+export function computeShiftSplit(
+  roster: RosterMember[],
+  input: ShiftSplitInput,
+  _rule: PoolingRuleType,
+): PreviewRow[] {
   const byId = new Map(roster.map((member) => [member.membershipId, member]));
   const picked = input.entries.map((entry) => {
     const member = byId.get(entry.membershipId);

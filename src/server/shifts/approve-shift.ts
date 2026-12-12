@@ -1,5 +1,6 @@
 "use server";
 
+import { DEFAULT_POOLING_RULE } from "@/lib/split/pooling-rule";
 import { formDataToShiftInput, shiftPreviewSchema } from "@/lib/validation/shift-preview-schema";
 import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
@@ -31,7 +32,7 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
   const roster = await listShiftRoster(caller.venueId);
   let rows: PreviewRow[];
   try {
-    rows = computeShiftSplit(roster, parsed.data);
+    rows = computeShiftSplit(roster, parsed.data, DEFAULT_POOLING_RULE);
   } catch (error) {
     return { status: "error", message: splitErrorMessage(error) };
   }

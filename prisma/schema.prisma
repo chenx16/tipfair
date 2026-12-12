@@ -177,16 +177,18 @@ model PoolingRule {
 }
 
 model Shift {
-  id           String      @id @default(cuid())
+  id           String           @id @default(cuid())
   venueId      String
-  date         DateTime    @db.Date
+  date         DateTime         @db.Date
   totalCents   Int
-  status       ShiftStatus @default(DRAFT)
+  /// The pooling rule that split this shift; null for shifts approved before #29.
+  ruleType     PoolingRuleType?
+  status       ShiftStatus      @default(DRAFT)
   createdById  String
   approvedById String?
   approvedAt   DateTime?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   venue      Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
   createdBy  User         @relation("ShiftCreatedBy", fields: [createdById], references: [id])

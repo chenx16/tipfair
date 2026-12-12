@@ -1,12 +1,7 @@
 import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
-import {
-  computeShiftSplit,
-  ShiftSplitError,
-  type ShiftSplit,
-  type ShiftSplitInput,
-} from "./shift-split";
+import { ShiftSplitError, splitShift, type ShiftSplit, type ShiftSplitInput } from "./shift-split";
 
 /** One saved entry of an approved shift, with its saved share. */
 export interface SavedEntry {
@@ -78,6 +73,17 @@ export function assertNotOwnShift(saved: SavedShift, callerMembershipId: string)
  * and the points saved in its entries (never the venue's current rule or job-role points).
  */
 export function recalculateShift(saved: SavedShift, input: ShiftSplitInput): PreviewRow[] {
+  return recalculateShiftSplit(saved, input).rows;
+}
+
+/** Marks the saved set-aside group in the rebuilt roster; never a real job-role id. */
+const SAVED_SET_ASIDE = "saved-set-aside";
+
+/**
+ * Like recalculateShift, with the shift's saved set-aside (#32): the entries saved as in the
+ * set-aside keep sharing its percentage. Returns the split (rows and the applied set-aside).
+ */
+export function recalculateShiftSplit(saved: SavedShift, input: ShiftSplitInput): ShiftSplit {
   if (!saved.ruleType) throw new NoRuleRecordedError();
   const savedIds = new Set(saved.entries.map((entry) => entry.membershipId));
   const sameMembers =
@@ -86,25 +92,26 @@ export function recalculateShift(saved: SavedShift, input: ShiftSplitInput): Pre
   if (!sameMembers) throw new CorrectionMembersError();
 
   // The shift's own members as they were when it was approved: pool-eligible STAFF with the
-  // points copied into their entries. Later role or job-role changes do not rewrite history.
+  // points copied into their entries, and the saved set-aside group. Later role or job-role
+  // changes do not rewrite history.
   const roster: RosterMember[] = saved.entries.map((entry) => ({
     membershipId: entry.membershipId,
     name: entry.name,
     role: "STAFF",
-    staffRoleId: null,
+    staffRoleId: entry.inSetAside ? SAVED_SET_ASIDE : null,
     staffRoleName: null,
     points: entry.points,
     supervisor: false,
   }));
-  return computeShiftSplit(roster, input, saved.ruleType);
-}
-
-/**
- * Like recalculateShift, with the shift's saved set-aside (#32): the entries saved as in the
- * set-aside keep sharing its percentage. Returns the split (rows and the applied set-aside).
- */
-export function recalculateShiftSplit(saved: SavedShift, input: ShiftSplitInput): ShiftSplit {
-  return { rows: recalculateShift(saved, input), setAside: null };
+  const setAside =
+    saved.setAsidePercent === null
+      ? null
+      : {
+          staffRoleId: SAVED_SET_ASIDE,
+          staffRoleName: "Set-aside",
+          percent: saved.setAsidePercent,
+        };
+  return splitShift(roster, input, saved.ruleType, setAside);
 }
 
 /** The audit snapshot of a saved shift. */

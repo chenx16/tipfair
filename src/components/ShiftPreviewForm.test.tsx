@@ -306,3 +306,39 @@ describe("ShiftPreviewForm (#24)", () => {
     });
   });
 });
+
+describe("ShiftPreviewForm shows the leftover-cent rule (#28 AC4)", () => {
+  function fillSamAndBenWith(total: string): void {
+    change("Total tips ($)", total);
+    change("Staff 1", "m-sam");
+    change("Staff 1 hours", "6");
+    change("Staff 2", "m-ben");
+    change("Staff 2 hours", "4");
+  }
+
+  it("marks who got a leftover cent and explains the rule", async () => {
+    renderForm();
+    fillSamAndBenWith("100.01"); // 7500.75¢ and 2500.25¢: the 1 cent left over goes to Sam
+    submit();
+
+    const table = await screen.findByRole("table", { name: "Split preview" });
+    expect(within(table).getByRole("row", { name: /Sam Server/ })).toHaveTextContent("+1¢");
+    expect(within(table).getByRole("row", { name: /Ben Busser/ })).not.toHaveTextContent("+1¢");
+    expect(
+      screen.getByText(
+        /Rounding down left 1¢\. Each leftover cent goes to the share with the largest remainder/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ties go in a fixed order \(by member id\)/)).toBeInTheDocument();
+  });
+
+  it("shows no marker or note when nothing was left over", async () => {
+    renderForm();
+    fillSamAndBenWith("100.00");
+    submit();
+
+    const table = await screen.findByRole("table", { name: "Split preview" });
+    expect(table).not.toHaveTextContent("+1¢");
+    expect(screen.queryByText(/Rounding down left/)).not.toBeInTheDocument();
+  });
+});

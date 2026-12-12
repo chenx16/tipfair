@@ -94,7 +94,11 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
           create: rows.map(({ membershipId, hours, points }) => ({ membershipId, hours, points })),
         },
         shares: {
-          create: rows.map(({ membershipId, cents }) => ({ membershipId, amountCents: cents })),
+          create: rows.map(({ membershipId, cents, leftoverCents }) => ({
+            membershipId,
+            amountCents: cents,
+            leftoverCents,
+          })),
         },
       },
       select: { id: true },

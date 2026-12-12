@@ -141,8 +141,8 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
       { membershipId: "m-ben", hours: 4, points: 1 },
     ]);
     expect(shares.create).toEqual([
-      { membershipId: "m-sam", amountCents: 6000 },
-      { membershipId: "m-ben", amountCents: 4000 },
+      { membershipId: "m-sam", amountCents: 6000, leftoverCents: 0 },
+      { membershipId: "m-ben", amountCents: 4000, leftoverCents: 0 },
     ]);
   });
 });
@@ -215,8 +215,8 @@ describe("approveShift saves the shift (#24 AC3)", () => {
         },
         shares: {
           create: [
-            { membershipId: "m-sam", amountCents: 7500 },
-            { membershipId: "m-ben", amountCents: 2500 },
+            { membershipId: "m-sam", amountCents: 7500, leftoverCents: 0 },
+            { membershipId: "m-ben", amountCents: 2500, leftoverCents: 0 },
           ],
         },
       },
@@ -238,6 +238,19 @@ describe("approveShift saves the shift (#24 AC3)", () => {
     expect(sum).toBe(10001);
   });
 
+  it("saves which share got the leftover cent (#28 AC5)", async () => {
+    await approve("100.01", [
+      { membershipId: "m-sam", hours: "6" },
+      { membershipId: "m-ben", hours: "4" },
+    ]);
+
+    const { shares } = mocks.createShift.mock.calls[0][0].data;
+    expect(shares.create).toEqual([
+      { membershipId: "m-sam", amountCents: 7501, leftoverCents: 1 },
+      { membershipId: "m-ben", amountCents: 2500, leftoverCents: 0 },
+    ]);
+  });
+
   it("recomputes the split on the server and ignores amounts, points or users sent by the client", async () => {
     const form = shiftForm("100.00", SAM_AND_BEN);
     form.set("entries.0.cents", "999999");
@@ -249,7 +262,11 @@ describe("approveShift saves the shift (#24 AC3)", () => {
     const { data } = mocks.createShift.mock.calls[0][0];
     expect(data.createdById).toBe("u-mgr");
     expect(data.entries.create[0]).toEqual({ membershipId: "m-sam", hours: 6, points: 1 });
-    expect(data.shares.create[0]).toEqual({ membershipId: "m-sam", amountCents: 7500 });
+    expect(data.shares.create[0]).toEqual({
+      membershipId: "m-sam",
+      amountCents: 7500,
+      leftoverCents: 0,
+    });
   });
 });
 

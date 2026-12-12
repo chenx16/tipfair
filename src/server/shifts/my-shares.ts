@@ -8,6 +8,8 @@ export interface MyShare {
   /** Shift date, YYYY-MM-DD. */
   date: string;
   amountCents: number;
+  /** Cents of the share that came from leftover rounding (0 or 1). */
+  leftoverCents: number;
 }
 
 /** The newest shares to show; full history by week and month comes in S2-5. */
@@ -23,15 +25,17 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
     where: { membership: { userId: user.id }, shift: { status: "APPROVED" } },
     select: {
       amountCents: true,
+      leftoverCents: true,
       shift: { select: { id: true, date: true, venue: { select: { name: true } } } },
     },
     orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
     take: LIMIT,
   });
-  return shares.map(({ amountCents, shift }) => ({
+  return shares.map(({ amountCents, leftoverCents, shift }) => ({
     shiftId: shift.id,
     venueName: shift.venue.name,
     date: shift.date.toISOString().slice(0, 10),
     amountCents,
+    leftoverCents,
   }));
 }

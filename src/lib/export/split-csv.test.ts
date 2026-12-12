@@ -10,6 +10,7 @@ function row(values: Partial<PreviewRow> = {}): PreviewRow {
     hours: 6,
     points: 1,
     cents: 6000,
+    leftoverCents: 0,
     ...values,
   };
 }

@@ -143,6 +143,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
             hours: 6,
             points: 1,
             cents: 7500,
+            leftoverCents: 0,
           },
           {
             membershipId: "m-ben",
@@ -151,6 +152,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
             hours: 4,
             points: 0.5,
             cents: 2500,
+            leftoverCents: 0,
           },
         ],
       });

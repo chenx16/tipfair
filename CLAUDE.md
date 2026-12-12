@@ -47,7 +47,8 @@ Installed now:
 - PostgreSQL on Neon (free tier) + **Prisma 7** (`prisma-client` generator → `src/server/generated/prisma`,
   `@prisma/adapter-pg` driver adapter, CLI config in `prisma.config.ts`). The app uses the pooled
   `DATABASE_URL`; migrations use `DIRECT_URL`. Seed: `npx prisma db seed`.
-- Vitest 5 + React Testing Library (jsdom) for unit and integration tests
+- Vitest 5 + React Testing Library (jsdom) for unit and integration tests; **fast-check** (dev) for
+  property-based tests of the split engine (`src/lib/split/split-tips.property.test.ts`)
 - Playwright for end-to-end tests (`playwright.config.ts`, Chromium only)
 - Vercel hosting: https://tipfair-brown.vercel.app. Deploys run from GitHub Actions, not the Vercel Git
   integration: a preview deploy per PR, production on merge to `main` after `prisma migrate deploy`.
@@ -75,7 +76,7 @@ Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/spl
 shift split preview, with totals by role and CSV export (`src/lib/export/`).
 The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole, PoolingRule, Shift,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
-(`init`, `auth`, `invites`, `staff_role_supervisor`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
+(`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
 `/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
@@ -102,7 +103,10 @@ Tip-pool block (S2-2): the OWNER can mark a job role as supervisor (`StaffRole.i
 `isPoolEligible` (`src/lib/split/tip-pool-rule.ts`) lets only STAFF who are not supervisors into the pool:
 the shift page offers only them (`listPoolStaff`), and preview/approve refuse a MANAGER, OWNER or supervisor
 with `TIP_POOL_EXCLUSION_MESSAGE`. Saving a MANAGER with a job role (role change or invite) is rejected with
-the same message, and the forms hide the job-role select for MANAGER. See
+the same message, and the forms hide the job-role select for MANAGER.
+Leftover cents (S2-3): `splitTipsDetailed` (`split-tips.ts`) marks each share's `leftoverCents` (0 or 1);
+preview rows carry it, approve saves it on `ShiftShare.leftoverCents`, and the preview table and
+"Your shares" show "+1¢" with the rule (`LEFTOVER_CENT_RULE`, `src/lib/split/leftover-rule.ts`). See
 @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions

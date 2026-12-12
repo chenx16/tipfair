@@ -18,6 +18,7 @@ The failing-test commit must come before the implementation commit in the PR his
 | Layer | Tool | Where | Command |
 |---|---|---|---|
 | Unit + integration | Vitest 5 + React Testing Library (jsdom) | colocated: `foo.ts` → `foo.test.ts` under `src/` | `npm test`, `npx vitest run <file>`, `npx vitest run -t "<name>"` |
+| Property-based | fast-check (inside Vitest) | `src/lib/split/split-tips.property.test.ts` | `npm test` |
 | End-to-end | Playwright (Chromium) | `e2e/*.spec.ts` | `npm run test:e2e` |
 | Coverage | V8 via `@vitest/coverage-v8` over `src/**` (excludes `src/server/generated/`) | — | `npm run test:coverage` |
 
@@ -28,6 +29,9 @@ Vitest only picks up `src/**/*.test.{ts,tsx}`; Playwright specs in `e2e/` are ou
 - Every split rule: normal case, rounding leftovers, zero/empty input, invalid input.
 - **Key invariant:** the sum of all shares always equals the total, to the cent.
 - Same input → same output (the split engine is deterministic).
+- Split engine invariants (sum = total, floor + at most one leftover cent, fewer leftover cents than
+  entries, order independence, determinism) are also checked with fast-check on random inputs. When you
+  change the engine, keep these properties green and add one for any new invariant.
 - Every server action: allowed role passes; wrong role, other venue and signed-out user are rejected.
 - Money is integer cents in tests too; never assert on float dollars.
 

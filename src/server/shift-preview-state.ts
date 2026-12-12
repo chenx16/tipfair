@@ -11,6 +11,8 @@ export interface PreviewRow {
   hours: number;
   points: number;
   cents: number;
+  /** 1 if this share got a cent left over after rounding down, else 0 (#28). */
+  leftoverCents: number;
 }
 
 /** State returned by the `previewShiftSplit` server action to `useActionState`. */

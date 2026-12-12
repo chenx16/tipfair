@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-2 tip-pool block). Keep this file current when
+Current status for whoever picks up next. Last updated: Sat Dec 12, 2026 (S2-3 leftover cents). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -22,6 +22,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S2-1 Pooling rule settings: `/venues/[venueId]/settings` (OWNER edits, MANAGER reads, STAFF "Not allowed"), rule type HOURS / POINTS / HOURS_X_POINTS used by shift preview and approve (pure `applyPoolingRule`), add/edit job roles with points 0.01–99.99, audited (`pooling_rule.changed`, `staff_role.created`, `staff_role.updated`); no migration | [#26](https://github.com/chenx16/tipfair/issues/26) | see #26 |
 | Approve integrity: approve refuses a split that changed since the preview (fingerprint), reads roster + rule and saves in one transaction under the venue lock (`changeMemberRole` takes it too), roster rows carry the real role to the engine; PR #62 security review Lows fixed (approve re-checks the caller's role under the lock, role changes read the member under the lock, guard test for transaction-client helpers); split engine uses exact integer weights (BigInt, hours/points at most 2 decimals) | [#61](https://github.com/chenx16/tipfair/issues/61) | see #61 |
 | S2-2 Block pooling rules that pay managers or supervisors: job roles can be marked supervisor (`StaffRole.isSupervisor`, `staff_role_supervisor` migration, audited); `isPoolEligible` keeps MANAGER/OWNER/supervisors out of the shift roster, preview and approve with a tip-pool message; a MANAGER with a job role is rejected on role change and invite; forms hide the job-role select for MANAGER | [#27](https://github.com/chenx16/tipfair/issues/27) | see #27 |
+| S2-3 Show the leftover-cent rule: `splitTipsDetailed` marks who got a leftover cent; preview table shows "+1¢" and a rule note; approve saves `ShiftShare.leftoverCents` (`share_leftover_cents` migration); "Your shares" shows "+1¢ leftover" with the rule; fast-check property tests (sum, floor + leftover, order, determinism); `fast-check` dev dependency | [#28](https://github.com/chenx16/tipfair/issues/28) | see #28 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
@@ -96,6 +97,10 @@ Shared:
   (venue row lock + read inside the transaction). Still open: the Medium's storage part (the
   `ruleType` column above) and Low 2 (validate the bound `staffRoleId` with a Zod schema; do it
   together with S1-7 Low #2).
+
+- S2-3 follow-ups: shares approved before the `share_leftover_cents` migration show 0 leftover cents
+  (the column defaults to 0; no backfill). `previewFingerprint` does not include `leftoverCents` (it is
+  fully determined by the fingerprinted inputs and cents).
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

@@ -22,6 +22,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | S2-1 Pooling rule settings: `/venues/[venueId]/settings` (OWNER edits, MANAGER reads, STAFF "Not allowed"), rule type HOURS / POINTS / HOURS_X_POINTS used by shift preview and approve (pure `applyPoolingRule`), add/edit job roles with points 0.01–99.99, audited (`pooling_rule.changed`, `staff_role.created`, `staff_role.updated`); no migration | [#26](https://github.com/chenx16/tipfair/issues/26) | see #26 |
 | Public `/privacy` and `/terms` pages (demo app, never moves money, Google name/email for sign-in, Neon Postgres, contact email), linked from the landing page footer (`src/components/LegalPage.tsx`) | [#52](https://github.com/chenx16/tipfair/issues/52) | see #52 |
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
+| `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | — | see branch `chore/review-pr-skill` |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 

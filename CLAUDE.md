@@ -61,10 +61,11 @@ Tooling:
   stages 1–5 and the secret scan.
 - **Claude Code hooks** and the **Gitleaks** pre-commit hook (see Non-obvious Configuration).
 - **Skills:** `/add-feature` (Explore → Plan → TDD → Commit → PR), `/create-pr` (PR with linked issue,
-  test plan, C.L.E.A.R. self-check, AI disclosure) and `/deploy` (run the app locally: `npm run dev` against a
+  test plan, C.L.E.A.R. self-check, AI disclosure), `/review-pr <n>` (review a partner's PR and post one
+  C.L.E.A.R. comment after the user approves the draft; never approves, merges or runs the PR's code) and `/deploy` (run the app locally: `npm run dev` against a
   throwaway Docker Postgres on `localhost:55432`, migrated + seeded, smoke check, optional `--demo-session`;
   `/deploy stop`; never deploys to Vercel) in `.claude/skills/`. All run only on a direct user request (by instruction in the skill, not enforced by tooling).
-- **Agent:** `security-reviewer` (`.claude/agents/`) reviews a diff for OWASP Top 10 issues; `/create-pr` runs it.
+- **Agent:** `security-reviewer` (`.claude/agents/`) reviews a diff for OWASP Top 10 issues; `/create-pr` and `/review-pr` run it.
 - **MCP:** Playwright MCP server in `.mcp.json`.
 
 Project state: PRD Features 1 and 2 are built — the split engine (`src/lib/split/`) and the manager

@@ -105,6 +105,12 @@ describe("addStaffRole (#26 AC2: owner adds a staff role)", () => {
 });
 
 describe("only the OWNER can change rules (#26 AC5)", () => {
+  it("rethrows unexpected errors from the guard", async () => {
+    mocks.requireRole.mockRejectedValue(new Error("db down"));
+
+    await expect(add({ name: "Host", points: "1" })).rejects.toThrow("db down");
+  });
+
   it.each([
     ["a MANAGER", new ForbiddenError()],
     ["a STAFF member", new ForbiddenError()],
@@ -113,7 +119,14 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
   ])("rejects %s and writes nothing", async (_who, error) => {
     mocks.requireRole.mockRejectedValue(error);
 
-    await expect(add({ name: "Host", points: "1" })).rejects.toBe(error);
+    await expect(add({ name: "Host", points: "1" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError:
+        error instanceof NotSignedInError
+          ? "Sign in to change settings"
+          : "You can't change this venue's settings",
+    });
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.staffRoleCreate).not.toHaveBeenCalled();
     expect(mocks.auditLogCreate).not.toHaveBeenCalled();

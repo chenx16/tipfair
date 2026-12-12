@@ -131,6 +131,12 @@ describe("updateStaffRole (#26 AC2: owner edits a staff role)", () => {
 });
 
 describe("only the OWNER can change rules (#26 AC5)", () => {
+  it("rethrows unexpected errors from the guard", async () => {
+    mocks.requireRole.mockRejectedValue(new Error("db down"));
+
+    await expect(update("sr-busser", { name: "Runner", points: "2" })).rejects.toThrow("db down");
+  });
+
   it.each([
     ["a MANAGER", new ForbiddenError()],
     ["a STAFF member", new ForbiddenError()],
@@ -139,7 +145,14 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
   ])("rejects %s and writes nothing", async (_who, error) => {
     mocks.requireRole.mockRejectedValue(error);
 
-    await expect(update("sr-busser", { name: "Runner", points: "2" })).rejects.toBe(error);
+    await expect(update("sr-busser", { name: "Runner", points: "2" })).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError:
+        error instanceof NotSignedInError
+          ? "Sign in to change settings"
+          : "You can't change this venue's settings",
+    });
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.staffRoleFindFirst).not.toHaveBeenCalled();
     expect(mocks.staffRoleUpdate).not.toHaveBeenCalled();

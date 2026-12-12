@@ -109,6 +109,12 @@ describe("savePoolingRule (#26 AC1: owner chooses a rule type)", () => {
 });
 
 describe("only the OWNER can change rules (#26 AC5)", () => {
+  it("rethrows unexpected errors from the guard", async () => {
+    mocks.requireRole.mockRejectedValue(new Error("db down"));
+
+    await expect(save("HOURS")).rejects.toThrow("db down");
+  });
+
   it.each([
     ["a MANAGER", new ForbiddenError()],
     ["a STAFF member", new ForbiddenError()],
@@ -117,7 +123,14 @@ describe("only the OWNER can change rules (#26 AC5)", () => {
   ])("rejects %s and writes nothing", async (_who, error) => {
     mocks.requireRole.mockRejectedValue(error);
 
-    await expect(save("HOURS")).rejects.toBe(error);
+    await expect(save("HOURS")).resolves.toEqual({
+      status: "invalid",
+      fieldErrors: {},
+      formError:
+        error instanceof NotSignedInError
+          ? "Sign in to change settings"
+          : "You can't change this venue's settings",
+    });
     expect(mocks.requireRole).toHaveBeenCalledWith("venue-a", ["OWNER"]);
     expect(mocks.findUnique).not.toHaveBeenCalled();
     expect(mocks.upsert).not.toHaveBeenCalled();

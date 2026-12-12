@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RosterMember } from "./shift-roster";
-import { computeShiftSplit, NotOnRosterError, splitErrorMessage } from "./shift-split";
+import {
+  computeShiftSplit,
+  NotOnRosterError,
+  previewFingerprint,
+  splitErrorMessage,
+} from "./shift-split";
 
 const ROSTER: RosterMember[] = [
   { membershipId: "m-sam", name: "Sam Server", staffRoleName: "Server", points: 1 },
@@ -196,4 +201,27 @@ describe("splitErrorMessage (security-reviewer Low #4)", () => {
       expect(splitErrorMessage(error)).toBe(GENERIC);
     },
   );
+});
+
+describe("previewFingerprint (#61 AC1)", () => {
+  const rows = computeShiftSplit(
+    ROSTER,
+    {
+      totalCents: 10000,
+      entries: [
+        { membershipId: "m-sam", hours: 6 },
+        { membershipId: "m-ben", hours: 4 },
+      ],
+    },
+    "HOURS_X_POINTS",
+  );
+
+  it("lists each row's membership, points and cents in order", () => {
+    expect(previewFingerprint(rows)).toBe("m-sam:1:7500|m-ben:0.5:2500");
+  });
+
+  it("changes when a row's points or cents change", () => {
+    const edited = rows.map((row, i) => (i === 1 ? { ...row, points: 0.75 } : row));
+    expect(previewFingerprint(edited)).not.toBe(previewFingerprint(rows));
+  });
 });

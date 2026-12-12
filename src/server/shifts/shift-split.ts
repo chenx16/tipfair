@@ -87,3 +87,13 @@ export function computeShiftSplit(
 export function splitErrorMessage(error: unknown): string {
   return error instanceof ShiftSplitError ? error.message : GENERIC_SPLIT_ERROR;
 }
+
+/**
+ * A fingerprint of a previewed split: who gets a share, with which points and how many cents.
+ * The preview hands it to the approve form; approve recomputes the split and refuses if the
+ * fingerprint differs, so the saved shares always match the table the manager checked (#61).
+ */
+export function previewFingerprint(rows: PreviewRow[]): string {
+  void rows;
+  return "";
+}

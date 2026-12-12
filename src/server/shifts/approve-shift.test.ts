@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ForbiddenError, NotSignedInError } from "../auth/role-guard";
 import { approveShift } from "./approve-shift";
 import type { RosterMember } from "./shift-roster";
+import { computeShiftSplit, previewFingerprint } from "./shift-split";
 
 const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
@@ -33,16 +34,39 @@ const SAM_AND_BEN: Row[] = [
   { membershipId: "m-ben", hours: "4" },
 ];
 
+/**
+ * The fingerprint a preview of these rows would have returned (#61), from the test roster.
+ * Inputs the split refuses get a well-formed placeholder, so the refusal under test still shows.
+ */
+function previewedFingerprint(total: string, rows: Row[], ruleType: string): string {
+  try {
+    const split = computeShiftSplit(
+      ROSTER,
+      {
+        totalCents: Math.round(Number(total) * 100),
+        entries: rows.map(({ membershipId, hours }) => ({ membershipId, hours: Number(hours) })),
+      },
+      ruleType === "HOURS" || ruleType === "POINTS" ? ruleType : "HOURS_X_POINTS",
+    );
+    return previewFingerprint(split);
+  } catch {
+    return "not-previewable";
+  }
+}
+
 function shiftForm(
   total: string,
   rows: Row[],
   venueId = "venue-a",
   ruleType = "HOURS_X_POINTS",
+  preview = previewedFingerprint(total, rows, ruleType),
 ): FormData {
   const formData = new FormData();
   formData.set("venueId", venueId);
   // The rule the manager previewed under (#26 security review Medium).
   formData.set("ruleType", ruleType);
+  // The split the manager previewed (#61).
+  formData.set("preview", preview);
   formData.set("date", "2026-12-11");
   formData.set("total", total);
   rows.forEach(({ membershipId, hours }, i) => {
@@ -219,4 +243,37 @@ describe("approveShift refuses a preview made under another rule (#26 security r
       expect(mocks.createShift).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("approveShift refuses a split that changed since the preview (#61 AC1)", () => {
+  it("refuses when a job role's points changed since the preview, and saves nothing", async () => {
+    const previewed = shiftForm("100.00", SAM_AND_BEN);
+    mocks.listShiftRoster.mockResolvedValue([
+      ROSTER[0],
+      { ...ROSTER[1], points: 0.75 }, // the owner edited Busser points after the preview
+    ]);
+
+    await expect(approveShift({ status: "idle" }, previewed)).resolves.toEqual({
+      status: "error",
+      message: "The split changed since your preview. Preview the shift again.",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "x".repeat(20_001)])(
+    "refuses a missing or oversized preview fingerprint and saves nothing",
+    async (preview) => {
+      const form = shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS_X_POINTS", preview);
+
+      await expect(approveShift({ status: "idle" }, form)).resolves.toEqual({
+        status: "error",
+        message: "Preview the shift again before approving",
+      });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
+
+  it("saves when the split still matches the preview", async () => {
+    await expect(approve()).resolves.toEqual({ status: "approved", shiftId: "shift-1" });
+  });
 });

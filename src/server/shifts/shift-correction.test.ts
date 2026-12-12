@@ -6,6 +6,7 @@ import {
   NoRuleRecordedError,
   OwnShiftError,
   recalculateShift,
+  recalculateShiftSplit,
   savedSnapshot,
   type SavedShift,
 } from "./shift-correction";
@@ -17,10 +18,25 @@ function saved(ruleType: SavedShift["ruleType"] = "HOURS_X_POINTS"): SavedShift 
     date: "2026-12-11",
     totalCents: 10000,
     ruleType,
+    setAsidePercent: null,
     version: "2026-12-11T20:00:00.000Z",
     entries: [
-      { membershipId: "m-sam", name: "Sam Server", hours: 6, points: 1, cents: 7500 },
-      { membershipId: "m-ben", name: "Ben Busser", hours: 4, points: 0.5, cents: 2500 },
+      {
+        membershipId: "m-sam",
+        name: "Sam Server",
+        hours: 6,
+        points: 1,
+        cents: 7500,
+        inSetAside: false,
+      },
+      {
+        membershipId: "m-ben",
+        name: "Ben Busser",
+        hours: 4,
+        points: 0.5,
+        cents: 2500,
+        inSetAside: false,
+      },
     ],
   };
 }
@@ -151,5 +167,43 @@ describe("assertNotOwnShift (#31 security review Low 1)", () => {
 
   it("allows a caller who did not work the shift", () => {
     expect(() => assertNotOwnShift(saved(), "m-mgr")).not.toThrow();
+  });
+});
+
+describe("recalculateShiftSplit keeps the shift's set-aside (#32)", () => {
+  const withBussers = (): SavedShift => ({
+    ...saved(),
+    setAsidePercent: 10,
+    entries: saved().entries.map((entry) => ({
+      ...entry,
+      inSetAside: entry.membershipId === "m-ben",
+    })),
+  });
+
+  it("gives the saved set-aside group its percentage of the corrected total", () => {
+    const { rows, setAside } = recalculateShiftSplit(withBussers(), {
+      totalCents: 20000,
+      entries: [
+        { membershipId: "m-sam", hours: 6 },
+        { membershipId: "m-ben", hours: 4 },
+      ],
+    });
+
+    expect(rows.map((row) => row.cents)).toEqual([18000, 2000]);
+    expect(setAside).toMatchObject({ percent: 10, cents: 2000, membershipIds: ["m-ben"] });
+  });
+
+  it("without a saved set-aside, matches recalculateShift", () => {
+    const input = {
+      totalCents: 9000,
+      entries: [
+        { membershipId: "m-sam", hours: 6 },
+        { membershipId: "m-ben", hours: 6 },
+      ],
+    };
+    expect(recalculateShiftSplit(saved(), input)).toEqual({
+      rows: recalculateShift(saved(), input),
+      setAside: null,
+    });
   });
 });

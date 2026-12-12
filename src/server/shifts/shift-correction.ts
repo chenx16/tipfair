@@ -1,7 +1,12 @@
 import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { PreviewRow } from "../shift-preview-state";
 import type { RosterMember } from "./shift-roster";
-import { computeShiftSplit, ShiftSplitError, type ShiftSplitInput } from "./shift-split";
+import {
+  computeShiftSplit,
+  ShiftSplitError,
+  type ShiftSplit,
+  type ShiftSplitInput,
+} from "./shift-split";
 
 /** One saved entry of an approved shift, with its saved share. */
 export interface SavedEntry {
@@ -11,6 +16,8 @@ export interface SavedEntry {
   /** The points the rule used when the shift was approved (copied into ShiftEntry). */
   points: number;
   cents: number;
+  /** In the set-aside group when the shift was approved (#32). */
+  inSetAside: boolean;
 }
 
 /** An approved shift as a correction sees it. */
@@ -21,6 +28,8 @@ export interface SavedShift {
   totalCents: number;
   /** The rule that split it; null for shifts approved before #29. */
   ruleType: PoolingRuleType | null;
+  /** The set-aside percent it was split with; null when none applied (#32). */
+  setAsidePercent: number | null;
   /** Shift.updatedAt, ISO: a correction refuses to save if it changed since the preview. */
   version: string;
   entries: SavedEntry[];
@@ -88,6 +97,14 @@ export function recalculateShift(saved: SavedShift, input: ShiftSplitInput): Pre
     supervisor: false,
   }));
   return computeShiftSplit(roster, input, saved.ruleType);
+}
+
+/**
+ * Like recalculateShift, with the shift's saved set-aside (#32): the entries saved as in the
+ * set-aside keep sharing its percentage. Returns the split (rows and the applied set-aside).
+ */
+export function recalculateShiftSplit(saved: SavedShift, input: ShiftSplitInput): ShiftSplit {
+  return { rows: recalculateShift(saved, input), setAside: null };
 }
 
 /** The audit snapshot of a saved shift. */

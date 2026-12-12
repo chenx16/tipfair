@@ -106,3 +106,22 @@ describe("previewShiftCorrection refuses the caller's own shift (#31 security re
     });
   });
 });
+
+describe("previewShiftCorrection keeps the shift's set-aside (#32)", () => {
+  it("recalculates with the saved set-aside and fingerprints it", async () => {
+    mocks.readSavedShift.mockResolvedValue(
+      savedShift({
+        setAsidePercent: 10,
+        entries: savedShift().entries.map((e) => ({
+          ...e,
+          inSetAside: e.membershipId === "m-ben",
+        })),
+      }),
+    );
+
+    const state = await previewShiftCorrection({ status: "idle" }, correctionForm());
+
+    expect(state.status === "ok" && state.rows.map((row) => row.cents)).toEqual([8100, 900]);
+    expect(state).toMatchObject({ preview: "m-sam:1:8100|m-ben:0.5:900|set-aside:10:m-ben" });
+  });
+});

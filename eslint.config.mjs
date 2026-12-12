@@ -17,6 +17,9 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Prisma generated client:
     "src/server/generated/**",
+    // Local test reports: coverage HTML and Stryker mutation reports (#33).
+    "coverage/**",
+    "reports/**",
   ]),
 ]);
 

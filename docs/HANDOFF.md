@@ -116,7 +116,12 @@ Shared:
 - S2-7 follow-ups: one set-aside per venue; no food/drink tip categories (one pool per shift); the
   builder's sample shift is fixed ($400.00, two people per role); the existing settings form changes the
   rule type only and leaves the set-aside alone (clear it in the builder); `before.type` in the builder's
-  audit row is null for a venue that never saved a rule row.
+  audit row is null for a venue that never saved a rule row. PR security review: Lows 2–4 fixed
+  (correction audit rows record the applied set-aside and the breakdown shows it only when it applied;
+  a set-aside on a role later marked supervisor is shown as none and the builder clears it; the builder
+  refuses a stale draft via `settingsVersion`); Low 1 (two-person set-aside groups can infer each
+  other's share) is documented in `docs/claude/security.md`. Marking a role supervisor does not yet
+  clear its set-aside automatically.
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

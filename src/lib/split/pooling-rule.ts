@@ -9,6 +9,23 @@ export const POOLING_RULE_TYPES = ["HOURS", "POINTS", "HOURS_X_POINTS"] as const
 
 export type PoolingRuleType = (typeof POOLING_RULE_TYPES)[number];
 
+/** Plain-language name and description of each rule, for owners and managers. */
+export const POOLING_RULE_LABELS: Record<PoolingRuleType, { label: string; description: string }> =
+  {
+    HOURS: {
+      label: "Hours only",
+      description: "Shares follow hours worked; every job role counts the same.",
+    },
+    POINTS: {
+      label: "Role points only",
+      description: "Everyone who worked shares by their job role's points; hours don't matter.",
+    },
+    HOURS_X_POINTS: {
+      label: "Hours × role points",
+      description: "Shares follow hours worked times the job role's points.",
+    },
+  };
+
 /** Rule used when a venue has none saved. */
 export const DEFAULT_POOLING_RULE: PoolingRuleType = "HOURS_X_POINTS";
 

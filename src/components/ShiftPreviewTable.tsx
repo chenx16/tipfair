@@ -1,9 +1,12 @@
 import { formatCents } from "@/lib/money/money";
 import { LEFTOVER_CENT_RULE } from "@/lib/split/leftover-rule";
 import type { PreviewRow } from "@/server/shift-preview-state";
+import type { AppliedSetAside } from "@/server/shifts/shift-split";
 
 interface ShiftPreviewTableProps {
   rows: PreviewRow[];
+  /** The venue's set-aside, when it applied to this split (#32). */
+  setAside?: AppliedSetAside | null;
 }
 
 /**

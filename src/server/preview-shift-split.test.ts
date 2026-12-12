@@ -9,11 +9,14 @@ const mocks = vi.hoisted(() => ({
   requireRole: vi.fn(),
   listShiftRoster: vi.fn(),
   loadPoolingRuleType: vi.fn(),
+  loadSetAside: vi.fn(),
 }));
 
 vi.mock("./auth/require-role", () => ({ requireRole: mocks.requireRole }));
 vi.mock("./shifts/shift-roster", () => ({ listShiftRoster: mocks.listShiftRoster }));
 vi.mock("./venues/pooling-rule", () => ({ loadPoolingRuleType: mocks.loadPoolingRuleType }));
+// The venue's set-aside (#32); none unless a test sets one.
+vi.mock("./venues/set-aside", () => ({ loadSetAside: mocks.loadSetAside }));
 
 const ROSTER: RosterMember[] = [
   {
@@ -69,6 +72,8 @@ async function preview(total: string, rows: Row[], venueId?: string) {
 beforeEach(() => {
   mocks.requireRole.mockReset();
   mocks.listShiftRoster.mockReset();
+  mocks.loadSetAside.mockReset();
+  mocks.loadSetAside.mockResolvedValue(null);
   mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "venue-a", role: "MANAGER" });
   mocks.listShiftRoster.mockResolvedValue(ROSTER);
   mocks.loadPoolingRuleType.mockReset();
@@ -254,5 +259,35 @@ describe("previewShiftSplit refuses managers and supervisors (#27)", () => {
     ]);
 
     expect(state).toMatchObject({ status: "invalid", formError: TIP_POOL_EXCLUSION_MESSAGE });
+  });
+});
+
+describe("previewShiftSplit with the venue's set-aside (#32)", () => {
+  it("splits with the set-aside and returns it with the preview", async () => {
+    mocks.requireRole.mockResolvedValue({ userId: "u-mgr", venueId: "venue-a", role: "MANAGER" });
+    mocks.listShiftRoster.mockResolvedValue(ROSTER);
+    mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
+    mocks.loadSetAside.mockResolvedValue({
+      staffRoleId: "sr-busser",
+      staffRoleName: "Busser",
+      percent: 10,
+    });
+    const form = new FormData();
+    form.set("venueId", "venue-a");
+    form.set("date", "2026-12-11");
+    form.set("total", "100.00");
+    form.set("entries.0.membershipId", "m-sam");
+    form.set("entries.0.hours", "5");
+    form.set("entries.1.membershipId", "m-ben");
+    form.set("entries.1.hours", "5");
+
+    const state = await previewShiftSplit({ status: "idle" }, form);
+
+    expect(state.status === "ok" && state.rows.map((row) => row.cents)).toEqual([9000, 1000]);
+    expect(state).toMatchObject({
+      setAside: { staffRoleName: "Busser", percent: 10, cents: 1000, membershipIds: ["m-ben"] },
+      preview: "m-sam:1:9000|m-ben:1:1000|set-aside:10:m-ben",
+    });
+    expect(mocks.loadSetAside).toHaveBeenCalledWith("venue-a");
   });
 });

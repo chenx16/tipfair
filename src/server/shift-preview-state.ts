@@ -1,5 +1,6 @@
 import type { PoolingRuleType } from "@/lib/split/pooling-rule";
 import type { Role } from "@/lib/split/split-tips";
+import type { AppliedSetAside } from "./shifts/shift-split";
 import type { ShiftFormValues } from "@/lib/validation/shift-preview-schema";
 
 /** One row of the preview table. Share is in integer cents. */
@@ -35,6 +36,8 @@ export type PreviewState =
       /** previewFingerprint of the rows; approve refuses if its recomputed split differs (#61). */
       preview: string;
       rows: PreviewRow[];
+      /** The venue's set-aside, when it applied to this split (#32); absent otherwise. */
+      setAside?: AppliedSetAside;
     };
 
 export const initialPreviewState: PreviewState = { status: "idle" };

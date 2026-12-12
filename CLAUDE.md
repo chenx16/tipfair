@@ -114,7 +114,9 @@ no saved row = HOURS_X_POINTS). See
   - Only two actions use `requireUser()` instead of `requireRole`, because the caller has no membership yet:
     `createVenue` and `acceptInvite`. Everything venue-scoped uses `requireRole` with an explicit list.
   - `src/server/server-guard.test.ts` fails if a server action, route handler or module that calls
-    `getPrisma()` does not call one of them; exceptions go on its allow-list with a reason.
+    `getPrisma()` does not call one of them; exceptions go on its allow-list with a reason. Helpers that
+    take a `Prisma.TransactionClient` (`readShiftRoster`, `readPoolingRuleType`, `lockVenueRow`) do no
+    role check: the same test fails if a file imports one without calling `requireRole`/`requireUser`.
 - Validate every external input with a Zod schema at the server boundary.
 
 ## Folder Structure

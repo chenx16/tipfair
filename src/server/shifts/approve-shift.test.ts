@@ -33,9 +33,16 @@ const SAM_AND_BEN: Row[] = [
   { membershipId: "m-ben", hours: "4" },
 ];
 
-function shiftForm(total: string, rows: Row[], venueId = "venue-a"): FormData {
+function shiftForm(
+  total: string,
+  rows: Row[],
+  venueId = "venue-a",
+  ruleType = "HOURS_X_POINTS",
+): FormData {
   const formData = new FormData();
   formData.set("venueId", venueId);
+  // The rule the manager previewed under (#26 security review Medium).
+  formData.set("ruleType", ruleType);
   formData.set("date", "2026-12-11");
   formData.set("total", total);
   rows.forEach(({ membershipId, hours }, i) => {
@@ -69,7 +76,7 @@ describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
   it("saves shares and the points the rule used when the venue's rule is HOURS", async () => {
     mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
 
-    await approve("100.00", SAM_AND_BEN);
+    await approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS"));
 
     expect(mocks.loadPoolingRuleType).toHaveBeenCalledWith("venue-a");
     const { entries, shares } = mocks.createShift.mock.calls[0][0].data;
@@ -188,4 +195,28 @@ describe("approveShift saves the shift (#24 AC3)", () => {
     expect(data.entries.create[0]).toEqual({ membershipId: "m-sam", hours: 6, points: 1 });
     expect(data.shares.create[0]).toEqual({ membershipId: "m-sam", amountCents: 7500 });
   });
+});
+
+describe("approveShift refuses a preview made under another rule (#26 security review Medium)", () => {
+  it("refuses when the venue's rule changed since the preview, and saves nothing", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("POINTS");
+
+    await expect(
+      approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS")),
+    ).resolves.toEqual({
+      status: "error",
+      message: "The pooling rule changed since your preview. Preview the shift again.",
+    });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it.each(["", "EVERYONE_EQUAL"])(
+    "refuses a missing or unknown previewed rule (%j) and saves nothing",
+    async (ruleType) => {
+      await expect(
+        approveShift({ status: "idle" }, shiftForm("100.00", SAM_AND_BEN, "venue-a", ruleType)),
+      ).resolves.toEqual({ status: "error", message: "Preview the shift again before approving" });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -78,6 +78,14 @@ describe("previewShiftSplit uses the venue's saved pooling rule (#26 AC3)", () =
 
     expect(state.status === "ok" && state.rows.map((r) => r.cents)).toEqual([6667, 3333]);
   });
+
+  it("returns the rule it used, so approve can check it has not changed (#26 review)", async () => {
+    mocks.loadPoolingRuleType.mockResolvedValue("POINTS");
+
+    const state = await preview("100.00", [{ membershipId: "m-sam", hours: "6" }]);
+
+    expect(state.status === "ok" && state.ruleType).toBe("POINTS");
+  });
 });
 
 describe("previewShiftSplit (#24 AC2)", () => {
@@ -92,6 +100,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
         status: "ok",
         values: expect.any(Object),
         totalCents: 10000,
+        ruleType: "HOURS_X_POINTS",
         rows: [
           {
             membershipId: "m-sam",

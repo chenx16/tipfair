@@ -24,6 +24,12 @@ export function formatCents(cents: number): string {
   return `$${groupThousands(String(dollars))}.${String(remainder).padStart(2, "0")}`;
 }
 
+/** Integer cents as a plain amount for a form field: 12345 → "123.45" (no $, no commas). */
+export function centsToAmount(cents: number): string {
+  void cents;
+  return "";
+}
+
 function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }

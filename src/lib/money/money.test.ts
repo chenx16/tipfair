@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parseDollarsToCents } from "./money";
+import { centsToAmount, formatCents, parseDollarsToCents } from "./money";
 
 describe("parseDollarsToCents", () => {
   it.each([
@@ -44,5 +44,22 @@ describe("formatCents", () => {
 
   it.each([-1, 1.5, Number.NaN])("throws for non-integer or negative cents %s", (cents) => {
     expect(() => formatCents(cents)).toThrow(/cents/i);
+  });
+});
+
+describe("centsToAmount (#31)", () => {
+  it.each([
+    [0, "0.00"],
+    [5, "0.05"],
+    [10000, "100.00"],
+    [123456, "1234.56"],
+  ])("formats %i cents as %s", (cents, text) => {
+    expect(centsToAmount(cents)).toBe(text);
+  });
+
+  it("round-trips through parseDollarsToCents", () => {
+    for (const cents of [0, 1, 99, 100, 12345, 100_000_000]) {
+      expect(parseDollarsToCents(centsToAmount(cents))).toBe(cents);
+    }
   });
 });

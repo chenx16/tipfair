@@ -42,7 +42,8 @@ const cents = z.number().int().nonnegative();
 const shiftSnapshot = z.object({
   totalCents: cents,
   entries: z.array(z.object({ membershipId: z.string(), hours: z.number().nonnegative(), cents })),
-  setAside: z.object({ percent: z.number(), cents }).nullable(),
+  // Snapshots written before set-asides existed (#32) have no setAside key: none applied.
+  setAside: z.object({ percent: z.number(), cents }).nullable().default(null),
 });
 const ruleType = z.enum(["HOURS", "POINTS", "HOURS_X_POINTS"]);
 const poolingRule = z.object({

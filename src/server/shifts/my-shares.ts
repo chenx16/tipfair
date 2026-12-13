@@ -31,8 +31,8 @@ export interface MyShare {
   inSetAside: boolean;
 }
 
-/** The newest shares to list; totals over time are in the tip history (`tip-history.ts`). */
-const LIMIT = 50;
+/** Shares per page of "Your shares" (#74); totals over time are in the tip history. */
+export const SHARES_PAGE_SIZE = 50;
 
 /**
  * The signed-in user's own shares on APPROVED shifts, newest first, each with its breakdown
@@ -40,7 +40,8 @@ const LIMIT = 50;
  * client. Coworkers' entries are read only to sum the total weight; only the sum is returned.
  * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server.
  */
-export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<MyShare[]> {
+export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): Promise<MyShare[]> {
+  void page;
   const user = await requireUser();
   const shares = await getPrisma().shiftShare.findMany({
     where: shareWhere(user.id, filter),
@@ -62,7 +63,7 @@ export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<My
       },
     },
     orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
-    take: LIMIT,
+    take: SHARES_PAGE_SIZE,
   });
   return shares.map(({ membershipId, amountCents, leftoverCents, shift }) => {
     const entries = shift.entries.map((entry) => ({
@@ -99,6 +100,13 @@ export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<My
       inSetAside: mine?.inSetAside ?? false,
     };
   });
+}
+
+/** How many of the user's own approved shares match `filter` (#74). Stub. */
+export async function countMyApprovedShares(filter: ShareFilter = {}): Promise<number> {
+  void filter;
+  await requireUser();
+  return 0;
 }
 
 /**

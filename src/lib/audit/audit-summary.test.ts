@@ -107,6 +107,20 @@ describe("summarizeAudit: shift corrected (#75 AC1)", () => {
   });
 });
 
+describe("summarizeAudit: shift corrected before set-asides existed (#75 AC1)", () => {
+  it("summarises an older snapshot with no setAside key", () => {
+    const summary = shift(
+      { totalCents: 13676, entries: [{ membershipId: "m-sam", hours: 6, cents: 10257 }] },
+      { totalCents: 13680, entries: [{ membershipId: "m-sam", hours: 6, cents: 10260 }] },
+    );
+
+    expect(summary?.lines).toEqual([
+      "Total tips: $136.76 → $136.80",
+      "Sam Server: 6h, $102.57 → 6h, $102.60",
+    ]);
+  });
+});
+
 describe("summarizeAudit: pooling rule changed (#75 AC1)", () => {
   it("names the rules by their labels", () => {
     expect(

@@ -65,6 +65,17 @@ describe("deploy-preview (AC1: VERCEL_TOKEN only where needed)", () => {
   });
 });
 
+describe("vercel deploy uploads one archive (Hobby plan's 5000 files/day upload limit)", () => {
+  it.each(["deploy-preview", "deploy-production"])(
+    "%s deploys the prebuilt output as a tgz archive",
+    (name) => {
+      const deploy = steps(job(name)).filter((step) => /vercel deploy/.test(step));
+      expect(deploy).toHaveLength(1);
+      expect(deploy[0]).toMatch(/vercel deploy --prebuilt [^\n]*--archive=tgz/);
+    },
+  );
+});
+
 describe("actions (AC2: pinned to a commit)", () => {
   // Every workflow and local composite action (#81: new workflow files are covered too).
   const files = [

@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#72 Your shares filters, after #70 tip history per venue). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#75 readable audit log). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -34,6 +34,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | CI hardening: preview `VERCEL_TOKEN` only on `vercel pull`/`deploy`, actions pinned to commit SHAs, Vercel CLI 69.1.0, Claude review without git credentials and with the base-branch PRD, `npm install`/`i`/`add` ask rules; guard tests `src/ci-workflow.test.ts`, `src/claude-settings.test.ts` | [#59](https://github.com/chenx16/tipfair/issues/59) | see #59 |
 | Tip history per venue: only periods with approved shares (still within the last 12), one row per venue per period with a Venue column (grouped by venue id), "No tips yet." when empty; `oldestPeriodStart` sets the query window; PRD Story 7 AC3 updated; no migration | [#70](https://github.com/chenx16/tipfair/issues/70) | see #70 |
 | "Your shares" filters: From/To date, Venue (the caller's venues), Min/Max $ in a GET form; values in the URL, parsed by `parseShareFilter` (Zod, integer cents) and applied on the server by `listMyApprovedShares(filter)` through the caller's own membership; "No shares match these filters." with Clear filters; e2e `share-filters.spec.ts`; no migration | [#72](https://github.com/chenx16/tipfair/issues/72) | see #72 |
+| Readable audit log: one "Change" column with `field: old → new` lines per action (shift corrections by staff name in dollars and hours, pooling rule labels, job roles, member roles), "Shift corrected · Shift on <date>" titles, names looked up in the venue only, stored JSON under "Raw data", raw fallback for unknown shapes; pure `summarizeAudit`; no migration | [#75](https://github.com/chenx16/tipfair/issues/75) | see #75 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -130,6 +131,9 @@ Shared:
   entries tied on remainder in reverse id order (the `compareIds` `true`/`false` mutants survive);
   remove the dead `padEnd` branch in `formatWeight` (`share-weight.ts`). Stryker's bundled `minimatch`
   has 3 moderate advisories with no fix (dev-only, not run in CI).
+
+- #75 follow-up: shift-correction audit snapshots store the set-aside percent and cents but not its job
+  role, so the audit log shows "Set-aside: none → 10% ($10.00)" without the role name.
 
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise

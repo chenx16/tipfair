@@ -74,7 +74,7 @@ test.describe("with a seeded database", () => {
       page
         .getByRole("table", { name: "Audit log" })
         .getByRole("row")
-        .filter({ hasText: "shift.corrected" })
+        .filter({ hasText: "Shift corrected" })
         .filter({ hasText: reason }),
     ).toHaveCount(1);
 

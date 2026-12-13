@@ -22,12 +22,30 @@ render_success() {
   printf '%s\n' "$SIGN_IN"
 }
 
+render_failure() {
+  printf '%s\n' "$MARKER"
+  printf '### Preview\n\n'
+  printf '❌ **Preview deploy failed** for `%s` at %s. [See the failed run](%s).\n\n' "${HEAD_SHA:0:7}" "$now" "$RUN_URL"
+  printf 'No preview is live for this commit; any earlier preview is out of date.\n\n'
+  printf '%s\n' "$SIGN_IN"
+}
+
+render_skipped() {
+  printf '%s\n' "$MARKER"
+  printf '### Preview\n\n'
+  printf '⏭️ **No preview** for `%s`: a required check failed, so nothing was deployed (%s). [See the run](%s).\n\n' "${HEAD_SHA:0:7}" "$now" "$RUN_URL"
+  printf 'Any earlier preview is out of date.\n\n'
+  printf '%s\n' "$SIGN_IN"
+}
+
 mode="${1:-}"
 state="${2:-}"
 case "$mode:$state" in
   render:success) render_success ;;
+  render:failure) render_failure ;;
+  render:skipped) render_skipped ;;
   *)
-    echo "usage: preview-comment.sh render success" >&2
+    echo "usage: preview-comment.sh render <success|failure|skipped>" >&2
     exit 64
     ;;
 esac

@@ -9,8 +9,10 @@ test.describe("with a seeded database", () => {
     context,
     baseURL,
   }) => {
-    // 55 shares in a random year no other test uses, so the year filter finds exactly these.
-    const year = 2040 + Math.floor(Math.random() * 60);
+    // 55 shares in a random past year no other test uses, so the year filter finds exactly
+    // these. Past, not future: the manager's shift list shows the newest 100 by date, and future
+    // shifts would push other tests' shifts (dated today) off it.
+    const year = 2002 + Math.floor(Math.random() * 38);
     createShares("sky@example.com", 55, year);
     await signInAs(context, baseURL!, "sky@example.com");
 

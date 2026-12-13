@@ -24,6 +24,34 @@ The failing-test commit must come before the implementation commit in the PR his
 
 Vitest only picks up `src/**/*.test.{ts,tsx}`; Playwright specs in `e2e/` are outside that glob on purpose.
 
+## End-to-end workflows (#78)
+
+Each main workflow has a Playwright test. Signed-in tests skip locally unless `DATABASE_URL` points
+at a local test database.
+
+| Workflow | Spec |
+|---|---|
+| Signed-out redirects, legal pages, sign out | `auth.spec.ts`, `legal-pages.spec.ts`, and the signed-out test in most specs |
+| Create a venue (creator is OWNER; default roles and rule) | `venue-setup.spec.ts` |
+| Invite, accept, used-once link, wrong-email link; who can manage members | `venue-members.spec.ts`, `history-audit-isolation.spec.ts` |
+| Switch a member STAFF ↔ MANAGER (access and audit follow) | `member-roles.spec.ts` |
+| Enter, preview and approve a shift; CSV export; staff see their share | `approve-shift.spec.ts` |
+| Each pooling rule's split; supervisors kept out; leftover cent; set-aside | `pooling-splits.spec.ts` |
+| Pooling settings and the rule builder | `pooling-rules.spec.ts` |
+| Correct an approved shift (audited) | `correct-shift.spec.ts` |
+| Filter and page through "Your shares" | `share-filters.spec.ts`, `shares-paging.spec.ts` |
+| Tip history; readable audit log; venue isolation; own shares only | `history-audit-isolation.spec.ts` |
+
+Rules for e2e data, so specs run in parallel and can be re-run on the same database:
+
+- A test that changes venue settings or roles uses a venue of its own (`createVenue()` in
+  `e2e/helpers/venue.ts`), never the shared seeded Demo Café. Add its staff with `addMember()`
+  (`db-task.ts add-member`), and give every user, venue, total and date a per-run random part.
+- Shifts and shares made by tests are dated today or in the past, never in the future: the manager's
+  shift list shows a venue's newest 100 by date.
+- No fixed waits: use web-first assertions (`expect(...).toBeVisible()` etc.).
+- `e2e/helpers/db-task.ts` refuses any `DATABASE_URL` that is not on localhost.
+
 ## What to test
 
 - Every split rule: normal case, rounding leftovers, zero/empty input, invalid input.

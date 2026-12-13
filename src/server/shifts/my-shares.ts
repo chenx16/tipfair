@@ -1,7 +1,7 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
-import type { ShareFilter } from "@/lib/validation/share-filter-schema";
+import { MAX_PAGE, SHARES_PAGE_SIZE, type ShareFilter } from "@/lib/validation/share-filter-schema";
 import type { Prisma } from "../generated/prisma/client";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
@@ -31,16 +31,17 @@ export interface MyShare {
   inSetAside: boolean;
 }
 
-/** The newest shares to list; totals over time are in the tip history (`tip-history.ts`). */
-const LIMIT = 50;
+// Shares per page (#74; defined with the page param so components can import it without Prisma).
+export { SHARES_PAGE_SIZE };
 
 /**
  * The signed-in user's own shares on APPROVED shifts, newest first, each with its breakdown
  * (#29). Draft shifts never show, and the user id comes from the session, never from the
  * client. Coworkers' entries are read only to sum the total weight; only the sum is returned.
- * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server.
+ * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server; `page` (#74,
+ * 1-based) picks which SHARES_PAGE_SIZE shares to return.
  */
-export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<MyShare[]> {
+export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): Promise<MyShare[]> {
   const user = await requireUser();
   const shares = await getPrisma().shiftShare.findMany({
     where: shareWhere(user.id, filter),
@@ -61,8 +62,10 @@ export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<My
         },
       },
     },
-    orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
-    take: LIMIT,
+    // The id tiebreak keeps the order total, so pages never overlap or skip a share (#74).
+    orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }, { id: "desc" }],
+    skip: (validPage(page) - 1) * SHARES_PAGE_SIZE,
+    take: SHARES_PAGE_SIZE,
   });
   return shares.map(({ membershipId, amountCents, leftoverCents, shift }) => {
     const entries = shift.entries.map((entry) => ({
@@ -99,6 +102,17 @@ export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<My
       inSetAside: mine?.inSetAside ?? false,
     };
   });
+}
+
+/** `page` if it is a whole number from 1 to MAX_PAGE, else 1 (callers should parse it first). */
+function validPage(page: number): number {
+  return Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1;
+}
+
+/** How many of the user's own approved shares match `filter` (#74), for the pager. */
+export async function countMyApprovedShares(filter: ShareFilter = {}): Promise<number> {
+  const user = await requireUser();
+  return getPrisma().shiftShare.count({ where: shareWhere(user.id, filter) });
 }
 
 /**

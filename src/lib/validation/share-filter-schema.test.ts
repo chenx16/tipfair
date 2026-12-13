@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseShareFilter } from "./share-filter-schema";
+import { parseShareFilter, parseSharePage } from "./share-filter-schema";
 
 const NO_VALUES = { from: "", to: "", venue: "", min: "", max: "" };
 
@@ -117,6 +117,39 @@ describe("parseShareFilter rejects invalid values (#72 AC1)", () => {
       filter: {},
       errors: {},
       values: NO_VALUES,
+    });
+  });
+});
+
+describe("parseSharePage (#74 AC1)", () => {
+  it("is page 1 when no page is given, or it is blank", () => {
+    expect(parseSharePage({})).toEqual({ page: 1 });
+    expect(parseSharePage({ page: " " })).toEqual({ page: 1 });
+  });
+
+  it.each([
+    ["1", 1],
+    ["2", 2],
+    [" 7 ", 7],
+    ["10000", 10000],
+  ])("reads page %j as %i", (value, page) => {
+    expect(parseSharePage({ page: value })).toEqual({ page });
+  });
+
+  it.each(["0", "-1", "1.5", "abc", "10001", "1e3", "0x2"])(
+    "rejects page %j: page 1 with a message",
+    (value) => {
+      expect(parseSharePage({ page: value })).toEqual({
+        page: 1,
+        error: "Pick a page from the list",
+      });
+    },
+  );
+
+  it("rejects a page given twice", () => {
+    expect(parseSharePage({ page: ["2", "3"] })).toEqual({
+      page: 1,
+      error: "Pick a page from the list",
     });
   });
 });

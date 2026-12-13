@@ -118,6 +118,12 @@ caller's venues), Min/Max $. The values live in the URL (`?from=&to=&venue=&min=
 `parseShareFilter` (`src/lib/validation/share-filter-schema.ts`, Zod, dollars → integer cents) and applied
 in the query by `listMyApprovedShares(filter)`; the venue goes through the caller's own membership, so
 another venue's id matches nothing. Any invalid value shows a field message and leaves the list unfiltered.
+Shares paging (#74): `?page=N` (`parseSharePage`, 1–10000, invalid → page 1 + message) picks which
+`SHARES_PAGE_SIZE` (50, in `share-filter-schema.ts`) shares `listMyApprovedShares(filter, page)` returns
+(order: shift date, created, id, all desc, so pages never overlap); `countMyApprovedShares(filter)` feeds
+`SharesPager` ("Showing 51–100 of 173 shares.", Newer/Older links keeping the filters). e2e data for it:
+`db-task.ts create-shares <email> <count> <year>`; `db-task.ts` refuses any `DATABASE_URL` whose host is not
+`localhost`, `127.0.0.1` or `[::1]` (CI's e2e Postgres is on localhost).
 Tip history (S2-5): the dashboard's "Tip history" (`TipHistory`, client toggle Weekly/Monthly) shows the
 caller's approved shares totalled per venue per week (Monday start) and per month, within the last 12
 periods up to today (UTC); periods with no shares are left out, and none at all shows "No tips yet." (#70). Pure `periodTotals` in `src/lib/history/tip-history.ts`;

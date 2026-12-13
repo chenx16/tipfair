@@ -1,16 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Decimal } from "../generated/prisma/internal/prismaNamespace";
-import { listMyApprovedShares } from "./my-shares";
+import { countMyApprovedShares, listMyApprovedShares, SHARES_PAGE_SIZE } from "./my-shares";
 
 const mocks = vi.hoisted(() => ({
   requireUser: vi.fn(),
   findMany: vi.fn(),
+  count: vi.fn(),
 }));
 
 vi.mock("../auth/current-user", () => ({ requireUser: mocks.requireUser }));
 vi.mock("../prisma", () => ({
-  getPrisma: () => ({ shiftShare: { findMany: mocks.findMany } }),
+  getPrisma: () => ({ shiftShare: { findMany: mocks.findMany, count: mocks.count } }),
 }));
 
 const SAM_AND_BEN_ENTRIES = [
@@ -38,6 +39,7 @@ function samShare(ruleType: "HOURS" | "POINTS" | "HOURS_X_POINTS" | null): objec
 beforeEach(() => {
   mocks.requireUser.mockReset();
   mocks.findMany.mockReset();
+  mocks.count.mockReset();
 });
 
 describe("listMyApprovedShares (#24 AC4)", () => {
@@ -339,5 +341,87 @@ describe("listMyApprovedShares filters on the server (#72 AC2)", () => {
 
     await expect(listMyApprovedShares({ venueId: "v-cafe" })).rejects.toThrow("NEXT_REDIRECT /");
     expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMyApprovedShares pages (#74 AC2)", () => {
+  beforeEach(() => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+    mocks.findMany.mockResolvedValue([]);
+  });
+
+  it("reads page 1 by default: the newest 50, with a deterministic order", async () => {
+    await listMyApprovedShares({});
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }, { id: "desc" }],
+        skip: 0,
+        take: SHARES_PAGE_SIZE,
+      }),
+    );
+    expect(SHARES_PAGE_SIZE).toBe(50);
+  });
+
+  it("skips the earlier pages", async () => {
+    await listMyApprovedShares({ venueId: "v-cafe" }, 3);
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          membership: { userId: "u-sam", venueId: "v-cafe" },
+          shift: { status: "APPROVED" },
+        },
+        skip: 100,
+        take: 50,
+      }),
+    );
+  });
+});
+
+describe("countMyApprovedShares (#74 AC2)", () => {
+  beforeEach(() => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+  });
+
+  it("counts the caller's own approved shares that match the filter", async () => {
+    mocks.count.mockResolvedValue(73);
+
+    await expect(countMyApprovedShares({ minCents: 100 })).resolves.toBe(73);
+    expect(mocks.count).toHaveBeenCalledWith({
+      where: {
+        membership: { userId: "u-sam" },
+        shift: { status: "APPROVED" },
+        amountCents: { gte: 100 },
+      },
+    });
+  });
+
+  it("does not count when the user is signed out", async () => {
+    mocks.requireUser.mockRejectedValue(new Error("NEXT_REDIRECT /"));
+
+    await expect(countMyApprovedShares({})).rejects.toThrow("NEXT_REDIRECT /");
+    expect(mocks.count).not.toHaveBeenCalled();
+  });
+});
+
+describe("listMyApprovedShares checks its page argument (#74 security review Low 2)", () => {
+  beforeEach(() => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+    mocks.findMany.mockResolvedValue([]);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, 10_001])("reads page 1 for page %s", async (page) => {
+    await listMyApprovedShares({}, page);
+
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 50 }));
+  });
+
+  it("still reads the last allowed page, 10000", async () => {
+    await listMyApprovedShares({}, 10_000);
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 9_999 * 50, take: 50 }),
+    );
   });
 });

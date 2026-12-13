@@ -128,3 +128,32 @@ export function parseShareFilter(params: RawSearchParams): ShareFilterResult {
   if (max !== undefined) filter.maxCents = max;
   return { filter, errors, values };
 }
+
+/** Shares per page of "Your shares" (#74). */
+export const SHARES_PAGE_SIZE = 50;
+
+/** The "Your shares" page to show (#74), from the `page` search param. */
+export interface SharePageResult {
+  /** 1-based page number; 1 when the param is missing or invalid. */
+  page: number;
+  /** A message when the param is invalid. */
+  error?: string;
+}
+
+/** Parses the dashboard's `page` search param (#74). */
+export function parseSharePage(params: RawSearchParams): SharePageResult {
+  const raw = params.page;
+  if (Array.isArray(raw)) return { page: 1, error: PAGE_MESSAGE };
+  const text = (raw ?? "").trim();
+  if (text === "") return { page: 1 };
+  const parsed = pageSchema.safeParse(text);
+  return parsed.success ? { page: parsed.data } : { page: 1, error: PAGE_MESSAGE };
+}
+
+const PAGE_MESSAGE = "Pick a page from the list";
+export const MAX_PAGE = 10_000;
+const pageSchema = z
+  .string()
+  .regex(/^\d+$/, PAGE_MESSAGE)
+  .transform(Number)
+  .pipe(z.number().int().min(1, PAGE_MESSAGE).max(MAX_PAGE, PAGE_MESSAGE));

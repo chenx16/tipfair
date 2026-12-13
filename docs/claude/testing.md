@@ -26,8 +26,8 @@ Vitest only picks up `src/**/*.test.{ts,tsx}`; Playwright specs in `e2e/` are ou
 
 ## End-to-end workflows (#78)
 
-Each main workflow has a Playwright test. Signed-in tests skip locally unless `DATABASE_URL` points
-at a local test database.
+Each main workflow has a Playwright test. Signed-in tests skip unless `DATABASE_URL` is exported;
+`e2e/helpers/db-task.ts` refuses (the test fails) any `DATABASE_URL` whose host is not localhost.
 
 | Workflow | Spec |
 |---|---|

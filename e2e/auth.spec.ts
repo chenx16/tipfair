@@ -24,10 +24,18 @@ test("Sign out ends the session: /dashboard goes back to the sign-in page (#78)"
   await signInAs(context, baseURL!, "sam@example.com");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  const [session] = (await context.cookies()).filter((c) => c.name === "authjs.session-token");
+  expect(session).toBeDefined();
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/$/);
 
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+
+  // The server revoked the session too: sending the old cookie again does not sign back in.
+  await context.addCookies([session]);
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();

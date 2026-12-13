@@ -99,6 +99,7 @@ test.describe("with a seeded database", () => {
       await expect(
         managerPage.getByRole("heading", { level: 1, name: "Not allowed" }),
       ).toBeVisible();
+      await expect(managerPage.getByText(venue.name)).toHaveCount(0);
     }
     for (const path of ["shifts", "shifts/new", "audit", "settings/builder"]) {
       await managerPage.goto(`/venues/${venue.id}/${path}`);

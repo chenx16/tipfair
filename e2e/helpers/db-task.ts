@@ -76,6 +76,9 @@ async function addMember(
   if (!venueId || !email || !name || !parsedRole) {
     throw new Error("usage: add-member <venueId> <email> <name> <OWNER|MANAGER|STAFF> <jobRole|->");
   }
+  if (parsedRole !== "STAFF" && jobRole && jobRole !== "-") {
+    throw new Error("add-member: only STAFF get a job role; pass - for OWNER or MANAGER");
+  }
   const staffRole =
     jobRole && jobRole !== "-"
       ? await db.staffRole.findFirstOrThrow({

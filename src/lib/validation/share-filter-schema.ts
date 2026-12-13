@@ -129,6 +129,9 @@ export function parseShareFilter(params: RawSearchParams): ShareFilterResult {
   return { filter, errors, values };
 }
 
+/** Shares per page of "Your shares" (#74). */
+export const SHARES_PAGE_SIZE = 50;
+
 /** The "Your shares" page to show (#74), from the `page` search param. */
 export interface SharePageResult {
   /** 1-based page number; 1 when the param is missing or invalid. */

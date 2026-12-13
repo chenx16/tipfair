@@ -1,7 +1,7 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
-import type { ShareFilter } from "@/lib/validation/share-filter-schema";
+import { SHARES_PAGE_SIZE, type ShareFilter } from "@/lib/validation/share-filter-schema";
 import type { Prisma } from "../generated/prisma/client";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
@@ -31,8 +31,8 @@ export interface MyShare {
   inSetAside: boolean;
 }
 
-/** Shares per page of "Your shares" (#74); totals over time are in the tip history. */
-export const SHARES_PAGE_SIZE = 50;
+// Shares per page (#74; defined with the page param so components can import it without Prisma).
+export { SHARES_PAGE_SIZE };
 
 /**
  * The signed-in user's own shares on APPROVED shifts, newest first, each with its breakdown

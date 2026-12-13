@@ -202,9 +202,7 @@ Permissions in the same file ask before `git push`, `npm install` and migrations
 
 The Playwright MCP server is shared in [`.mcp.json`](.mcp.json). Claude Code used it to drive the
 running app in a browser and check pages by hand: [S1-7 MCP session](docs/evidence/s1-7-mcp-session.txt)
-(venues and invites, [PR #48](https://github.com/chenx16/tipfair/pull/48)),
-[setup notes](docs/hw5/MCP_SETUP.md), [session log](docs/hw5/mcp-session-log.txt) and
-[screenshot](docs/hw5/mcp-browser-screenshot.png).
+(venues and invites, [PR #48](https://github.com/chenx16/tipfair/pull/48)).
 
 ### Agents
 
@@ -314,8 +312,6 @@ Secrets live only in `.env` (git-ignored), Vercel and GitHub secrets; never in t
   [standups](docs/sprints/standups/sprint-1.md) and [retrospective](docs/sprints/sprint-1-retro.md)
 - [Sprint 2 planning](docs/sprints/sprint-2-planning.md) and
   [standups](docs/sprints/standups/sprint-2.md)
-- Earlier homework: [HW4 reflection](docs/hw4/REFLECTION.md),
-  [HW5 retrospective](docs/hw5/RETROSPECTIVE.md)
 
 Workflow: one branch (or worktree) per issue, e.g. `feat/18-auth-roles`; never commit to `main`.
 Build with `/add-feature`, open PRs with `/create-pr`, review with `/review-pr`. PRs that change

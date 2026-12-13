@@ -20,9 +20,9 @@ describe("dependabot.yml (#81 AC7)", () => {
     expect(TEXT).toMatch(/^version: 2$/m);
   });
 
-  it.each(["npm", "github-actions"])("updates %s weekly, grouped, with few open PRs", (eco) => {
+  it.each(["npm", "github-actions"])("updates %s monthly, grouped, with few open PRs", (eco) => {
     const entry = update(eco);
-    expect(entry).toMatch(/\n {6}interval: weekly\n/);
+    expect(entry).toMatch(/\n {6}interval: monthly\n/);
     expect(entry).toMatch(/\n {4}open-pull-requests-limit: [1-5]\n/);
     expect(entry).toMatch(/\n {4}groups:\n/);
   });

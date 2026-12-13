@@ -119,6 +119,14 @@ flowchart LR
 Or, in Claude Code, run `/deploy`: it starts a throwaway Postgres in Docker on `localhost:55432`,
 migrates and seeds it, starts the dev server and runs a smoke check, without touching Neon.
 
+### Previews
+
+Every PR from a branch in this repo gets a Vercel preview. One "Preview" comment on
+the PR shows its URL, the commit it was built from and the time, and is updated on each push
+("building…" while CI runs, with the previous URL marked outdated). Fork and Dependabot PRs get
+no preview (CI gives them no secrets); their checks do not fail because of it. Google sign-in
+works on production and localhost only, not on previews.
+
 ### Commands
 
 ```bash

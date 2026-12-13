@@ -106,11 +106,7 @@ describe("periodTotals by week (#30 AC2, AC3)", () => {
 describe("periodTotals by month (#30 AC2, AC3)", () => {
   it("splits at month boundaries, newest first", () => {
     const totals = periodTotals(
-      [
-        cafe("2026-11-30", 1200),
-        cafe("2026-12-01", 3400),
-        cafe("2026-12-12", 1),
-      ],
+      [cafe("2026-11-30", 1200), cafe("2026-12-01", 3400), cafe("2026-12-12", 1)],
       "month",
       TODAY,
     );

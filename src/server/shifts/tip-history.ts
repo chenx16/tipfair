@@ -53,4 +53,3 @@ export async function listMyTipHistory(): Promise<MyTipHistory> {
     monthly: periodTotals(dated, "month", today),
   };
 }
-

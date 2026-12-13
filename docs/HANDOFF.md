@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#72 Your shares filters). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#72 Your shares filters, after #70 tip history per venue). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -32,6 +32,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | `/deploy` skill: runs TipFair locally (dev server + throwaway `postgres:17-alpine` container on `localhost:55432`, migrate + seed, smoke check, optional demo session for a seeded user via `e2e/helpers/db-task.ts`, `/deploy stop`); never touches Vercel or Neon | [#55](https://github.com/chenx16/tipfair/issues/55) | see #55 |
 | `/review-pr <n>` skill: reviews a partner's PR (ACs, diff, CI, TDD order, docs rule, AI disclosure, `security-reviewer`) and posts one C.L.E.A.R. comment after the user approves the draft; named so it does not clash with the built-in `/review` | [#57](https://github.com/chenx16/tipfair/issues/57) | see #57 |
 | CI hardening: preview `VERCEL_TOKEN` only on `vercel pull`/`deploy`, actions pinned to commit SHAs, Vercel CLI 69.1.0, Claude review without git credentials and with the base-branch PRD, `npm install`/`i`/`add` ask rules; guard tests `src/ci-workflow.test.ts`, `src/claude-settings.test.ts` | [#59](https://github.com/chenx16/tipfair/issues/59) | see #59 |
+| Tip history per venue: only periods with approved shares (still within the last 12), one row per venue per period with a Venue column (grouped by venue id), "No tips yet." when empty; `oldestPeriodStart` sets the query window; PRD Story 7 AC3 updated; no migration | [#70](https://github.com/chenx16/tipfair/issues/70) | see #70 |
 | "Your shares" filters: From/To date, Venue (the caller's venues), Min/Max $ in a GET form; values in the URL, parsed by `parseShareFilter` (Zod, integer cents) and applied on the server by `listMyApprovedShares(filter)` through the caller's own membership; "No shares match these filters." with Clear filters; e2e `share-filters.spec.ts`; no migration | [#72](https://github.com/chenx16/tipfair/issues/72) | see #72 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15

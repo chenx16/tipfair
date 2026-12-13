@@ -139,6 +139,18 @@ export interface SharePageResult {
 
 /** Parses the dashboard's `page` search param (#74). */
 export function parseSharePage(params: RawSearchParams): SharePageResult {
-  void params;
-  return { page: 1 };
+  const raw = params.page;
+  if (Array.isArray(raw)) return { page: 1, error: PAGE_MESSAGE };
+  const text = (raw ?? "").trim();
+  if (text === "") return { page: 1 };
+  const parsed = pageSchema.safeParse(text);
+  return parsed.success ? { page: parsed.data } : { page: 1, error: PAGE_MESSAGE };
 }
+
+const PAGE_MESSAGE = "Pick a page from the list";
+const MAX_PAGE = 10_000;
+const pageSchema = z
+  .string()
+  .regex(/^\d+$/, PAGE_MESSAGE)
+  .transform(Number)
+  .pipe(z.number().int().min(1, PAGE_MESSAGE).max(MAX_PAGE, PAGE_MESSAGE));

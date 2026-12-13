@@ -95,11 +95,9 @@ test.describe("with a seeded database", () => {
     // Approving the old preview is refused with a clear message, and nothing is saved.
     await managerPage.getByRole("button", { name: "Approve split" }).click();
     await expect(
-      managerPage
-        .getByRole("alert")
-        .filter({
-          hasText: "Managers, owners and supervisors can't receive a share of the tip pool",
-        }),
+      managerPage.getByRole("alert").filter({
+        hasText: "Managers, owners and supervisors can't receive a share of the tip pool",
+      }),
     ).toBeVisible();
     // A new shift no longer offers the busser at all.
     await managerPage.goto(`/venues/${venue.id}/shifts/new`);

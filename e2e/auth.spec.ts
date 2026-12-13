@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { requireTestDatabase, signInAs } from "./helpers/session";
 
 test("a signed-out visit to /dashboard lands on the sign-in page (#18)", async ({ page }) => {
   await page.goto("/dashboard");
@@ -12,4 +13,22 @@ test("a signed-out visitor to an invite link is asked to sign in (#23 AC3)", asy
   await page.goto(`/invites/${"x".repeat(43)}`);
 
   await expect(page.getByRole("button", { name: "Sign in with Google to accept" })).toBeVisible();
+});
+
+test("Sign out ends the session: /dashboard goes back to the sign-in page (#78)", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  requireTestDatabase();
+  await signInAs(context, baseURL!, "sam@example.com");
+  await page.goto("/dashboard");
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
 });

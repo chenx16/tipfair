@@ -35,12 +35,17 @@ export async function previewShift(
   await page.goto(`/venues/${venueId}/shifts/new`);
   if (date) await page.getByLabel("Shift date").fill(date);
   await page.getByLabel("Total tips ($)").fill(total);
-  // The form starts with two rows; add or remove rows to match.
-  for (let i = 2; i < staff.length; i++) {
+  // The form starts with up to two rows (fewer if the roster is smaller); add or remove to match.
+  const removeButtons = page.getByRole("button", { name: /^Remove staff \d+$/ });
+  await expect(page.getByLabel("Staff 1", { exact: true })).toBeVisible();
+  let rows = await removeButtons.count();
+  for (; rows < staff.length; rows++) {
     await page.getByRole("button", { name: "Add staff" }).click();
+    await expect(removeButtons).toHaveCount(rows + 1);
   }
-  for (let i = staff.length; i < 2; i++) {
-    await page.getByRole("button", { name: `Remove staff ${i + 1}` }).click();
+  for (; rows > staff.length; rows--) {
+    await page.getByRole("button", { name: `Remove staff ${rows}` }).click();
+    await expect(removeButtons).toHaveCount(rows - 1);
   }
   for (const [i, { label, hours }] of staff.entries()) {
     await page.getByLabel(`Staff ${i + 1}`, { exact: true }).selectOption({ label });

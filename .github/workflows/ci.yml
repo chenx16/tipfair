@@ -134,6 +134,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
 
+  # Stage 5d: a PR may not add or upgrade to a dependency with a high/critical advisory (#81).
+  # PRs only (it diffs the base and head); the production deploy cannot need it.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   # Stage 6: AI review comment. Advisory only; deploys do not wait for it.
   # Skipped for drafts and for forks/Dependabot, which get no secrets.
   ai-review:

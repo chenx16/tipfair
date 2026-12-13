@@ -10,6 +10,9 @@
  *                                adds <count> APPROVED one-person shifts at the seeded Demo Café,
  *                                one per day from Jan 1 of <year>, each giving that staff member
  *                                a share of baseCents + i cents (#74 paging tests)
+ *   add-member <venueId> <email> <name> <role> <jobRole|->
+ *                                adds a membership (OWNER/MANAGER/STAFF, job role by name or "-"),
+ *                                creating the user first if needed (#78 workflow tests)
  */
 import { randomBytes } from "node:crypto";
 import { createPrismaClient } from "../../src/server/db";
@@ -45,6 +48,9 @@ async function main(): Promise<void> {
         data: { sessionToken, userId: user.id, expires: new Date(Date.now() + 60 * 60 * 1000) },
       });
       process.stdout.write(sessionToken);
+    } else if (task === "add-member") {
+      const [venueId, memberEmail, memberName, role, jobRole] = process.argv.slice(3);
+      await addMember(db, venueId, memberEmail, memberName, role, jobRole);
     } else if (task === "create-shares") {
       await createShares(db, email, Number(name), Number(extra), Number(more));
     } else {
@@ -53,6 +59,39 @@ async function main(): Promise<void> {
   } finally {
     await db.$disconnect();
   }
+}
+
+const ROLES = ["OWNER", "MANAGER", "STAFF"] as const;
+
+/** A membership for a test user in a test venue; the job role is looked up by name in that venue. */
+async function addMember(
+  db: ReturnType<typeof createPrismaClient>,
+  venueId: string,
+  email: string,
+  name: string,
+  role: string,
+  jobRole: string,
+): Promise<void> {
+  const parsedRole = ROLES.find((value) => value === role);
+  if (!venueId || !email || !name || !parsedRole) {
+    throw new Error("usage: add-member <venueId> <email> <name> <OWNER|MANAGER|STAFF> <jobRole|->");
+  }
+  const staffRole =
+    jobRole && jobRole !== "-"
+      ? await db.staffRole.findFirstOrThrow({
+          where: { venueId, name: jobRole },
+          select: { id: true },
+        })
+      : null;
+  const user = await db.user.upsert({
+    where: { email },
+    create: { email, name },
+    update: {},
+    select: { id: true },
+  });
+  await db.membership.create({
+    data: { userId: user.id, venueId, role: parsedRole, staffRoleId: staffRole?.id ?? null },
+  });
 }
 
 const DEMO_VENUE = "demo-venue";

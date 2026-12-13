@@ -32,7 +32,9 @@ export function ApproveShiftForm({
         role="status"
         className="rounded border border-green-700 bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100"
       >
-        Shift approved. Staff can now see their shares.
+        {state.alreadyApproved
+          ? "This shift was already approved. Staff can see their shares."
+          : "Shift approved. Staff can now see their shares."}
       </p>
     );
   }

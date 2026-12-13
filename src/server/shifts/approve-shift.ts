@@ -71,10 +71,16 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
     // approvals of the same preview cannot both get past this.
     const used = await tx.shift.findUnique({
       where: { approvalKey },
-      select: { id: true, venueId: true },
+      select: { id: true, venueId: true, date: true, totalCents: true },
     });
     if (used) {
-      return used.venueId === caller.venueId
+      // Only a true replay counts: same venue, date and total as the shift saved with this key.
+      // Anything else reusing a key (another venue, or a form with other values) is refused.
+      const replay =
+        used.venueId === caller.venueId &&
+        used.date.toISOString().slice(0, 10) === submitted.date &&
+        used.totalCents === submitted.totalCents;
+      return replay
         ? { status: "approved", shiftId: used.id, alreadyApproved: true }
         : { status: "error", message: PREVIEW_AGAIN };
     }

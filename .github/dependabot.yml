@@ -8,6 +8,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Skip releases younger than 7 days: compromised packages are usually pulled within days,
+    # before an advisory exists for npm audit or the dependency review to catch (#81).
+    cooldown:
+      default-days: 7
     groups:
       # One PR for all minor and patch updates; majors get their own PRs.
       npm-minor-patch:
@@ -30,6 +34,10 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Skip releases younger than 7 days: compromised packages are usually pulled within days,
+    # before an advisory exists for npm audit or the dependency review to catch (#81).
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ["*"]

@@ -1,6 +1,8 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
+import type { ShareFilter } from "@/lib/validation/share-filter-schema";
+import type { Prisma } from "../generated/prisma/client";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
 
@@ -36,11 +38,12 @@ const LIMIT = 50;
  * The signed-in user's own shares on APPROVED shifts, newest first, each with its breakdown
  * (#29). Draft shifts never show, and the user id comes from the session, never from the
  * client. Coworkers' entries are read only to sum the total weight; only the sum is returned.
+ * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server.
  */
-export async function listMyApprovedShares(): Promise<MyShare[]> {
+export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<MyShare[]> {
   const user = await requireUser();
   const shares = await getPrisma().shiftShare.findMany({
-    where: { membership: { userId: user.id }, shift: { status: "APPROVED" } },
+    where: shareWhere(user.id, filter),
     select: {
       membershipId: true,
       amountCents: true,
@@ -96,6 +99,39 @@ export async function listMyApprovedShares(): Promise<MyShare[]> {
       inSetAside: mine?.inSetAside ?? false,
     };
   });
+}
+
+/**
+ * The query for the user's own approved shares, narrowed by `filter`. The venue goes through
+ * the user's own membership, so another venue's id matches nothing.
+ */
+function shareWhere(userId: string, filter: ShareFilter): Prisma.ShiftShareWhereInput {
+  const where: Prisma.ShiftShareWhereInput = {
+    membership: filter.venueId ? { userId, venueId: filter.venueId } : { userId },
+    shift:
+      filter.from || filter.to
+        ? { status: "APPROVED", date: dateRange(filter.from, filter.to) }
+        : { status: "APPROVED" },
+  };
+  if (filter.minCents !== undefined || filter.maxCents !== undefined) {
+    where.amountCents = {
+      ...(filter.minCents !== undefined && { gte: filter.minCents }),
+      ...(filter.maxCents !== undefined && { lte: filter.maxCents }),
+    };
+  }
+  return where;
+}
+
+/** Shift dates from `from` up to and including `to` (both YYYY-MM-DD, UTC). */
+function dateRange(from?: string, to?: string): Prisma.DateTimeFilter {
+  const range: Prisma.DateTimeFilter = {};
+  if (from) range.gte = new Date(`${from}T00:00:00.000Z`);
+  if (to) {
+    const next = new Date(`${to}T00:00:00.000Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    range.lt = next;
+  }
+  return range;
 }
 
 /** The set-aside percent if it applied to these entries under the rule, else null. */

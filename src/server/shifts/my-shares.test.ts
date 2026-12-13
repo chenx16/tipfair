@@ -236,3 +236,108 @@ describe("listMyApprovedShares: a set-aside that did not apply (#32 security rev
     });
   });
 });
+
+describe("listMyApprovedShares filters on the server (#72 AC2)", () => {
+  beforeEach(() => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+    mocks.findMany.mockResolvedValue([]);
+  });
+
+  function whereOfLastQuery(): unknown {
+    return mocks.findMany.mock.calls.at(-1)?.[0].where;
+  }
+
+  it("keeps the unfiltered query when the filter is empty", async () => {
+    await listMyApprovedShares({});
+
+    expect(whereOfLastQuery()).toEqual({
+      membership: { userId: "u-sam" },
+      shift: { status: "APPROVED" },
+    });
+  });
+
+  it("filters by shift date, both ends inclusive", async () => {
+    await listMyApprovedShares({ from: "2026-12-01", to: "2026-12-13" });
+
+    expect(whereOfLastQuery()).toEqual({
+      membership: { userId: "u-sam" },
+      shift: {
+        status: "APPROVED",
+        // `to` is inclusive: everything before the next day.
+        date: {
+          gte: new Date("2026-12-01T00:00:00.000Z"),
+          lt: new Date("2026-12-14T00:00:00.000Z"),
+        },
+      },
+    });
+  });
+
+  it("filters by an open-ended date range (from only, to only)", async () => {
+    await listMyApprovedShares({ from: "2026-12-31" });
+    expect(whereOfLastQuery()).toMatchObject({
+      shift: { date: { gte: new Date("2026-12-31T00:00:00.000Z") } },
+    });
+
+    await listMyApprovedShares({ to: "2026-12-31" });
+    expect(whereOfLastQuery()).toMatchObject({
+      shift: { date: { lt: new Date("2027-01-01T00:00:00.000Z") } },
+    });
+  });
+
+  it("filters by venue through the caller's own membership", async () => {
+    await listMyApprovedShares({ venueId: "v-cafe" });
+
+    expect(whereOfLastQuery()).toEqual({
+      membership: { userId: "u-sam", venueId: "v-cafe" },
+      shift: { status: "APPROVED" },
+    });
+  });
+
+  it("returns nothing for a venue id that is not one of the caller's (no other venue's shares)", async () => {
+    mocks.findMany.mockResolvedValue([]); // the database finds no membership of u-sam at v-other
+
+    await expect(listMyApprovedShares({ venueId: "v-other" })).resolves.toEqual([]);
+    expect(whereOfLastQuery()).toMatchObject({
+      membership: { userId: "u-sam", venueId: "v-other" },
+    });
+  });
+
+  it("filters by share amount in integer cents, both ends inclusive", async () => {
+    await listMyApprovedShares({ minCents: 10000, maxCents: 30050 });
+
+    expect(whereOfLastQuery()).toEqual({
+      membership: { userId: "u-sam" },
+      shift: { status: "APPROVED" },
+      amountCents: { gte: 10000, lte: 30050 },
+    });
+  });
+
+  it("combines every filter", async () => {
+    await listMyApprovedShares({
+      from: "2026-12-12",
+      to: "2026-12-12",
+      venueId: "v-cafe",
+      minCents: 0,
+      maxCents: 500,
+    });
+
+    expect(whereOfLastQuery()).toEqual({
+      membership: { userId: "u-sam", venueId: "v-cafe" },
+      shift: {
+        status: "APPROVED",
+        date: {
+          gte: new Date("2026-12-12T00:00:00.000Z"),
+          lt: new Date("2026-12-13T00:00:00.000Z"),
+        },
+      },
+      amountCents: { gte: 0, lte: 500 },
+    });
+  });
+
+  it("does not query when the user is signed out, whatever the filter", async () => {
+    mocks.requireUser.mockRejectedValue(new Error("NEXT_REDIRECT /"));
+
+    await expect(listMyApprovedShares({ venueId: "v-cafe" })).rejects.toThrow("NEXT_REDIRECT /");
+    expect(mocks.findMany).not.toHaveBeenCalled();
+  });
+});

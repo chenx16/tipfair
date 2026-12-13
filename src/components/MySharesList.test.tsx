@@ -292,3 +292,17 @@ describe("MySharesList breakdown with a set-aside (#32)", () => {
     expect(screen.queryByText(/set aside/)).not.toBeInTheDocument();
   });
 });
+
+describe("MySharesList with filters (#72 AC4)", () => {
+  it("says no shares match, with a Clear filters link, when a filter finds nothing", () => {
+    render(<MySharesList shares={[]} filtered />);
+
+    expect(screen.getByText("No shares match these filters.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Clear filters" })).toHaveAttribute(
+      "href",
+      "/dashboard",
+    );
+    expect(screen.queryByText("No approved shifts yet.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});

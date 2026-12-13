@@ -38,10 +38,10 @@ export const SHARES_PAGE_SIZE = 50;
  * The signed-in user's own shares on APPROVED shifts, newest first, each with its breakdown
  * (#29). Draft shifts never show, and the user id comes from the session, never from the
  * client. Coworkers' entries are read only to sum the total weight; only the sum is returned.
- * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server.
+ * `filter` (#72, parsed by `parseShareFilter`) narrows the query on the server; `page` (#74,
+ * 1-based) picks which SHARES_PAGE_SIZE shares to return.
  */
 export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): Promise<MyShare[]> {
-  void page;
   const user = await requireUser();
   const shares = await getPrisma().shiftShare.findMany({
     where: shareWhere(user.id, filter),
@@ -62,7 +62,9 @@ export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): 
         },
       },
     },
-    orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }],
+    // The id tiebreak keeps the order total, so pages never overlap or skip a share (#74).
+    orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * SHARES_PAGE_SIZE,
     take: SHARES_PAGE_SIZE,
   });
   return shares.map(({ membershipId, amountCents, leftoverCents, shift }) => {
@@ -102,11 +104,10 @@ export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): 
   });
 }
 
-/** How many of the user's own approved shares match `filter` (#74). Stub. */
+/** How many of the user's own approved shares match `filter` (#74), for the pager. */
 export async function countMyApprovedShares(filter: ShareFilter = {}): Promise<number> {
-  void filter;
-  await requireUser();
-  return 0;
+  const user = await requireUser();
+  return getPrisma().shiftShare.count({ where: shareWhere(user.id, filter) });
 }
 
 /**

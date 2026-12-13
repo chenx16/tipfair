@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -58,7 +58,20 @@ describe("deploy-preview (AC1: VERCEL_TOKEN only where needed)", () => {
 });
 
 describe("actions (AC2: pinned to a commit)", () => {
-  const files = [".github/workflows/ci.yml", ".github/actions/setup/action.yml"];
+  // Every workflow and local composite action (#81: new workflow files are covered too).
+  const files = [
+    ...readdirSync(join(process.cwd(), ".github/workflows"))
+      .filter((name) => /\.ya?ml$/.test(name))
+      .map((name) => `.github/workflows/${name}`),
+    ...readdirSync(join(process.cwd(), ".github/actions")).map(
+      (name) => `.github/actions/${name}/action.yml`,
+    ),
+  ];
+
+  it("finds the workflow files", () => {
+    expect(files).toContain(".github/workflows/ci.yml");
+    expect(files).toContain(".github/actions/setup/action.yml");
+  });
 
   it.each(files)(
     "pins every remote action in %s to a full commit SHA with a version comment",

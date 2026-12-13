@@ -121,6 +121,12 @@ post() {
       'add // [] | map(select(.user.login == $bot and (.body | startswith($marker + "\n")))) | first // {}')"
   id="$(jq -r '.id // empty' <<<"$existing")"
   previous="$(jq -r '.body // ""' <<<"$existing")"
+  # A late or re-run "building" must not hide the finished preview of this same commit.
+  # (HEAD_SHA is checked to be 40 hex characters, so it is safe inside the pattern.)
+  if [ "$state" = building ] && grep -qE "^<!-- tipfair-preview-data url=[^ ]+ sha=$HEAD_SHA -->$" <<<"$previous"; then
+    echo "The comment already shows the preview of ${HEAD_SHA:0:7}: not marking it as building."
+    return 0
+  fi
   body="$(render "$state" <<<"$previous")"
 
   # Check again right before writing: a push may have landed while we read the comments.

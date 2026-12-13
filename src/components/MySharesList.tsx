@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Fragment } from "react";
 import { formatCents } from "@/lib/money/money";
 import { LEFTOVER_CENT_RULE } from "@/lib/split/leftover-rule";
@@ -10,7 +11,17 @@ interface MySharesListProps {
 }
 
 /** The signed-in staff member's shares on approved shifts; a leftover cent is marked and explained. */
-export function MySharesList({ shares }: MySharesListProps): React.JSX.Element {
+export function MySharesList({ shares, filtered = false }: MySharesListProps): React.JSX.Element {
+  if (shares.length === 0 && filtered) {
+    return (
+      <p className="text-zinc-600 dark:text-zinc-400">
+        No shares match these filters.{" "}
+        <Link href="/dashboard" className="underline">
+          Clear filters
+        </Link>
+      </p>
+    );
+  }
   if (shares.length === 0) {
     return <p className="text-zinc-600 dark:text-zinc-400">No approved shifts yet.</p>;
   }

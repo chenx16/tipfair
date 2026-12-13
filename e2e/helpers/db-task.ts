@@ -6,10 +6,10 @@
  *
  *   create-user <email> <name>   creates a user who has never signed in
  *   create-session <email>       adds a 1-hour Auth.js database session; prints its token
- *   create-shares <email> <count> <year>
+ *   create-shares <email> <count> <year> <baseCents>
  *                                adds <count> APPROVED one-person shifts at the seeded Demo Café,
  *                                one per day from Jan 1 of <year>, each giving that staff member
- *                                a share of 100 + i cents (#74 paging tests)
+ *                                a share of baseCents + i cents (#74 paging tests)
  */
 import { randomBytes } from "node:crypto";
 import { createPrismaClient } from "../../src/server/db";
@@ -33,7 +33,7 @@ function assertLocalDatabase(url: string | undefined): void {
 
 async function main(): Promise<void> {
   assertLocalDatabase(process.env.DATABASE_URL);
-  const [task, email, name, extra] = process.argv.slice(2);
+  const [task, email, name, extra, more] = process.argv.slice(2);
   const db = createPrismaClient();
   try {
     if (task === "create-user") {
@@ -46,7 +46,7 @@ async function main(): Promise<void> {
       });
       process.stdout.write(sessionToken);
     } else if (task === "create-shares") {
-      await createShares(db, email, Number(name), Number(extra));
+      await createShares(db, email, Number(name), Number(extra), Number(more));
     } else {
       throw new Error(`Unknown task: ${task}`);
     }
@@ -63,6 +63,7 @@ async function createShares(
   email: string,
   count: number,
   year: number,
+  baseCents: number,
 ): Promise<void> {
   if (!Number.isInteger(count) || count < 1 || count > 366) throw new Error("count must be 1–366");
   if (!Number.isInteger(year) || year < 2000 || year > 2100)
@@ -76,7 +77,7 @@ async function createShares(
     select: { userId: true },
   });
   for (let i = 0; i < count; i++) {
-    const cents = 100 + i;
+    const cents = baseCents + i;
     await db.shift.create({
       data: {
         venueId: DEMO_VENUE,

@@ -93,6 +93,10 @@ describe("prisma schema models (AC1)", () => {
     expect(blockBody("model", "ShiftEntry")).toMatch(/inSetAside\s+Boolean\s+@default\(false\)/);
   });
 
+  it("Shift stores a unique, optional approval key, so a replayed approve saves nothing (#46)", () => {
+    expect(blockBody("model", "Shift")).toMatch(/approvalKey\s+String\?\s+@unique/);
+  });
+
   it("Shift records which pooling rule split it; null for shifts approved before #29", () => {
     expect(fieldType("Shift", "ruleType")).toBe("PoolingRuleType");
     expect(blockBody("model", "Shift")).toMatch(/ruleType\s+PoolingRuleType\?/);

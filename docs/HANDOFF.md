@@ -71,6 +71,9 @@ Shared:
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in
   that session (see their CHANGELOGs).
 
+- Vercel Hobby limits CLI uploads to 5000 files a day (`api-upload-free`). Both deploys use
+  `vercel deploy --prebuilt --archive=tgz`, so each deploy uploads one archive (guarded in
+  `src/ci-workflow.test.ts`). If a deploy still fails with that error, it clears after 24 hours.
 - #82 follow-up (pre-existing, from the PR security review): in `deploy-preview`, `vercel build` runs the PR's
   code in the same job as the later `vercel deploy` step that gets `VERCEL_TOKEN`, so PR code could tamper
   with the runner and capture it. Build in a separate job (upload `.vercel/output`) to close it.

@@ -33,3 +33,7 @@ jobs:
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:javascript-typescript
+          output: sarif-results
+      # CodeQL uploads findings but never fails on them; this step fails on high/critical ones.
+      - name: Fail on high or critical findings
+        run: bash .github/scripts/codeql-gate.sh sarif-results

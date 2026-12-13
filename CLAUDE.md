@@ -114,8 +114,8 @@ Staff breakdown (S2-4): approve saves the rule on `Shift.ruleType` (null for old
 come from the pure `shareWeights` (`src/lib/split/share-weight.ts`). `listMyApprovedShares` reads
 coworkers' entries only to sum the total weight and returns just that sum.
 Tip history (S2-5): the dashboard's "Tip history" (`TipHistory`, client toggle Weekly/Monthly) shows the
-caller's approved shares across all venues totalled per week (Monday start) and per month, the last 12
-periods up to today (UTC), empty periods $0.00. Pure `periodTotals` in `src/lib/history/tip-history.ts`;
+caller's approved shares totalled per venue per week (Monday start) and per month, within the last 12
+periods up to today (UTC); periods with no shares are left out, and none at all shows "No tips yet." (#70). Pure `periodTotals` in `src/lib/history/tip-history.ts`;
 data from `listMyTipHistory` (`src/server/shifts/tip-history.ts`, `requireUser`).
 Shift corrections (S2-6): OWNER/MANAGER list approved shifts at `/venues/[venueId]/shifts` and correct one at
 `.../shifts/[shiftId]/correct` (total and hours only; preview, then save with a required reason).

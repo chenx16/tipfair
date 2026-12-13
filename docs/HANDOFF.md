@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#81 CodeQL and dependency scanning). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#82 preview URL on PRs). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -39,6 +39,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Idempotent shift approve: preview returns a random approval key (32 bytes, base64url, never stored by preview); approve saves it in the new unique `Shift.approvalKey` (migration `shift_approval_key`) and, under the venue lock after re-checking the role, answers a replay with "already approved" + the first shift (nothing saved) and refuses a key another venue used; S1-8 security review Low #1 | [#46](https://github.com/chenx16/tipfair/issues/46) | see #46 |
 | E2E tests for each main workflow: create a venue, member STAFF ↔ MANAGER, each pooling rule's split, supervisors kept out, leftover cent, set-aside, tip history, readable audit log, venue isolation, own shares only, wrong-email invite, sign out (`venue-setup`, `member-roles`, `pooling-splits`, `history-audit-isolation` specs + `auth.spec.ts`); helpers `createVenue`/`previewShift` and `db-task add-member`; workflow table and data rules in `docs/claude/testing.md` | [#78](https://github.com/chenx16/tipfair/issues/78) | see #78 |
 | Security scanning in CI: CodeQL (`codeql.yml`, reusable, `security-extended`) as stage 5c with a gate that fails on security-severity ≥ 7.0 (`.github/scripts/codeql-gate.sh`), dependency review on PRs (5d, high), weekly CodeQL + `npm audit`, `.github/dependabot.yml` (npm + GitHub Actions, weekly, grouped, 7-day cooldown, `next-auth` ignored); guard tests keep the CodeQL config from ignoring `src/` or excluding a query without a reason, and `.github/CODEOWNERS` covers `.github/` (security review Lows 1–2); deploys wait for CodeQL (not for dependency review yet: the repo's dependency graph is off); the action pin test covers every workflow file | [#81](https://github.com/chenx16/tipfair/issues/81) | see #81 |
+| Preview URL on every PR: one PR comment (hidden marker `<!-- tipfair-preview -->`) with the preview URL, commit and time, updated in place on each push ("building…" with the old URL marked outdated; failed or skipped with no URL), by `.github/scripts/preview-comment.sh` in the new `preview-building` and `preview-comment` jobs (only they and `ai-review` have `pull-requests: write`, no Vercel token); same-repo PRs only; README "Previews" note | [#82](https://github.com/chenx16/tipfair/issues/82) | see #82 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -63,8 +64,8 @@ Shared:
   updates CLAUDE.md (or `docs/claude/*.md`) and this file in the same PR.
 - Check that `.env.example` lists `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (names only).
   Claude does not open `.env*` files, so this was not checked in S1-2.
-- Signing in on a Vercel **preview** deploy needs that preview URL in the Google OAuth redirect URIs (or
-  test sign-in on production / localhost only).
+- Google sign-in does not work on Vercel **previews**: each deploy gets a new URL, and Google OAuth takes no
+  wildcard redirect URIs. Test sign-in on production or localhost (the PR's preview comment says so, #82).
 - `/deploy` (v1) needs Docker Desktop running. Under Node 26 (`.nvmrc` pins 24) it worked; `npm ci` warns that
   Prisma/esbuild install scripts are not covered by `allowScripts`, but the generated client was still created.
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in

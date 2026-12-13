@@ -61,7 +61,7 @@ Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
   4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan,
   5c CodeQL, 5d dependency review on PRs), 6 Claude PR review
-  (advisory), 7 Vercel preview deploy (PRs), 8 Vercel production deploy (`main`). Both deploys wait for
+  (advisory), 7 Vercel preview deploy (PRs; 7b posts its URL on the PR), 8 Vercel production deploy (`main`). Both deploys wait for
   stages 1–5c (5d fails until the repo's dependency graph is on, so the preview does not wait for it yet). **Security scanning (#81):** CodeQL lives in the reusable
   `.github/workflows/codeql.yml` (`javascript-typescript`, `security-extended`, config
   `.github/codeql/codeql-config.yml`), called by `ci.yml` and also run weekly (Mon) and by hand, with a
@@ -70,7 +70,12 @@ Tooling:
   finding is accepted only by excluding its query in the config, with a reason). The dependency review
   (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
   (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
-  ignores `next-auth`, with a 7-day cooldown on new releases. The same test file fails if the CodeQL config ignores
+  ignores `next-auth`, with a 7-day cooldown on new releases. **Preview comment (#82):** the
+  `preview-building` (at run start) and `preview-comment` (after `deploy-preview`) jobs keep one PR comment,
+  found by `<!-- tipfair-preview -->` and written by `.github/scripts/preview-comment.sh` (`gh api`; tested in
+  `src/preview-comment.test.ts` with a fake `gh`): URL + commit + time, "building…" with the old URL marked
+  outdated, failed or skipped with no URL. Only these two jobs and `ai-review` have `pull-requests: write`;
+  they never get the Vercel token. Same-repo PRs only. The same test file fails if the CodeQL config ignores
   `src/` or excludes a query without a `# reason:`; `.github/CODEOWNERS` asks both partners to review `.github/`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
   action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;
   `VERCEL_TOKEN` is set only on the steps that call Vercel (never on `vercel build`); the Claude review

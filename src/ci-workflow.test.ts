@@ -167,3 +167,13 @@ describe("codeql workflow (#81 AC2: CodeQL code scanning)", () => {
     expect(CODEQL.match(/security-events: write/g)).toHaveLength(1);
   });
 });
+
+describe("codeql workflow (#81 AC3: high findings fail the job)", () => {
+  it("writes the SARIF to a folder and runs the gate on it after analyze", () => {
+    const all = steps(job("analyze", CODEQL));
+    const analyze = all.findIndex((s) => s.startsWith("uses: github/codeql-action/analyze@"));
+    const gateStep = all.findIndex((s) => /bash \.github\/scripts\/codeql-gate\.sh sarif-results/.test(s));
+    expect(all[analyze]).toMatch(/output: sarif-results/);
+    expect(gateStep).toBeGreaterThan(analyze);
+  });
+});

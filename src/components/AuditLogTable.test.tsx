@@ -62,7 +62,7 @@ describe("AuditLogTable (#31 AC3, #75 AC3)", () => {
     const raw = screen.getByText("Raw data").closest("details")!;
     expect(raw).not.toHaveAttribute("open");
     fireEvent.click(screen.getByText("Raw data"));
-    expect(raw).toHaveTextContent('Before{"totalCents":10000}After{"totalCents":9000}');
+    expect(raw).toHaveTextContent('Before: {"totalCents":10000}After: {"totalCents":9000}');
   });
 
   it("says so when a change left nothing to list", () => {

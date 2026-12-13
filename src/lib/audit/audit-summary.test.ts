@@ -236,6 +236,36 @@ describe("summarizeAudit: job roles (#75 AC1)", () => {
   });
 });
 
+describe("summarizeAudit: job roles saved before the supervisor flag existed (#75 AC1)", () => {
+  it("summarises a created role with no isSupervisor key", () => {
+    const summary = summarizeAudit(
+      {
+        action: "staff_role.created",
+        entityId: "r-bar",
+        before: null,
+        after: { name: "Bartender", points: 0.75 },
+      },
+      NAMES,
+    );
+
+    expect(summary?.lines).toEqual(["New job role: Bartender, 0.75 points"]);
+  });
+
+  it("summarises an update with no isSupervisor key", () => {
+    const summary = summarizeAudit(
+      {
+        action: "staff_role.updated",
+        entityId: "r-bar",
+        before: { name: "Bartender", points: 0.75 },
+        after: { name: "Bartender", points: 1 },
+      },
+      NAMES,
+    );
+
+    expect(summary?.lines).toEqual(["Points: 0.75 → 1.00"]);
+  });
+});
+
 describe("summarizeAudit: member role changed (#75 AC1)", () => {
   it("shows the role and job role by name", () => {
     expect(

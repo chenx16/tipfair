@@ -87,3 +87,42 @@ describe("render failure and skipped (#82 AC2)", () => {
     expect(body).not.toContain("tipfair-preview-data");
   });
 });
+
+describe("render building (#82 AC3)", () => {
+  const previous = (): string =>
+    render("success", { PREVIEW_URL: OLD_URL, HEAD_SHA: OLD_SHA }).stdout;
+
+  it("says the new commit is building and links the run", () => {
+    const body = render("building", {}, previous()).stdout;
+    expect(body.startsWith("<!-- tipfair-preview -->\n")).toBe(true);
+    expect(body).toMatch(/Building preview/);
+    expect(body).toContain("`0123456`");
+    expect(body).toContain(`(${RUN_URL})`);
+  });
+
+  it("shows the previous URL marked outdated, with the commit it was built from", () => {
+    const body = render("building", {}, previous()).stdout;
+    expect(body).toContain(OLD_URL);
+    expect(body).toContain("outdated (built from `fedcba9`)");
+    expect(body).not.toContain(`Preview: ${OLD_URL}`);
+  });
+
+  it("keeps the previous data line, so another push still finds the last real preview", () => {
+    const once = render("building", {}, previous()).stdout;
+    const twice = render("building", { HEAD_SHA: "1".repeat(40) }, once).stdout;
+    expect(twice).toContain(`<!-- tipfair-preview-data url=${OLD_URL} sha=${OLD_SHA} -->`);
+    expect(twice).toContain("outdated (built from `fedcba9`)");
+  });
+
+  it("with no previous preview, just says building", () => {
+    const body = render("building", {}, "").stdout;
+    expect(body).toMatch(/Building preview/);
+    expect(body).not.toContain("vercel.app");
+  });
+
+  it("ignores a previous data line whose URL is not a Vercel preview", () => {
+    const forged = `<!-- tipfair-preview -->\n<!-- tipfair-preview-data url=https://evil.example sha=${OLD_SHA} -->\n`;
+    const body = render("building", {}, forged).stdout;
+    expect(body).not.toContain("evil.example");
+  });
+});

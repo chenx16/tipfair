@@ -10,6 +10,8 @@ export interface DatedShare {
   /** Shift date, YYYY-MM-DD. */
   date: string;
   amountCents: number;
+  venueId: string;
+  venueName: string;
 }
 
 /** One week or month of the history. */
@@ -18,6 +20,8 @@ export interface PeriodTotal {
   start: string;
   /** e.g. "Week of Dec 7, 2026" or "December 2026". */
   label: string;
+  venueId: string;
+  venueName: string;
   totalCents: number;
 }
 
@@ -72,29 +76,42 @@ function periodLabel(period: HistoryPeriod, start: string): string {
     : MONTH_LABEL.format(toUtc(start));
 }
 
+/** Start of the oldest period the history shows: HISTORY_PERIODS - 1 periods before today's. */
+export function oldestPeriodStart(period: HistoryPeriod, today: string): string {
+  return periodBefore(period, periodStart(period, today), HISTORY_PERIODS - 1);
+}
+
 /**
- * The last HISTORY_PERIODS periods up to and including the one containing `today`, newest
- * first, with each period's total of `shares`. Shares outside those periods are left out;
- * empty periods total 0.
+ * The totals of `shares` for each of the last HISTORY_PERIODS periods up to and including the
+ * one containing `today`: one row per venue per period (#70), newest period first, then by venue
+ * name. Shares outside those periods are left out, and so are rows that total 0 cents.
  */
 export function periodTotals(
   shares: DatedShare[],
   period: HistoryPeriod,
   today: string,
 ): PeriodTotal[] {
+  const oldest = oldestPeriodStart(period, today);
   const current = periodStart(period, today);
-  const totals = new Map<string, number>();
-  for (let back = 0; back < HISTORY_PERIODS; back++) {
-    totals.set(periodBefore(period, current, back), 0);
-  }
+  const totals = new Map<string, PeriodTotal>();
   for (const share of shares) {
     const start = periodStart(period, share.date);
-    const sum = totals.get(start);
-    if (sum !== undefined) totals.set(start, sum + share.amountCents);
+    if (start < oldest || start > current) continue;
+    const key = `${start}|${share.venueId}`;
+    const row = totals.get(key) ?? {
+      start,
+      label: periodLabel(period, start),
+      venueId: share.venueId,
+      venueName: share.venueName,
+      totalCents: 0,
+    };
+    row.totalCents += share.amountCents;
+    totals.set(key, row);
   }
-  return [...totals].map(([start, totalCents]) => ({
-    start,
-    label: periodLabel(period, start),
-    totalCents,
-  }));
+  return [...totals.values()].filter((row) => row.totalCents > 0).sort(newestThenVenue);
+}
+
+function newestThenVenue(a: PeriodTotal, b: PeriodTotal): number {
+  if (a.start !== b.start) return a.start < b.start ? 1 : -1;
+  return a.venueName.localeCompare(b.venueName) || a.venueId.localeCompare(b.venueId);
 }

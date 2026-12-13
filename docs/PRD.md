@@ -116,7 +116,8 @@ Security Acceptance Criteria at the end of this document.
 
 1. Toggle between weekly and monthly totals.
 2. Totals are computed in integer cents and match the sum of shifts (unit tests with week/month boundaries).
-3. Empty periods show $0.00.
+3. Only periods with tips are listed, one row per venue per period with the venue name; with no tips
+   at all the section says "No tips yet." (changed by #70; empty periods used to show $0.00).
 
 ### Story 8 — Correct an approved shift with an audit log (S2-6, #31)
 > As a manager, I want to correct an approved shift and have the change recorded in an audit log, so that

@@ -17,7 +17,8 @@ vi.mock("@/server/shifts/shift-roster", () => ({
 }));
 vi.mock("@/server/prisma", () => {
   const db = {
-    shift: { create: mocks.createShift },
+    // No shift has used the preview's approval key yet (#46).
+    shift: { create: mocks.createShift, findUnique: async () => null },
     // No saved pooling rule: the venue uses the default (HOURS_X_POINTS). #26
     poolingRule: { findUnique: async () => null },
     // Approve locks the venue row, then reads and saves in one transaction (#61).

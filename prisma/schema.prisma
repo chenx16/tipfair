@@ -190,6 +190,9 @@ model Shift {
   ruleType        PoolingRuleType?
   /// The set-aside percent this shift was split with; null when none applied (#32).
   setAsidePercent Int?
+  /// Random key the preview issued; a replayed approve with the same key saves nothing (#46).
+  /// Null for shifts approved before #46.
+  approvalKey     String?          @unique
   status          ShiftStatus      @default(DRAFT)
   createdById     String
   approvedById    String?

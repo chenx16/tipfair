@@ -45,7 +45,10 @@ export async function signInAs(
   ]);
 }
 
-/** Adds `count` approved shares for a seeded staff member, one per day from Jan 1 of `year`. */
-export function createShares(email: string, count: number, year: number): void {
-  dbTask("create-shares", email, String(count), String(year));
+/**
+ * Adds `count` approved shares for a seeded staff member, one per day from Jan 1 of `year`, of
+ * `baseCents`, `baseCents + 1`, … cents.
+ */
+export function createShares(email: string, count: number, year: number, baseCents: number): void {
+  dbTask("create-shares", email, String(count), String(year), String(baseCents));
 }

@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 // The transaction client approve gets (#61 AC2): it locks the venue row, reads and saves.
 const TX = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
-  shift: { create: vi.fn() },
+  shift: { create: vi.fn(), findUnique: vi.fn() },
   membership: { findUnique: vi.fn() },
 }));
 
@@ -54,6 +54,26 @@ const ROSTER: RosterMember[] = [
     supervisor: false,
   },
 ];
+
+/** The approval key the preview issued (#46): 32 random bytes as base64url. */
+const KEY = "k".repeat(43); // a fixed, obviously fake key
+/** The date every test form submits, as Prisma returns it. */
+const SUBMITTED_DATE = new Date("2026-12-11T00:00:00.000Z");
+/** Prisma returns hours as a Decimal; the approve code only needs toNumber(). */
+function hours(value: number): { toNumber: () => number } {
+  return { toNumber: () => value };
+}
+/** The shift a first approve of SAM_AND_BEN saved, as the key lookup returns it (#46). */
+const SAVED_SHIFT = {
+  id: "shift-1",
+  venueId: "venue-a",
+  date: SUBMITTED_DATE,
+  totalCents: 10000,
+  entries: [
+    { membershipId: "m-ben", hours: hours(4) },
+    { membershipId: "m-sam", hours: hours(6) },
+  ],
+};
 
 interface Row {
   membershipId: string;
@@ -91,8 +111,11 @@ function shiftForm(
   venueId = "venue-a",
   ruleType = "HOURS_X_POINTS",
   preview = previewedFingerprint(total, rows, ruleType),
+  approvalKey: string | null = KEY,
 ): FormData {
   const formData = new FormData();
+  // The key the preview issued; approve saves it so a replay saves nothing (#46).
+  if (approvalKey !== null) formData.set("approvalKey", approvalKey);
   formData.set("venueId", venueId);
   // The rule the manager previewed under (#26 security review Medium).
   formData.set("ruleType", ruleType);
@@ -133,6 +156,8 @@ beforeEach(() => {
   TX.shift.create = mocks.createShift;
   TX.membership.findUnique.mockReset();
   TX.membership.findUnique.mockResolvedValue({ role: "MANAGER" });
+  TX.shift.findUnique.mockReset();
+  TX.shift.findUnique.mockResolvedValue(null); // no shift has used this key yet
 });
 
 describe("approveShift uses the venue's saved pooling rule (#26 AC3)", () => {
@@ -224,6 +249,7 @@ describe("approveShift saves the shift (#24 AC3)", () => {
         createdById: "u-mgr",
         approvedById: "u-mgr",
         approvedAt: expect.any(Date),
+        approvalKey: KEY,
         entries: {
           create: [
             { membershipId: "m-sam", hours: 6, points: 1, inSetAside: false },
@@ -470,5 +496,139 @@ describe("approveShift with the venue's set-aside (#32)", () => {
       message: "The split changed since your preview. Preview the shift again.",
     });
     expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+});
+
+describe("approveShift is idempotent (#46)", () => {
+  it("saves the shift once: a replay of the same previewed shift returns the first shift", async () => {
+    const first = await approve();
+    TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
+    const replay = await approve();
+
+    expect(first).toEqual({ status: "approved", shiftId: "shift-1" });
+    expect(replay).toEqual({ status: "approved", shiftId: "shift-1", alreadyApproved: true });
+    expect(mocks.createShift).toHaveBeenCalledTimes(1);
+    expect(TX.shift.findUnique).toHaveBeenLastCalledWith({
+      where: { approvalKey: KEY },
+      select: {
+        id: true,
+        venueId: true,
+        date: true,
+        totalCents: true,
+        entries: { select: { membershipId: true, hours: true } },
+      },
+    });
+  });
+
+  it("answers a replay as already approved even if the rule or split changed since", async () => {
+    TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
+    mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
+
+    const state = await approve();
+
+    expect(state).toEqual({ status: "approved", shiftId: "shift-1", alreadyApproved: true });
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it("looks the key up under the venue lock, after re-checking the caller's role", async () => {
+    TX.membership.findUnique.mockResolvedValue({ role: "STAFF" });
+
+    const state = await approve();
+
+    expect(state.status).toBe("error");
+    expect(mocks.lockVenue).toHaveBeenCalled();
+    expect(TX.shift.findUnique).not.toHaveBeenCalled();
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["no key", null],
+    ["a short key", "abc"],
+    ["a key with other characters", "a".repeat(42) + "="],
+  ])("asks to preview again for %s, and saves nothing", async (_name, key) => {
+    const state = await approveShift(
+      { status: "idle" },
+      shiftForm("100.00", SAM_AND_BEN, "venue-a", "HOURS_X_POINTS", undefined, key),
+    );
+
+    expect(state).toEqual({ status: "error", message: "Preview the shift again before approving" });
+    expect(mocks.lockVenue).not.toHaveBeenCalled();
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it("refuses a key another venue already used (IDOR), without revealing that shift", async () => {
+    TX.shift.findUnique.mockResolvedValue({ id: "shift-of-venue-b", venueId: "venue-b" });
+
+    const state = await approve();
+
+    expect(state).toEqual({ status: "error", message: "Preview the shift again before approving" });
+    expect(JSON.stringify(state)).not.toContain("shift-of-venue-b");
+    expect(mocks.createShift).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the key's unique index rejects the save (a concurrent use of the key)", async () => {
+    mocks.createShift.mockRejectedValue(
+      Object.assign(new Error("Unique constraint failed on approvalKey"), { code: "P2002" }),
+    );
+
+    const state = await approve();
+
+    expect(state).toEqual({ status: "error", message: "Preview the shift again before approving" });
+  });
+
+  it.each([
+    ["date", { date: new Date("2026-12-10T00:00:00.000Z"), totalCents: 10000 }],
+    ["total", { date: SUBMITTED_DATE, totalCents: 9000 }],
+  ])(
+    "refuses a reused key whose saved shift has another %s, and saves nothing (#46 review Low 1)",
+    async (_field, saved) => {
+      TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT, ...saved });
+
+      const state = await approve();
+
+      expect(state).toEqual({
+        status: "error",
+        message: "Preview the shift again before approving",
+      });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [
+      "other hours",
+      [
+        { membershipId: "m-sam", hours: "5" },
+        { membershipId: "m-ben", hours: "4" },
+      ],
+    ],
+    ["other staff", [{ membershipId: "m-sam", hours: "6" }]],
+  ])(
+    "refuses a reused key with the same total but %s, and saves nothing (#79 review)",
+    async (_name, rows) => {
+      TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
+
+      const state = await approve("100.00", rows);
+
+      expect(state).toEqual({
+        status: "error",
+        message: "Preview the shift again before approving",
+      });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
+
+  it("counts staff listed in another order as the same shift", async () => {
+    TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
+
+    const state = await approve("100.00", [...SAM_AND_BEN].reverse());
+
+    expect(state).toEqual({ status: "approved", shiftId: "shift-1", alreadyApproved: true });
+  });
+
+  it("still lets other save errors fail loudly", async () => {
+    mocks.createShift.mockRejectedValue(new Error("connection lost"));
+
+    await expect(approve()).rejects.toThrow("connection lost");
   });
 });

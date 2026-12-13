@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#74 Your shares paging). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#46 idempotent shift approve). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -36,6 +36,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | "Your shares" filters: From/To date, Venue (the caller's venues), Min/Max $ in a GET form; values in the URL, parsed by `parseShareFilter` (Zod, integer cents) and applied on the server by `listMyApprovedShares(filter)` through the caller's own membership; "No shares match these filters." with Clear filters; e2e `share-filters.spec.ts`; no migration | [#72](https://github.com/chenx16/tipfair/issues/72) | see #72 |
 | Readable audit log: one "Change" column with `field: old → new` lines per action (shift corrections by staff name in dollars and hours, pooling rule labels, job roles, member roles), "Shift corrected · Shift on <date>" titles, names looked up in the venue only, stored JSON under "Raw data", raw fallback for unknown shapes; pure `summarizeAudit`; no migration | [#75](https://github.com/chenx16/tipfair/issues/75) | see #75 |
 | "Your shares" paging: `?page=N` (Zod, 1–10000), 50 per page with a total order (date, created, id), `countMyApprovedShares` + `SharesPager` ("Showing 51–100 of 173 shares.", Newer/Older links keeping the filters, past-the-end and invalid-page messages); e2e `shares-paging.spec.ts` with new `db-task.ts create-shares`; no migration | [#74](https://github.com/chenx16/tipfair/issues/74) | see #74 |
+| Idempotent shift approve: preview returns a random approval key (32 bytes, base64url, never stored by preview); approve saves it in the new unique `Shift.approvalKey` (migration `shift_approval_key`) and, under the venue lock after re-checking the role, answers a replay with "already approved" + the first shift (nothing saved) and refuses a key another venue used; S1-8 security review Low #1 | [#46](https://github.com/chenx16/tipfair/issues/46) | see #46 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -45,7 +46,7 @@ worktrees, Definition of Done); post standups in [`sprints/standups/sprint-2.md`
 
 - S2-1 to S2-7: [#26](https://github.com/chenx16/tipfair/issues/26), [#27](https://github.com/chenx16/tipfair/issues/27), [#28](https://github.com/chenx16/tipfair/issues/28), [#29](https://github.com/chenx16/tipfair/issues/29), [#30](https://github.com/chenx16/tipfair/issues/30),
   [#31](https://github.com/chenx16/tipfair/issues/31), [#32](https://github.com/chenx16/tipfair/issues/32)
-- [#46](https://github.com/chenx16/tipfair/issues/46) idempotent shift approve; the members and shift pages
+- Left over from the #46 list (approve is now idempotent, see Done): the members and shift pages
   should show the same "Not allowed" page to STAFF; add `signIn` tests for a missing `account` and
   `email_verified: 1` (non-boolean)
 
@@ -93,8 +94,9 @@ Shared:
 - S1-8 follow-ups: "Totals by role" now always shows one STAFF row (group by StaffRole name instead,
   e.g. with S2-1); the shift date defaults to today in UTC (venue time zones are not modelled); the
   e2e check that CSV export neutralises formula names (`=Bob`) went away with the public page, and
-  `split-csv.test.ts` still covers it (now including tab/CR); Approve saves directly as APPROVED (no DRAFT rows yet), so a replayed approve saves a
-  duplicate shift: [#46](https://github.com/chenx16/tipfair/issues/46) makes it idempotent.
+  `split-csv.test.ts` still covers it (now including tab/CR). Approve still saves directly as APPROVED
+  (no DRAFT rows), but a replayed approve no longer saves a duplicate shift: fixed in
+  [#46](https://github.com/chenx16/tipfair/issues/46) with an approval key.
 
 - S2-1 follow-ups: `Shift.ruleType` now records the rule (#29); shifts approved before it have none,
   so their breakdown says the weight was not recorded (no backfill). Job roles cannot be deleted yet. `DEFAULT_POOLING_RULE`

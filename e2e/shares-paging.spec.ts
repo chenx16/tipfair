@@ -11,8 +11,9 @@ test.describe("with a seeded database", () => {
   }) => {
     // 55 shares in a random past year no other test uses, so the year filter finds exactly
     // these. Past, not future: the manager's shift list shows the newest 100 by date, and future
-    // shifts would push other tests' shifts (dated today) off it.
-    const year = 2002 + Math.floor(Math.random() * 38);
+    // shifts would push other tests' shifts (dated today) off it. Counted back from this year, so
+    // it stays in the past as time goes on (the fixed 2002–2039 range had future years, #46).
+    const year = new Date().getUTCFullYear() - 1 - Math.floor(Math.random() * 20);
     createShares("sky@example.com", 55, year);
     await signInAs(context, baseURL!, "sky@example.com");
 

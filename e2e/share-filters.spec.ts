@@ -13,10 +13,13 @@ test.describe("with a seeded database", () => {
     browser,
     baseURL,
   }) => {
-    // A random date far from other tests' shifts, so the date filter finds only this shift.
+    // A random past date far from other tests' shifts, so the date filter finds only this shift.
+    // Past, not future: the manager's shift list shows the newest 100 by date, and future shifts
+    // would push other tests' shifts (dated today) off it (#46).
     const day = String(1 + Math.floor(Math.random() * 28)).padStart(2, "0");
     const month = String(1 + Math.floor(Math.random() * 12)).padStart(2, "0");
-    const date = `2031-${month}-${day}`;
+    const year = new Date().getUTCFullYear() - 1 - Math.floor(Math.random() * 20);
+    const date = `${year}-${month}-${day}`;
 
     await signInAs(context, baseURL!, "manager@example.com");
     await page.goto(SHIFT_PAGE);

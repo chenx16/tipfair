@@ -126,3 +126,36 @@ describe("render building (#82 AC3)", () => {
     expect(body).not.toContain("evil.example");
   });
 });
+
+describe("render refuses bad inputs (#82 AC4)", () => {
+  it.each([
+    "https://evil.example",
+    "http://tipfair-abc.vercel.app",
+    "https://tipfair-abc.vercel.app.evil.com",
+    "https://tipfair-abc.vercel.app/path",
+    "https://a.vercel.app) [click](https://evil.example",
+    "",
+  ])("refuses the preview URL %j", (url) => {
+    const run = render("success", { PREVIEW_URL: url });
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toBe("");
+  });
+
+  it.each(["success", "failure", "skipped", "building"])(
+    "%s refuses a HEAD_SHA that is not a full commit SHA",
+    (state) => {
+      const run = render(state, { HEAD_SHA: "main" });
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toBe("");
+    },
+  );
+
+  it.each(["success", "failure", "skipped", "building"])(
+    "%s refuses a run link outside github.com",
+    (state) => {
+      const run = render(state, { RUN_URL: "https://evil.example/run" });
+      expect(run.status).not.toBe(0);
+      expect(run.stdout).toBe("");
+    },
+  );
+});

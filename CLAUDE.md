@@ -69,7 +69,7 @@ Tooling:
   fails the job on any result with security-severity ≥ 7.0 (tested in `src/codeql-gate.test.ts`; a
   finding is accepted only by excluding its query in the config, with a reason). The dependency review
   (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
-  (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
+  (guarded by `src/dependabot-config.test.ts`) opens monthly grouped PRs (at most 2 open) for npm and GitHub Actions and
   ignores `next-auth`, with a 7-day cooldown on new releases. The same test file fails if the CodeQL config ignores
   `src/` or excludes a query without a `# reason:`; `.github/CODEOWNERS` asks both partners to review `.github/`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
   action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;

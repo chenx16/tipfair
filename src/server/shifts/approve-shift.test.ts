@@ -57,6 +57,8 @@ const ROSTER: RosterMember[] = [
 
 /** The approval key the preview issued (#46): 32 random bytes as base64url. */
 const KEY = "k".repeat(43); // a fixed, obviously fake key
+/** The date every test form submits, as Prisma returns it. */
+const SUBMITTED_DATE = new Date("2026-12-11T00:00:00.000Z");
 
 interface Row {
   membershipId: string;
@@ -485,7 +487,12 @@ describe("approveShift with the venue's set-aside (#32)", () => {
 describe("approveShift is idempotent (#46)", () => {
   it("saves the shift once: a replay of the same previewed shift returns the first shift", async () => {
     const first = await approve();
-    TX.shift.findUnique.mockResolvedValue({ id: "shift-1", venueId: "venue-a" });
+    TX.shift.findUnique.mockResolvedValue({
+      id: "shift-1",
+      venueId: "venue-a",
+      date: SUBMITTED_DATE,
+      totalCents: 10000,
+    });
     const replay = await approve();
 
     expect(first).toEqual({ status: "approved", shiftId: "shift-1" });
@@ -493,12 +500,17 @@ describe("approveShift is idempotent (#46)", () => {
     expect(mocks.createShift).toHaveBeenCalledTimes(1);
     expect(TX.shift.findUnique).toHaveBeenLastCalledWith({
       where: { approvalKey: KEY },
-      select: { id: true, venueId: true },
+      select: { id: true, venueId: true, date: true, totalCents: true },
     });
   });
 
   it("answers a replay as already approved even if the rule or split changed since", async () => {
-    TX.shift.findUnique.mockResolvedValue({ id: "shift-1", venueId: "venue-a" });
+    TX.shift.findUnique.mockResolvedValue({
+      id: "shift-1",
+      venueId: "venue-a",
+      date: SUBMITTED_DATE,
+      totalCents: 10000,
+    });
     mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
 
     const state = await approve();
@@ -552,6 +564,24 @@ describe("approveShift is idempotent (#46)", () => {
 
     expect(state).toEqual({ status: "error", message: "Preview the shift again before approving" });
   });
+
+  it.each([
+    ["date", { date: new Date("2026-12-10T00:00:00.000Z"), totalCents: 10000 }],
+    ["total", { date: SUBMITTED_DATE, totalCents: 9000 }],
+  ])(
+    "refuses a reused key whose saved shift has another %s, and saves nothing (#46 review Low 1)",
+    async (_field, saved) => {
+      TX.shift.findUnique.mockResolvedValue({ id: "shift-1", venueId: "venue-a", ...saved });
+
+      const state = await approve();
+
+      expect(state).toEqual({
+        status: "error",
+        message: "Preview the shift again before approving",
+      });
+      expect(mocks.createShift).not.toHaveBeenCalled();
+    },
+  );
 
   it("still lets other save errors fail loudly", async () => {
     mocks.createShift.mockRejectedValue(new Error("connection lost"));

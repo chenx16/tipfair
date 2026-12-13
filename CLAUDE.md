@@ -130,6 +130,11 @@ lock, re-checks the caller's role, refuses a caller who worked the shift, a chan
 `shift.corrected` `AuditLog` row (who, before, after, reason) in the same transaction. The audit log page
 `/venues/[venueId]/audit` (`listAuditLog`, OWNER/MANAGER, newest 100) is read-only;
 `src/server/audit/audit-append-only.test.ts` fails if app code updates or deletes `AuditLog` rows.
+Readable audit rows (#75): the pure `summarizeAudit` (`src/lib/audit/audit-summary.ts`) turns each stored
+before/after into a title, subject and `field: old → new` lines (Zod-checked shapes, older rows without
+`setAside` / `isSupervisor` included; unknown shapes → null → raw JSON). `listAuditLog` looks up member,
+job-role and shift names with `where: { id: { in }, venueId }`, so an id from another venue shows as
+"removed member/role". The stored JSON stays under a "Raw data" toggle.
 Set-aside and rule builder (S2-7): a venue may let one job role keep 1–50% of each shift's tips
 (`PoolingRule.setAsideStaffRoleId` + `setAsidePercent`); `splitWithSetAside` (`src/lib/split/set-aside.ts`)
 gives that role's members floor(total × % / 100) split by the rule and the rest to everyone else (normal split

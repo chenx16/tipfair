@@ -1,8 +1,13 @@
 # Sprint 1 — Retrospective
 
-- **Dates:** Wed Dec 9 → Sat Dec 12, 2026
-- **Team:** Xinlai Chen (built), Qiong Wu (reviewer)
-- **Plan:** [`sprint-1-planning.md`](./sprint-1-planning.md) · next: [`sprint-2-planning.md`](./sprint-2-planning.md)
+- **Sprint:** Sprint 1, Sun Nov 22 → Wed Dec 2, 2026
+- **Participants:** Xinlai Chen (`chenx16`, built), Qiong Wu (`qiong-wu-2317`, reviewer)
+- **Format:** Retrospective meeting on Teams on Dec 2, 2026, held together with Sprint 2 planning
+  ([meeting notes](../sprint-2/planning.md#meeting-1--sprint-1-retrospective-and-sprint-2-planning)).
+  During the sprint we posted standups in the Teams chat and met on Nov 22, Nov 25 and Nov 28.
+- The "Delivered" table and the lessons below were completed on Dec 12, after the Sprint 1 backlog
+  (filed as GitHub issues on Dec 10) merged on Dec 10–11.
+- **Plan:** [planning.md](planning.md) · next: [Sprint 2 planning](../sprint-2/planning.md)
 
 ## Delivered
 
@@ -48,3 +53,15 @@ All nine planned items shipped; nothing was cut to Sprint 2.
 | Review PRs #35–#50 with C.L.E.A.R. (priority: #36 and #47, which changed `ci.yml`) | Qiong | Sprint 2, by Dec 13 |
 | Rotate the Claude OAuth token and the Vercel token (update GitHub secrets) | Xinlai | Dec 12 |
 | Leave a C.L.E.A.R. review on every Sprint 2 PR | Partner (Xinlai) | Within 24 h of each PR |
+
+## Partner feedback
+
+**Qiong → Xinlai**
+
+- *What went well:* _to be written by Qiong_
+- *Looking ahead:* _to be written by Qiong_
+
+**Xinlai → Qiong**
+
+- *What went well:* _to be written by Xinlai_
+- *Looking ahead:* _to be written by Xinlai_

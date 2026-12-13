@@ -171,7 +171,15 @@ const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\0' "$@" >> "$FAKE_LOG"
 printf '\\036' >> "$FAKE_LOG"
 case "$*" in
-  *"/pulls/"*) printf '%s\\n' "$FAKE_HEAD_SHA" ;;
+  *"/pulls/"*)
+    n=$(( $(cat "$FAKE_LOG.pulls" 2>/dev/null || echo 0) + 1 ))
+    echo "$n" > "$FAKE_LOG.pulls"
+    if [ "$n" -ge 2 ] && [ -n "\${FAKE_HEAD_SHA_LATER:-}" ]; then
+      printf '%s\\n' "$FAKE_HEAD_SHA_LATER"
+    else
+      printf '%s\\n' "$FAKE_HEAD_SHA"
+    fi
+    ;;
   *"--paginate"*) printf '%s' "$FAKE_COMMENTS" ;;
   *) echo '{}' ;;
 esac
@@ -193,8 +201,9 @@ function post(
   {
     comments = [],
     head = SHA,
+    headLater = "",
     env = {},
-  }: { comments?: Comment[]; head?: string; env?: Record<string, string> } = {},
+  }: { comments?: Comment[]; head?: string; headLater?: string; env?: Record<string, string> } = {},
 ): { status: number | null; calls: string[][]; stderr: string } {
   const dir = mkdtempSync(join(tmpdir(), "preview-comment-"));
   dirs.push(dir);
@@ -209,6 +218,7 @@ function post(
       PATH: `${dir}:${process.env.PATH ?? ""}`,
       FAKE_LOG: log,
       FAKE_HEAD_SHA: head,
+      FAKE_HEAD_SHA_LATER: headLater,
       FAKE_COMMENTS: JSON.stringify(
         comments.map(({ id, login, body }) => ({ id, user: { login }, body })),
       ),
@@ -294,5 +304,18 @@ describe("post (#82 AC5: one comment, updated in place)", () => {
   it("refuses a repo or PR number that is not one", () => {
     expect(post("success", { env: { PR_NUMBER: "82; rm -rf /" } }).status).not.toBe(0);
     expect(post("success", { env: { REPO: "../../evil" } }).status).not.toBe(0);
+  });
+});
+
+describe("post re-checks the PR head right before writing (#82 security review Low 1)", () => {
+  it("writes nothing when a push lands after the first check", () => {
+    const run = post("success", { headLater: OLD_SHA });
+    expect(run.status).toBe(0);
+    expect(writes(run.calls)).toEqual([]);
+  });
+
+  it("still writes when the head has not moved", () => {
+    const run = post("success", { headLater: SHA });
+    expect(writes(run.calls)).toHaveLength(1);
   });
 });

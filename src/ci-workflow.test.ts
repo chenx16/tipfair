@@ -363,3 +363,14 @@ describe("preview comment jobs (#82 AC6)", () => {
     expect(header(CI)).not.toMatch(/: write/);
   });
 });
+
+describe("preview comment writes run one at a time per PR (#82 security review Low 2)", () => {
+  it.each(["preview-building", "preview-comment"])(
+    "%s shares one per-PR concurrency group and is never cancelled mid-write",
+    (name) => {
+      expect(job(name)).toMatch(
+        /\n {4}concurrency:\n {6}group: preview-comment-\$\{\{ github\.event\.pull_request\.number \}\}\n {6}cancel-in-progress: false\n/,
+      );
+    },
+  );
+});

@@ -16,6 +16,20 @@ SIGN_IN="Sign-in: Google sign-in works on production and localhost only. Each pr
 DATA_RE='^<!-- tipfair-preview-data url=([^ ]+) sha=([0-9a-f]{40}) -->$'
 VERCEL_URL_RE='^https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.vercel\.app$'
 
+SHA_RE='^[0-9a-f]{40}$'
+RUN_URL_RE='^https://github\.com/[A-Za-z0-9._/-]+$'
+
+# Refuse anything that is not what CI hands us, so nothing odd ends up in the comment.
+check_inputs() {
+  local state="$1"
+  [[ "${HEAD_SHA:-}" =~ $SHA_RE ]] || { echo "preview-comment: HEAD_SHA is not a full commit SHA" >&2; exit 65; }
+  [[ "${RUN_URL:-}" =~ $RUN_URL_RE ]] || { echo "preview-comment: RUN_URL is not a github.com link" >&2; exit 65; }
+  if [ "$state" = success ] && ! [[ "${PREVIEW_URL:-}" =~ $VERCEL_URL_RE ]]; then
+    echo "preview-comment: PREVIEW_URL is not an https://….vercel.app URL" >&2
+    exit 65
+  fi
+}
+
 now="${NOW:-$(date -u +"%Y-%m-%d %H:%M UTC")}"
 
 render_success() {
@@ -70,6 +84,10 @@ render_building() {
 
 mode="${1:-}"
 state="${2:-}"
+case "$state" in
+  success | failure | skipped | building) check_inputs "$state" ;;
+esac
+
 case "$mode:$state" in
   render:success) render_success ;;
   render:failure) render_failure ;;

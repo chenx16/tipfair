@@ -64,3 +64,21 @@ describe("TipHistory venues (#70 AC2)", () => {
     ]);
   });
 });
+
+describe("TipHistory with no shares (#70 AC3)", () => {
+  it("shows a short message instead of an empty table", () => {
+    render(<TipHistory weekly={[]} monthly={[]} />);
+
+    expect(screen.getByText("No tips yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the message for an empty month view while weeks have tips", () => {
+    render(<TipHistory weekly={WEEKLY} monthly={[]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Monthly" }));
+
+    expect(screen.getByText("No tips yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+});

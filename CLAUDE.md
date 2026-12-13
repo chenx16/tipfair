@@ -74,7 +74,10 @@ Tooling:
   `preview-building` (at run start) and `preview-comment` (after `deploy-preview`) jobs keep one PR comment,
   found by `<!-- tipfair-preview -->` and written by `.github/scripts/preview-comment.sh` (`gh api`; tested in
   `src/preview-comment.test.ts` with a fake `gh`): URL + commit + time, "building…" with the old URL marked
-  outdated, failed or skipped with no URL. Only these two jobs and `ai-review` have `pull-requests: write`;
+  outdated, failed or skipped with no URL. Races (PR security review Lows): the result job needs the building job, both
+  share the per-PR concurrency group `preview-comment-<n>`, the script checks the PR head again right before
+  writing, never writes "building" over the same commit's preview and deletes the bot's duplicate comments.
+  Only these two jobs and `ai-review` have `pull-requests: write`;
   they never get the Vercel token. Same-repo PRs only. The same test file fails if the CodeQL config ignores
   `src/` or excludes a query without a `# reason:`; `.github/CODEOWNERS` asks both partners to review `.github/`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
   action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;

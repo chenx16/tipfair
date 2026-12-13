@@ -285,3 +285,76 @@ describe("CODEOWNERS (#81 security review Low 1: CI changes get a named reviewer
     expect(OWNERS).toMatch(/^\/\.github\/ +@\S+/m);
   });
 });
+
+describe("preview comment jobs (#82 AC6)", () => {
+  const COMMENT_JOBS = ["preview-building", "preview-comment"];
+
+  /** Every job name in ci.yml (two-space keys under `jobs:`). */
+  const jobNames = (): string[] =>
+    [...CI.slice(CI.indexOf("\njobs:\n")).matchAll(/\n {2}([a-z][a-z0-9-]*):\n/g)].map(
+      ([, name]) => name,
+    );
+
+  it.each(COMMENT_JOBS)("%s runs only for same-repo PRs, never for Dependabot", (name) => {
+    const text = job(name);
+    expect(text).toMatch(/github\.event_name == 'pull_request'/);
+    expect(text).toMatch(
+      /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
+    );
+    expect(text).toMatch(/github\.actor != 'dependabot\[bot\]'/);
+  });
+
+  it.each(COMMENT_JOBS)("%s may read code and write PR comments, nothing else", (name) => {
+    expect(job(name)).toMatch(
+      /\n {4}permissions:\n {6}contents: read\n {6}pull-requests: write\n(?! {6})/,
+    );
+  });
+
+  it.each(COMMENT_JOBS)("%s never sees the Vercel token and keeps no git credentials", (name) => {
+    expect(job(name)).not.toMatch(/VERCEL/);
+    const checkouts = steps(job(name)).filter((s) => s.startsWith("uses: actions/checkout@"));
+    expect(checkouts).toHaveLength(1);
+    expect(checkouts[0]).toMatch(/persist-credentials: false/);
+  });
+
+  it("only the AI review and the preview comment jobs can write to PRs", () => {
+    const writers = jobNames().filter((name) => /pull-requests: write/.test(job(name)));
+    expect(writers.sort()).toEqual(["ai-review", ...COMMENT_JOBS].sort());
+  });
+
+  it("marks the comment as building as soon as the run starts", () => {
+    const text = job("preview-building");
+    expect(text).not.toMatch(/\n {4}needs:/);
+    expect(
+      steps(text).some((s) => /bash \.github\/scripts\/preview-comment\.sh post building/.test(s)),
+    ).toBe(true);
+  });
+
+  it("writes the result after the preview deploy, unless the run was cancelled", () => {
+    const text = job("preview-comment");
+    expect(text).toMatch(/\n {4}needs: \[?deploy-preview\]?\n/);
+    expect(text).toMatch(/!cancelled\(\)/);
+    const post = steps(text).find((s) =>
+      /bash \.github\/scripts\/preview-comment\.sh post /.test(s),
+    );
+    expect(post).toMatch(/needs\.deploy-preview\.result/);
+    expect(post).toMatch(/PREVIEW_URL: \$\{\{ needs\.deploy-preview\.outputs\.url \}\}/);
+  });
+
+  it("deploy-preview hands its URL to the comment job and still cannot write to PRs", () => {
+    const text = job("deploy-preview");
+    expect(text).toMatch(/\n {4}outputs:\n {6}url: \$\{\{ steps\.deploy\.outputs\.url \}\}\n/);
+    expect(text).not.toMatch(/pull-requests: write/);
+  });
+
+  it("the comment script starts every comment with the marker", () => {
+    expect(readIfExists(".github/scripts/preview-comment.sh")).toContain(
+      'MARKER="<!-- tipfair-preview -->"',
+    );
+  });
+
+  it("keeps the workflow default read-only", () => {
+    expect(header(CI)).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(header(CI)).not.toMatch(/: write/);
+  });
+});

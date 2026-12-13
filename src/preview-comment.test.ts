@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 /**
  * The PR preview comment (#82): `.github/scripts/preview-comment.sh render <state>` prints the
@@ -158,4 +160,137 @@ describe("render refuses bad inputs (#82 AC4)", () => {
       expect(run.stdout).toBe("");
     },
   );
+});
+
+/**
+ * A fake `gh` on the PATH: answers the head-SHA and comment-list calls from env, and logs every
+ * call's arguments (NUL-separated, one call per record) so the test can see what was written.
+ */
+const FAKE_GH = `#!/usr/bin/env bash
+printf '%s\\0' "$@" >> "$FAKE_LOG"
+printf '\\n' >> "$FAKE_LOG"
+case "$*" in
+  *"/pulls/"*) printf '%s\\n' "$FAKE_HEAD_SHA" ;;
+  *"--paginate"*) printf '%s' "$FAKE_COMMENTS" ;;
+  *) echo '{}' ;;
+esac
+`;
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+interface Comment {
+  id: number;
+  login: string;
+  body: string;
+}
+
+function post(
+  state: string,
+  {
+    comments = [],
+    head = SHA,
+    env = {},
+  }: { comments?: Comment[]; head?: string; env?: Record<string, string> } = {},
+): { status: number | null; calls: string[][]; stderr: string } {
+  const dir = mkdtempSync(join(tmpdir(), "preview-comment-"));
+  dirs.push(dir);
+  writeFileSync(join(dir, "gh"), FAKE_GH);
+  chmodSync(join(dir, "gh"), 0o755);
+  const log = join(dir, "calls.log");
+  writeFileSync(log, "");
+  const run = spawnSync("bash", [SCRIPT, "post", state], {
+    encoding: "utf8",
+    env: {
+      PATH: `${dir}:${process.env.PATH ?? ""}`,
+      FAKE_LOG: log,
+      FAKE_HEAD_SHA: head,
+      FAKE_COMMENTS: JSON.stringify(
+        comments.map(({ id, login, body }) => ({ id, user: { login }, body })),
+      ),
+      GH_TOKEN: "fake",
+      REPO: "chenx16/tipfair",
+      PR_NUMBER: "82",
+      PREVIEW_URL: URL,
+      HEAD_SHA: SHA,
+      RUN_URL,
+      NOW,
+      ...env,
+    },
+  });
+  const calls = readFileSync(log, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((record) => record.split("\0").filter((arg) => arg !== ""));
+  return { status: run.status, calls, stderr: run.stderr };
+}
+
+/** The write calls (PATCH or POST) and the body each sent. */
+function writes(calls: string[][]): { method: string; path: string; body: string }[] {
+  return calls
+    .filter((args) => args.includes("PATCH") || args.includes("POST"))
+    .map((args) => ({
+      method: args.includes("PATCH") ? "PATCH" : "POST",
+      path: args.find((a) => a.startsWith("repos/")) ?? "",
+      body: (args.find((a) => a.startsWith("body=")) ?? "").slice("body=".length),
+    }));
+}
+
+const BOT = "github-actions[bot]";
+
+describe("post (#82 AC5: one comment, updated in place)", () => {
+  it("updates the bot's existing preview comment", () => {
+    const old = render("failure").stdout;
+    const run = post("success", { comments: [{ id: 7, login: BOT, body: old }] });
+    expect(run.status).toBe(0);
+    const [write, ...rest] = writes(run.calls);
+    expect(rest).toEqual([]);
+    expect(write).toMatchObject({
+      method: "PATCH",
+      path: "repos/chenx16/tipfair/issues/comments/7",
+    });
+    expect(write.body).toContain(`Preview: ${URL}`);
+  });
+
+  it("creates the comment when there is none", () => {
+    const run = post("success", { comments: [{ id: 3, login: BOT, body: "Another bot comment" }] });
+    expect(writes(run.calls)).toEqual([
+      expect.objectContaining({ method: "POST", path: "repos/chenx16/tipfair/issues/82/comments" }),
+    ]);
+  });
+
+  it("never edits someone else's comment that copies the marker", () => {
+    const fake = render("success").stdout;
+    const run = post("success", { comments: [{ id: 9, login: "mallory", body: fake }] });
+    expect(writes(run.calls).map((w) => w.method)).toEqual(["POST"]);
+  });
+
+  it("writes nothing when the PR has moved on to a newer commit", () => {
+    const run = post("success", { head: OLD_SHA });
+    expect(run.status).toBe(0);
+    expect(writes(run.calls)).toEqual([]);
+  });
+
+  it("posts a failure, not a URL, when the deploy output is not a Vercel URL", () => {
+    const run = post("success", { env: { PREVIEW_URL: "https://evil.example" } });
+    const [write] = writes(run.calls);
+    expect(write.body).toMatch(/Preview deploy failed/);
+    expect(write.body).not.toContain("evil.example");
+  });
+
+  it("building keeps the previous preview from the existing comment, marked outdated", () => {
+    const old = render("success", { PREVIEW_URL: OLD_URL, HEAD_SHA: OLD_SHA }).stdout;
+    const run = post("building", { comments: [{ id: 7, login: BOT, body: old }] });
+    const [write] = writes(run.calls);
+    expect(write.method).toBe("PATCH");
+    expect(write.body).toContain("outdated (built from `fedcba9`)");
+    expect(write.body).toContain(OLD_URL);
+  });
+
+  it("refuses a repo or PR number that is not one", () => {
+    expect(post("success", { env: { PR_NUMBER: "82; rm -rf /" } }).status).not.toBe(0);
+    expect(post("success", { env: { REPO: "../../evil" } }).status).not.toBe(0);
+  });
 });

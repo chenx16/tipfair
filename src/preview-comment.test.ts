@@ -334,3 +334,34 @@ describe("building never hides a finished preview of the same commit (#82 securi
     expect(writes(run.calls)).toHaveLength(1);
   });
 });
+
+describe("post cleans up duplicate preview comments (#82 security review Low 2)", () => {
+  /** The comment ids the script deleted. */
+  const deleted = (calls: string[][]): string[] =>
+    calls
+      .filter((args) => args.includes("DELETE"))
+      .map((args) => (args.find((a) => a.startsWith("repos/")) ?? "").split("/").pop() ?? "");
+
+  it("updates the oldest bot comment and deletes the bot's other preview comments", () => {
+    const body = render("failure").stdout;
+    const run = post("success", {
+      comments: [
+        { id: 7, login: BOT, body },
+        { id: 8, login: "mallory", body },
+        { id: 9, login: BOT, body },
+        { id: 10, login: BOT, body: "Some other bot comment" },
+      ],
+    });
+    expect(writes(run.calls)).toEqual([
+      expect.objectContaining({ method: "PATCH", path: "repos/chenx16/tipfair/issues/comments/7" }),
+    ]);
+    expect(deleted(run.calls)).toEqual(["9"]);
+  });
+
+  it("deletes nothing when there is a single preview comment", () => {
+    const run = post("success", {
+      comments: [{ id: 7, login: BOT, body: render("failure").stdout }],
+    });
+    expect(deleted(run.calls)).toEqual([]);
+  });
+});

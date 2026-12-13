@@ -151,7 +151,7 @@ export function parseSharePage(params: RawSearchParams): SharePageResult {
 }
 
 const PAGE_MESSAGE = "Pick a page from the list";
-const MAX_PAGE = 10_000;
+export const MAX_PAGE = 10_000;
 const pageSchema = z
   .string()
   .regex(/^\d+$/, PAGE_MESSAGE)

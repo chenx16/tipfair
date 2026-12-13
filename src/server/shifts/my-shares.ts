@@ -1,7 +1,7 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
-import { SHARES_PAGE_SIZE, type ShareFilter } from "@/lib/validation/share-filter-schema";
+import { MAX_PAGE, SHARES_PAGE_SIZE, type ShareFilter } from "@/lib/validation/share-filter-schema";
 import type { Prisma } from "../generated/prisma/client";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
@@ -64,7 +64,7 @@ export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): 
     },
     // The id tiebreak keeps the order total, so pages never overlap or skip a share (#74).
     orderBy: [{ shift: { date: "desc" } }, { createdAt: "desc" }, { id: "desc" }],
-    skip: (page - 1) * SHARES_PAGE_SIZE,
+    skip: (validPage(page) - 1) * SHARES_PAGE_SIZE,
     take: SHARES_PAGE_SIZE,
   });
   return shares.map(({ membershipId, amountCents, leftoverCents, shift }) => {
@@ -102,6 +102,11 @@ export async function listMyApprovedShares(filter: ShareFilter = {}, page = 1): 
       inSetAside: mine?.inSetAside ?? false,
     };
   });
+}
+
+/** `page` if it is a whole number from 1 to MAX_PAGE, else 1 (callers should parse it first). */
+function validPage(page: number): number {
+  return Number.isInteger(page) && page >= 1 && page <= MAX_PAGE ? page : 1;
 }
 
 /** How many of the user's own approved shares match `filter` (#74), for the pager. */

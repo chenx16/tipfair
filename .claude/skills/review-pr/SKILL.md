@@ -11,7 +11,7 @@ argument-hint: "<PR number, e.g. 10>"
 Input: **$ARGUMENTS**
 
 Review one pull request and draft **one PR comment** in the team's C.L.E.A.R. format
-(`docs/sprints/sprint-1-planning.md`: "Writer / Reviewer PRs" and the Definition of Done). The comment is
+(`docs/sprints/sprint-1/planning.md`: "Writer / Reviewer PRs" and the Definition of Done). The comment is
 posted under the user's GitHub account, so it is posted **only after the user approves the final text** in
 this session. Reviews never block merging (team rule), so this skill never approves, requests changes or
 merges.

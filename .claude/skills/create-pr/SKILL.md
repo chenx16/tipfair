@@ -10,7 +10,7 @@ argument-hint: "[issue number, e.g. 22]  (defaults to the number in the branch n
 
 Input: **$ARGUMENTS**
 
-Open one PR for the current branch, following the team rules in `docs/sprints/sprint-1-planning.md`
+Open one PR for the current branch, following the team rules in `docs/sprints/sprint-1/planning.md`
 (AI disclosure, C.L.E.A.R. review, Definition of Done). Follow the steps in order.
 
 ## Step 1 — Check the branch

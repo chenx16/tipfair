@@ -41,11 +41,12 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Security scanning in CI: CodeQL (`codeql.yml`, reusable, `security-extended`) as stage 5c with a gate that fails on security-severity ≥ 7.0 (`.github/scripts/codeql-gate.sh`), dependency review on PRs (5d, high), weekly CodeQL + `npm audit`, `.github/dependabot.yml` (npm + GitHub Actions, monthly, at most 2 open, grouped, 7-day cooldown, `next-auth` ignored); guard tests keep the CodeQL config from ignoring `src/` or excluding a query without a reason, and `.github/CODEOWNERS` covers `.github/` (security review Lows 1–2); deploys wait for CodeQL and dependency review (the dependency graph was turned on during #82); the action pin test covers every workflow file | [#81](https://github.com/chenx16/tipfair/issues/81) | see #81 |
 | Preview URL on every PR: one PR comment (hidden marker `<!-- tipfair-preview -->`) with the preview URL, commit and time, updated in place on each push ("building…" with the old URL marked outdated; failed or skipped with no URL), by `.github/scripts/preview-comment.sh` in the new `preview-building` and `preview-comment` jobs (only they and `ai-review` have `pull-requests: write`, no Vercel token); same-repo PRs only; races closed (result waits for building, per-PR concurrency group, head re-checked before writing, no "building" over the same commit, duplicates deleted); README "Previews" note; the Vercel Preview `DATABASE_URL` was checked on Dec 13, 2026 and uses a separate Neon branch, not production (closes that follow-up) | [#82](https://github.com/chenx16/tipfair/issues/82) | see #82 |
 
-## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
+## Next — Sprint 2 (Qiong builds, Xinlai reviews), Wed Dec 2 → Sun Dec 13 (deadline Tue Dec 15)
 
-Sprint 1 is done: see the retro in [`sprints/sprint-1-retro.md`](sprints/sprint-1-retro.md).
-**Start with [`sprints/sprint-2-planning.md`](sprints/sprint-2-planning.md)** (backlog, getting started,
-worktrees, Definition of Done); post standups in [`sprints/standups/sprint-2.md`](sprints/standups/sprint-2.md).
+Sprint 1 is done: see the retro in [`sprints/sprint-1/retrospective.md`](sprints/sprint-1/retrospective.md).
+**Start with [`sprints/sprint-2/planning.md`](sprints/sprint-2/planning.md)** (meeting notes, backlog, getting started,
+worktrees, Definition of Done); standups go in the Teams chat, with copies in [`sprints/sprint-2/standups.md`](sprints/sprint-2/standups.md).
+The Sprint 2 retrospective draft is in [`sprints/sprint-2/retrospective.md`](sprints/sprint-2/retrospective.md).
 
 - S2-1 to S2-7: [#26](https://github.com/chenx16/tipfair/issues/26), [#27](https://github.com/chenx16/tipfair/issues/27), [#28](https://github.com/chenx16/tipfair/issues/28), [#29](https://github.com/chenx16/tipfair/issues/29), [#30](https://github.com/chenx16/tipfair/issues/30),
   [#31](https://github.com/chenx16/tipfair/issues/31), [#32](https://github.com/chenx16/tipfair/issues/32)

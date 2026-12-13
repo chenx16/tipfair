@@ -218,7 +218,7 @@ It went from v1 to v2 (read-only Bash hook, PR text treated as data):
 ### Parallel development
 
 Sprint 2 features were built in parallel, each in its own git worktree under `.claude/worktrees/`
-and its own Claude Code session (plan: [sprint 2 planning](docs/sprints/sprint-2-planning.md)).
+and its own Claude Code session (plan: [sprint 2 planning](docs/sprints/sprint-2/planning.md)).
 For example, `feat/27-block-supervisor-pay`, `feat/28-leftover-cent-breakdown`,
 `feat/29-staff-share-breakdown`, `feat/30-tip-history`, `feat/31-correct-shift-audit` and
 `feat/32-rule-builder` were open at the same time and merged on Dec 12 as PRs
@@ -308,10 +308,10 @@ Secrets live only in `.env` (git-ignored), Vercel and GitHub secrets; never in t
 ## Sprints and collaboration
 
 - [Issue backlog](docs/sprints/issues.md) and [GitHub issues](https://github.com/chenx16/tipfair/issues)
-- [Sprint 1 planning](docs/sprints/sprint-1-planning.md),
-  [standups](docs/sprints/standups/sprint-1.md) and [retrospective](docs/sprints/sprint-1-retro.md)
-- [Sprint 2 planning](docs/sprints/sprint-2-planning.md) and
-  [standups](docs/sprints/standups/sprint-2.md)
+- [Sprint 1 planning and meeting notes](docs/sprints/sprint-1/planning.md),
+  [standups](docs/sprints/sprint-1/standups.md) and [retrospective](docs/sprints/sprint-1/retrospective.md)
+- [Sprint 2 planning and meeting notes](docs/sprints/sprint-2/planning.md),
+  [standups](docs/sprints/sprint-2/standups.md) and [retrospective](docs/sprints/sprint-2/retrospective.md)
 
 Workflow: one branch (or worktree) per issue, e.g. `feat/18-auth-roles`; never commit to `main`.
 Build with `/add-feature`, open PRs with `/create-pr`, review with `/review-pr`. PRs that change

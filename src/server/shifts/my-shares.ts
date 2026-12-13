@@ -1,6 +1,7 @@
 import { applyPoolingRule, type PoolingRuleType } from "@/lib/split/pooling-rule";
 import { setAsideApplies } from "@/lib/split/set-aside";
 import { shareWeights } from "@/lib/split/share-weight";
+import type { ShareFilter } from "@/lib/validation/share-filter-schema";
 import { requireUser } from "../auth/current-user";
 import { getPrisma } from "../prisma";
 
@@ -37,7 +38,8 @@ const LIMIT = 50;
  * (#29). Draft shifts never show, and the user id comes from the session, never from the
  * client. Coworkers' entries are read only to sum the total weight; only the sum is returned.
  */
-export async function listMyApprovedShares(): Promise<MyShare[]> {
+export async function listMyApprovedShares(filter: ShareFilter = {}): Promise<MyShare[]> {
+  void filter;
   const user = await requireUser();
   const shares = await getPrisma().shiftShare.findMany({
     where: { membership: { userId: user.id }, shift: { status: "APPROVED" } },

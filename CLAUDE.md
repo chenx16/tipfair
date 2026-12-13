@@ -70,7 +70,8 @@ Tooling:
   finding is accepted only by excluding its query in the config, with a reason). The dependency review
   (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
   (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
-  ignores `next-auth`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
+  ignores `next-auth`, with a 7-day cooldown on new releases. The same test file fails if the CodeQL config ignores
+  `src/` or excludes a query without a `# reason:`; `.github/CODEOWNERS` asks both partners to review `.github/`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
   action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;
   `VERCEL_TOKEN` is set only on the steps that call Vercel (never on `vercel build`); the Claude review
   keeps no git credentials and reads the PRD from the base branch (`.base/docs/`).

@@ -40,6 +40,15 @@ const DATE_MESSAGE = "Enter a date like 2026-12-01";
 const AMOUNT_MESSAGE = "Enter an amount like 12.50";
 const VENUE_MESSAGE = "Pick a venue from the list";
 
+/** The message for a param given more than once. */
+const MULTIPLE_MESSAGE: Record<ShareFilterField, string> = {
+  from: DATE_MESSAGE,
+  to: DATE_MESSAGE,
+  venue: VENUE_MESSAGE,
+  min: AMOUNT_MESSAGE,
+  max: AMOUNT_MESSAGE,
+};
+
 /** A real calendar date, YYYY-MM-DD, years 2000–2100. */
 function isCalendarDate(text: string): boolean {
   const match = ISO_DATE.exec(text);
@@ -91,12 +100,7 @@ export function parseShareFilter(params: RawSearchParams): ShareFilterResult {
   for (const field of FIELDS) {
     const raw = params[field];
     if (Array.isArray(raw)) {
-      errors[field] =
-        field === "venue"
-          ? VENUE_MESSAGE
-          : field === "min" || field === "max"
-            ? AMOUNT_MESSAGE
-            : DATE_MESSAGE;
+      errors[field] = MULTIPLE_MESSAGE[field];
       continue;
     }
     const text = (raw ?? "").trim();

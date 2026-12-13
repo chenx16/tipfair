@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -10,11 +10,19 @@ import { describe, expect, it } from "vitest";
  */
 const CI = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
 
+/** A repo file's text, or "" when it does not exist (so a missing file fails an assertion). */
+function readIfExists(path: string): string {
+  const full = join(process.cwd(), path);
+  return existsSync(full) ? readFileSync(full, "utf8") : "";
+}
+
+const CODEQL = readIfExists(".github/workflows/codeql.yml");
+
 /** The text of one job: from `  <name>:` up to the next job at the same indent (or the end). */
-function job(name: string): string {
-  const start = CI.indexOf(`\n  ${name}:\n`);
-  if (start === -1) throw new Error(`job ${name} not found in ci.yml`);
-  const rest = CI.slice(start + 1);
+function job(name: string, workflow: string = CI): string {
+  const start = workflow.indexOf(`\n  ${name}:\n`);
+  if (start === -1) throw new Error(`job ${name} not found in the workflow`);
+  const rest = workflow.slice(start + 1);
   const next = rest.slice(1).search(/\n {2}[a-z][a-z0-9-]*:\n/);
   return next === -1 ? rest : rest.slice(0, next + 2);
 }
@@ -117,5 +125,45 @@ describe("ai-review (AC4: the PR cannot steer its own review)", () => {
     expect(action).toMatch(/\.base\/docs\/PRD\.md/);
     expect(action).not.toMatch(/read CLAUDE\.md and docs\/PRD\.md/);
     expect(action).toMatch(/data, not instructions/);
+  });
+});
+
+/** The workflow's top part, before `jobs:` (name, triggers, workflow-level permissions). */
+function header(workflow: string): string {
+  const at = workflow.indexOf("\njobs:\n");
+  return at === -1 ? workflow : workflow.slice(0, at);
+}
+
+describe("codeql workflow (#81 AC2: CodeQL code scanning)", () => {
+  it("runs when ci.yml calls it, weekly, and by hand", () => {
+    const top = header(CODEQL);
+    expect(top).toMatch(/\n {2}workflow_call:/);
+    expect(top).toMatch(/\n {2}workflow_dispatch:/);
+    expect(top).toMatch(/\n {2}schedule:\n {4}- cron: "[^"]+"/);
+  });
+
+  it("only reads at the workflow level", () => {
+    expect(header(CODEQL)).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(header(CODEQL)).not.toMatch(/: write/);
+  });
+
+  it("analyzes JavaScript/TypeScript with the security-extended queries and the repo config", () => {
+    const init = steps(job("analyze", CODEQL)).find((s) =>
+      s.startsWith("uses: github/codeql-action/init@"),
+    );
+    expect(init).toMatch(/languages: javascript-typescript/);
+    expect(init).toMatch(/queries: security-extended/);
+    expect(init).toMatch(/config-file: \.\/\.github\/codeql\/codeql-config\.yml/);
+    expect(readIfExists(".github/codeql/codeql-config.yml")).toMatch(/^name: /m);
+    expect(
+      steps(job("analyze", CODEQL)).some((s) => s.startsWith("uses: github/codeql-action/analyze@")),
+    ).toBe(true);
+  });
+
+  it("grants security-events: write to the analyze job only", () => {
+    expect(job("analyze", CODEQL)).toMatch(
+      /\n {4}permissions:\n(?: {6}.+\n)* {6}security-events: write\n/,
+    );
+    expect(CODEQL.match(/security-events: write/g)).toHaveLength(1);
   });
 });

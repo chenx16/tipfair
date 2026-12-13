@@ -502,12 +502,7 @@ describe("approveShift with the venue's set-aside (#32)", () => {
 describe("approveShift is idempotent (#46)", () => {
   it("saves the shift once: a replay of the same previewed shift returns the first shift", async () => {
     const first = await approve();
-    TX.shift.findUnique.mockResolvedValue({
-      id: "shift-1",
-      venueId: "venue-a",
-      date: SUBMITTED_DATE,
-      totalCents: 10000,
-    });
+    TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
     const replay = await approve();
 
     expect(first).toEqual({ status: "approved", shiftId: "shift-1" });
@@ -526,12 +521,7 @@ describe("approveShift is idempotent (#46)", () => {
   });
 
   it("answers a replay as already approved even if the rule or split changed since", async () => {
-    TX.shift.findUnique.mockResolvedValue({
-      id: "shift-1",
-      venueId: "venue-a",
-      date: SUBMITTED_DATE,
-      totalCents: 10000,
-    });
+    TX.shift.findUnique.mockResolvedValue({ ...SAVED_SHIFT });
     mocks.loadPoolingRuleType.mockResolvedValue("HOURS");
 
     const state = await approve();

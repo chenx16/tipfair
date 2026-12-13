@@ -92,7 +92,7 @@ recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as 
 one transaction under the venue row lock (`lockVenueRow`; role changes take the same lock), reads the roster
 and rule inside it, and refuses if the rule or the split (`previewFingerprint` in `shift-split.ts`) differs
 from what the manager previewed. Approve is idempotent (#46): preview returns a random `approvalKey`, approve
-saves it in the unique `Shift.approvalKey` and answers a replay (same key, venue, date and total) with
+saves it in the unique `Shift.approvalKey` and answers a replay (same key, venue, date, total, staff and hours) with
 "already approved" and the first shift; a key reused with anything else is refused. The key is an idempotency
 token only; `requireRole` still decides who may approve. Staff see only
 their own shares on approved shifts (`src/server/shifts/my-shares.ts`). The client sends only ids, a

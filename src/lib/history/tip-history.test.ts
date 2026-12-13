@@ -180,3 +180,21 @@ describe("periodTotals by venue (#70 AC2)", () => {
     expect(totals).toHaveLength(2);
   });
 });
+
+describe("periodTotals leaves out $0.00 rows (#70 AC1)", () => {
+  it("leaves out a venue's period whose shares total 0 cents (e.g. a zero-hour entry)", () => {
+    const totals = periodTotals(
+      [
+        cafe("2026-12-07", 0), // zero-hour entry this week at the café
+        bar("2026-12-08", 250),
+        cafe("2026-11-30", 0), // only a 0-cent share last week
+      ],
+      "week",
+      TODAY,
+    );
+
+    expect(totals).toEqual([
+      { start: "2026-12-07", label: "Week of Dec 7, 2026", ...BAR, totalCents: 250 },
+    ]);
+  });
+});

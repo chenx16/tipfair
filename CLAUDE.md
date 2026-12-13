@@ -69,8 +69,8 @@ Tooling:
   fails the job on any result with security-severity ≥ 7.0 (tested in `src/codeql-gate.test.ts`; a
   finding is accepted only by excluding its query in the config, with a reason). The dependency review
   (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
-  (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
-  ignores `next-auth`, with a 7-day cooldown on new releases. **Preview comment (#82):** the
+  (guarded by `src/dependabot-config.test.ts`) opens monthly grouped PRs (at most 2 open) for npm and
+  GitHub Actions and ignores `next-auth`, with a 7-day cooldown on new releases. **Preview comment (#82):** the
   `preview-building` (at run start) and `preview-comment` (after `deploy-preview`) jobs keep one PR comment,
   found by `<!-- tipfair-preview -->` and written by `.github/scripts/preview-comment.sh` (`gh api`; tested in
   `src/preview-comment.test.ts` with a fake `gh`): URL + commit + time, "building…" with the old URL marked

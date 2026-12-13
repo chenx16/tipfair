@@ -202,3 +202,25 @@ describe("dependency-review (#81 AC5: PRs cannot add vulnerable dependencies)", 
     expect(action).toMatch(/fail-on-severity: high/);
   });
 });
+
+describe("deploys wait for security scans (#81 AC6)", () => {
+  /** The job names in a job's `needs: [...]`. */
+  const needs = (name: string): string[] =>
+    (job(name).match(/\n {4}needs: \[([^\]]*)\]/)?.[1] ?? "").split(",").map((n) => n.trim());
+
+  it("calls the CodeQL workflow with security-events: write", () => {
+    const codeql = job("codeql");
+    expect(codeql).toMatch(/\n {4}uses: \.\/\.github\/workflows\/codeql\.yml\n/);
+    expect(codeql).toMatch(/\n {4}permissions:\n(?: {6}.+\n)* {6}security-events: write\n/);
+  });
+
+  it("makes both deploys wait for CodeQL", () => {
+    expect(needs("deploy-preview")).toContain("codeql");
+    expect(needs("deploy-production")).toContain("codeql");
+  });
+
+  it("makes the preview deploy wait for dependency review, but not production (PR-only job)", () => {
+    expect(needs("deploy-preview")).toContain("dependency-review");
+    expect(needs("deploy-production")).not.toContain("dependency-review");
+  });
+});

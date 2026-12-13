@@ -50,7 +50,12 @@ const poolingRule = z.object({
   type: ruleType.nullable(),
   setAside: z.object({ staffRoleId: z.string(), percent: z.number() }).nullable().optional(),
 });
-const staffRole = z.object({ name: z.string(), points: z.number(), isSupervisor: z.boolean() });
+// Rows written before the supervisor flag existed (#27) have no isSupervisor key: not one.
+const staffRole = z.object({
+  name: z.string(),
+  points: z.number(),
+  isSupervisor: z.boolean().default(false),
+});
 const memberRole = z.object({
   role: z.enum(["OWNER", "MANAGER", "STAFF"]),
   staffRoleId: z.string().nullable(),

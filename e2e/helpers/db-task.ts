@@ -1,7 +1,8 @@
 /**
  * Database tasks for signed-in e2e tests, run with tsx (`tsx e2e/helpers/db-task.ts <task> ...`)
  * because Playwright loads specs as CommonJS and the generated Prisma 7 client is ESM-only.
- * Uses DATABASE_URL from the environment: a local or CI test database, never Neon.
+ * Uses DATABASE_URL from the environment: a local or CI test database, never Neon. It refuses
+ * any other host before connecting (S1-7 security review Low #5, #74 review Low 1).
  *
  *   create-user <email> <name>   creates a user who has never signed in
  *   create-session <email>       adds a 1-hour Auth.js database session; prints its token
@@ -13,7 +14,25 @@
 import { randomBytes } from "node:crypto";
 import { createPrismaClient } from "../../src/server/db";
 
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Throws unless DATABASE_URL points at a database on this machine (local or the CI service). */
+function assertLocalDatabase(url: string | undefined): void {
+  let host = "";
+  try {
+    host = new URL(url ?? "").hostname;
+  } catch {
+    // Not a URL: refused below, without echoing it (it may hold a password).
+  }
+  if (!LOCAL_HOSTS.has(host)) {
+    throw new Error(
+      `db-task only runs against a local test database (localhost); DATABASE_URL host is ${JSON.stringify(host)}`,
+    );
+  }
+}
+
 async function main(): Promise<void> {
+  assertLocalDatabase(process.env.DATABASE_URL);
   const [task, email, name, extra] = process.argv.slice(2);
   const db = createPrismaClient();
   try {

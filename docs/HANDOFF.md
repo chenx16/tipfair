@@ -82,8 +82,8 @@ Shared:
     refreshes only on reload (no `refresh()` after `createInvite`) (security review Low #3).
   - Remaining S1-7 security review Lows (PR #47 comment): validate the bound `token` / `membershipId` server-action
     args with Zod schemas instead of bare regexes (Low #2); write `AuditLog` rows for invite creation and
-    acceptance (Low #4); make `e2e/helpers/db-task.ts` refuse a non-localhost `DATABASE_URL` (Low #5). Low #1
-    (unverified Google emails) is fixed in #49.
+    acceptance (Low #4). Low #1 (unverified Google emails) is fixed in #49; Low #5 (`e2e/helpers/db-task.ts`
+    refuses a non-localhost `DATABASE_URL`) is fixed in #74.
   - `toFieldErrors` lives in `shift-preview-schema.ts`; move it to a shared validation module once S1-8 lands
     (not moved in S1-7 to avoid conflicts with the parallel S1-8 branch).
   - `prisma/seed.ts` still has its own copy of the default job roles; it could use

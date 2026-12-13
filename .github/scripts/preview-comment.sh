@@ -92,6 +92,17 @@ BOT="github-actions[bot]"
 REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
 PR_RE='^[1-9][0-9]*$'
 
+# True (and says so) when the PR's head is no longer HEAD_SHA: a newer run owns the comment.
+head_moved() {
+  local head
+  head="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)"
+  if [ "$head" != "$HEAD_SHA" ]; then
+    echo "PR #$PR_NUMBER is now at ${head:0:7}, not ${HEAD_SHA:0:7}: leaving the comment to the newer run."
+    return 0
+  fi
+  return 1
+}
+
 post() {
   local state="$1"
   [[ "${REPO:-}" =~ $REPO_RE ]] && [[ "$REPO" != *..* ]] || { echo "preview-comment: bad REPO" >&2; exit 65; }
@@ -102,12 +113,7 @@ post() {
   fi
   check_inputs "$state"
 
-  local head
-  head="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)"
-  if [ "$head" != "$HEAD_SHA" ]; then
-    echo "PR #$PR_NUMBER is now at ${head:0:7}, not ${HEAD_SHA:0:7}: leaving the comment to the newer run."
-    return 0
-  fi
+  head_moved && return 0
 
   local existing id previous body
   existing="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" |
@@ -117,6 +123,8 @@ post() {
   previous="$(jq -r '.body // ""' <<<"$existing")"
   body="$(render "$state" <<<"$previous")"
 
+  # Check again right before writing: a push may have landed while we read the comments.
+  head_moved && return 0
   if [ -n "$id" ]; then
     gh api -X PATCH "repos/$REPO/issues/comments/$id" -f "body=$body" >/dev/null
     echo "Updated the preview comment ($state)."

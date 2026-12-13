@@ -33,6 +33,11 @@ page from `/dashboard`)
 - Open PRs with `/create-pr`: it runs the `security-reviewer` agent and fills in the AI disclosure.
 - CI has 8 stages (lint, typecheck, unit + coverage, e2e, audit, secret scan, Claude review, deploy).
   Production deploys when a PR merges to `main`.
+- **Previews:** every PR from a branch in this repo gets a Vercel preview. One "Preview" comment on
+  the PR shows its URL, the commit it was built from and the time, and is updated on each push
+  ("building…" while CI runs, with the previous URL marked outdated). Fork and Dependabot PRs get
+  no preview (CI gives them no secrets); their checks do not fail because of it. Google sign-in
+  works on production and localhost only, not on previews.
 - The Claude PR review is skipped on any PR that changes `.github/workflows/ci.yml` (the action only
   runs when the workflow file matches `main`), so those PRs need a careful human review.
 

@@ -145,7 +145,7 @@ jobs:
 
   # Stage 5d: a PR may not add or upgrade to a dependency with a high/critical advisory (#81).
   # PRs only (it diffs the base and head); the production deploy cannot need it. Needs the repo's
-  # dependency graph (Settings → Code security); until it is on, this check fails with 403.
+  # dependency graph (Settings → Code security), which is on; without it this check fails with 403.
   dependency-review:
     name: Dependency review
     if: github.event_name == 'pull_request'
@@ -221,19 +221,21 @@ jobs:
           claude_args: |
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
 
-  # Stage 7: Vercel preview deploy for PRs from this repo, after stages 1-5 (with the secret scan
-  # and CodeQL) pass. Not after the dependency review yet: it fails (403) until the repo's
-  # dependency graph is on; then add it back to needs (#81, docs/HANDOFF.md).
+  # Stage 7: Vercel preview deploy for PRs from this repo, after stages 1-5 (with the secret scan,
+  # CodeQL and the dependency review) pass.
   deploy-preview:
     name: Vercel preview deploy
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.actor != 'dependabot[bot]'
-    needs: [lint, typecheck, unit, e2e, audit, secrets, codeql]
+    needs: [lint, typecheck, unit, e2e, audit, secrets, codeql, dependency-review]
     runs-on: ubuntu-latest
     environment:
       name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    # Read by the preview-comment job (#82), which posts it on the PR.
+    outputs:
       url: ${{ steps.deploy.outputs.url }}
     # The Vercel token is set only on the steps that talk to Vercel (#59). `vercel build` runs the
     # PR's own install and build scripts, so it must never see the token.
@@ -270,6 +272,78 @@ jobs:
           url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # Stage 7b: the PR's preview comment (#82). One comment per PR, found by a hidden marker and
+  # updated in place by .github/scripts/preview-comment.sh (tested in src/preview-comment.test.ts).
+  # These two jobs are the only ones besides ai-review that may write to PRs; they never see the
+  # Vercel token. Same-repo PRs only, like the preview itself.
+  preview-building:
+    name: Preview comment (building)
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    # One comment writer per PR at a time, so two runs cannot both create the comment (#82).
+    concurrency:
+      group: preview-comment-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - name: Mark the preview comment as building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash .github/scripts/preview-comment.sh post building
+
+  preview-comment:
+    name: Preview comment (result)
+    if: >-
+      !cancelled() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    needs: [deploy-preview, preview-building]
+    runs-on: ubuntu-latest
+    # One comment writer per PR at a time, so two runs cannot both create the comment (#82).
+    concurrency:
+      group: preview-comment-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      # deploy-preview's result: success → the URL; failure → "failed"; skipped (an earlier
+      # stage failed, so nothing was deployed) → "no preview".
+      - name: Post the preview result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          PREVIEW_URL: ${{ needs.deploy-preview.outputs.url }}
+          DEPLOY_RESULT: ${{ needs.deploy-preview.result }}
+        run: |
+          case "$DEPLOY_RESULT" in
+            success) state=success ;;
+            skipped) state=skipped ;;
+            *) state=failure ;;
+          esac
+          bash .github/scripts/preview-comment.sh post "$state"
 
   # Stage 8: Vercel production deploy on push to main, after stages 1-5 (with the secret scan and
   # CodeQL) pass. The dependency review runs on PRs only, so it is not needed here.

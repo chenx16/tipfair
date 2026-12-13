@@ -3,8 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CreateVenueForm } from "@/components/CreateVenueForm";
 import { MySharesList } from "@/components/MySharesList";
+import { ShareFilters } from "@/components/ShareFilters";
 import { TipHistory } from "@/components/TipHistory";
 import { SignOutButton } from "@/components/SignOutButton";
+import { parseShareFilter, type RawSearchParams } from "@/lib/validation/share-filter-schema";
 import { requireUser } from "@/server/auth/current-user";
 import { listMyApprovedShares } from "@/server/shifts/my-shares";
 import { listMyTipHistory } from "@/server/shifts/tip-history";
@@ -14,22 +16,26 @@ export const metadata: Metadata = {
   title: "Dashboard · TipFair",
 };
 
-export default function DashboardPage() {
+export default function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
       <Suspense fallback={<p className="text-zinc-500">Loading your dashboard…</p>}>
-        <Dashboard />
+        <Dashboard searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-/** Reads the session, so it streams in behind the Suspense boundary (Cache Components). */
-async function Dashboard() {
+/**
+ * Reads the session and the URL's share filters (#72), so it streams in behind the Suspense
+ * boundary (Cache Components). Invalid filters show their errors and leave the list unfiltered.
+ */
+async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const user = await requireUser();
+  const { filter, errors, values } = parseShareFilter(await searchParams);
   const [venues, shares, history] = await Promise.all([
     listMyVenues(),
-    listMyApprovedShares(),
+    listMyApprovedShares(filter),
     listMyTipHistory(),
   ]);
 
@@ -110,7 +116,8 @@ async function Dashboard() {
         <h2 id="shares-heading" className="text-lg font-medium">
           Your shares
         </h2>
-        <MySharesList shares={shares} />
+        <ShareFilters values={values} errors={errors} venues={venues} />
+        <MySharesList shares={shares} filtered={Object.keys(filter).length > 0} />
       </section>
       <section aria-labelledby="history-heading" className="flex flex-col gap-2">
         <h2 id="history-heading" className="text-lg font-medium">

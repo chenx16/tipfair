@@ -12,7 +12,8 @@
 #
 # post writes nothing when the PR's head is no longer HEAD_SHA (a newer push owns the comment),
 # edits only a comment by github-actions[bot] that starts with MARKER (so nobody else's comment
-# is ever touched), and posts a failure instead of a URL that is not a Vercel preview.
+# is ever touched) and deletes the bot's duplicates of it, never writes "building" over the
+# finished preview of the same commit, and posts a failure instead of a URL that is not a Vercel preview.
 set -euo pipefail
 
 MARKER="<!-- tipfair-preview -->"
@@ -115,10 +116,13 @@ post() {
 
   head_moved && return 0
 
-  local existing id previous body
-  existing="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" |
+  local mine existing id previous body extra
+  # The bot's preview comments, oldest first. Normally one; two runs racing before the
+  # concurrency group existed could have made more.
+  mine="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" |
     jq -s --arg bot "$BOT" --arg marker "$MARKER" \
-      'add // [] | map(select(.user.login == $bot and (.body | startswith($marker + "\n")))) | first // {}')"
+      'add // [] | map(select(.user.login == $bot and (.body | startswith($marker + "\n"))))')"
+  existing="$(jq '.[0] // {}' <<<"$mine")"
   id="$(jq -r '.id // empty' <<<"$existing")"
   previous="$(jq -r '.body // ""' <<<"$existing")"
   # A late or re-run "building" must not hide the finished preview of this same commit.
@@ -134,6 +138,11 @@ post() {
   if [ -n "$id" ]; then
     gh api -X PATCH "repos/$REPO/issues/comments/$id" -f "body=$body" >/dev/null
     echo "Updated the preview comment ($state)."
+    # Keep one comment: delete the bot's other preview comments (never anyone else's).
+    for extra in $(jq -r '.[1:][].id' <<<"$mine"); do
+      gh api -X DELETE "repos/$REPO/issues/comments/$extra" >/dev/null
+      echo "Deleted duplicate preview comment $extra."
+    done
   else
     gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -f "body=$body" >/dev/null
     echo "Created the preview comment ($state)."

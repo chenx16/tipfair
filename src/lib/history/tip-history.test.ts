@@ -49,12 +49,28 @@ describe("periodTotals by week (#30 AC2, AC3)", () => {
     });
   });
 
-  it("always lists 12 weeks; empty weeks total 0", () => {
-    const totals = periodTotals([], "week", TODAY);
+  it("lists nothing when there are no shares (#70 AC1)", () => {
+    expect(periodTotals([], "week", TODAY)).toEqual([]);
+  });
 
-    expect(totals).toHaveLength(HISTORY_PERIODS);
-    expect(totals.map((t) => t.totalCents)).toEqual(Array(12).fill(0));
-    expect(totals[11].start).toBe("2026-09-21");
+  it("leaves out weeks with no shares (#70 AC1)", () => {
+    const totals = periodTotals(
+      [
+        { date: "2026-12-07", amountCents: 1000 }, // this week
+        { date: "2026-11-16", amountCents: 200 }, // three weeks back; the two weeks between are empty
+      ],
+      "week",
+      TODAY,
+    );
+
+    expect(totals.map((t) => t.start)).toEqual(["2026-12-07", "2026-11-16"]);
+  });
+
+  it("keeps the 12-week window: the oldest week shown starts Sep 21", () => {
+    const totals = periodTotals([{ date: "2026-09-21", amountCents: 1 }], "week", TODAY);
+
+    expect(totals.map((t) => t.start)).toEqual(["2026-09-21"]);
+    expect(HISTORY_PERIODS).toBe(12);
   });
 
   it("leaves out shares before the 12th week and after the current week", () => {
@@ -69,8 +85,7 @@ describe("periodTotals by week (#30 AC2, AC3)", () => {
       TODAY,
     );
 
-    expect(totals[0].totalCents).toBe(900);
-    expect(totals[11].totalCents).toBe(700);
+    expect(totals.map((t) => t.totalCents)).toEqual([900, 700]);
     expect(totals.reduce((acc, t) => acc + t.totalCents, 0)).toBe(1600);
   });
 });
@@ -91,15 +106,20 @@ describe("periodTotals by month (#30 AC2, AC3)", () => {
     expect(totals[1]).toEqual({ start: "2026-11-01", label: "November 2026", totalCents: 1200 });
   });
 
-  it("lists 12 months back across the year boundary; empty months total 0", () => {
-    const totals = periodTotals([], "month", "2027-01-15");
+  it("keeps the 12-month window across the year boundary and leaves out empty months (#70 AC1)", () => {
+    const totals = periodTotals(
+      [
+        { date: "2027-01-03", amountCents: 50 },
+        { date: "2026-02-01", amountCents: 70 }, // oldest month shown
+        { date: "2026-01-31", amountCents: 90 }, // a 13th month back: left out
+      ],
+      "month",
+      "2027-01-15",
+    );
 
-    expect(totals).toHaveLength(12);
-    expect(totals.map((t) => t.start).slice(0, 3)).toEqual([
-      "2027-01-01",
-      "2026-12-01",
-      "2026-11-01",
+    expect(totals).toEqual([
+      { start: "2027-01-01", label: "January 2027", totalCents: 50 },
+      { start: "2026-02-01", label: "February 2026", totalCents: 70 },
     ]);
-    expect(totals[11]).toEqual({ start: "2026-02-01", label: "February 2026", totalCents: 0 });
   });
 });

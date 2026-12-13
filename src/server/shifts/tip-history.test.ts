@@ -12,8 +12,11 @@ vi.mock("../prisma", () => ({
   getPrisma: () => ({ shiftShare: { findMany: mocks.findMany } }),
 }));
 
-function share(date: string, amountCents: number): object {
-  return { amountCents, shift: { date: new Date(`${date}T00:00:00.000Z`) } };
+const CAFE = { id: "v-cafe", name: "Demo Café" };
+const BAR = { id: "v-bar", name: "Corner Bar" };
+
+function share(date: string, amountCents: number, venue = CAFE): object {
+  return { amountCents, shift: { date: new Date(`${date}T00:00:00.000Z`), venue } };
 }
 
 beforeEach(() => {
@@ -47,34 +50,52 @@ describe("listMyTipHistory (#30 AC2)", () => {
           },
         },
       },
-      select: { amountCents: true, shift: { select: { date: true } } },
+      select: {
+        amountCents: true,
+        shift: { select: { date: true, venue: { select: { id: true, name: true } } } },
+      },
     });
   });
 
-  it("totals the shares by week and by month across venues, in integer cents", async () => {
+  it("totals the shares by week and by month, one row per venue, in integer cents (#70 AC2)", async () => {
     mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
     mocks.findMany.mockResolvedValue([
-      share("2026-12-07", 7500), // this week, venue A
-      share("2026-12-12", 2501), // this week, venue B
-      share("2026-11-30", 1000), // last week, last month
+      share("2026-12-07", 7500), // this week, café
+      share("2026-12-12", 2501, BAR), // this week, bar
+      share("2026-12-08", 1), // this week, café
+      share("2026-11-30", 1000), // last week, last month, café
     ]);
 
     const history = await listMyTipHistory();
 
-    expect(history.weekly).toHaveLength(2); // #70: only weeks with shares
-    expect(history.weekly[0]).toEqual({
-      start: "2026-12-07",
-      label: "Week of Dec 7, 2026",
-      totalCents: 10001,
-    });
-    expect(history.weekly[1].totalCents).toBe(1000);
-    expect(history.monthly).toHaveLength(2);
-    expect(history.monthly[0]).toEqual({
-      start: "2026-12-01",
-      label: "December 2026",
-      totalCents: 10001,
-    });
-    expect(history.monthly[1].totalCents).toBe(1000);
+    expect(history.weekly).toEqual([
+      {
+        start: "2026-12-07",
+        label: "Week of Dec 7, 2026",
+        venueId: "v-bar",
+        venueName: "Corner Bar",
+        totalCents: 2501,
+      },
+      {
+        start: "2026-12-07",
+        label: "Week of Dec 7, 2026",
+        venueId: "v-cafe",
+        venueName: "Demo Café",
+        totalCents: 7501,
+      },
+      {
+        start: "2026-11-30",
+        label: "Week of Nov 30, 2026",
+        venueId: "v-cafe",
+        venueName: "Demo Café",
+        totalCents: 1000,
+      },
+    ]);
+    expect(history.monthly.map((m) => [m.start, m.venueName, m.totalCents])).toEqual([
+      ["2026-12-01", "Corner Bar", 2501],
+      ["2026-12-01", "Demo Café", 7501],
+      ["2026-11-01", "Demo Café", 1000],
+    ]);
   });
 
   it("does not query when the user is signed out (requireUser redirects)", async () => {

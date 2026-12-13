@@ -30,6 +30,7 @@ function render(state: string, env: Record<string, string> = {}, stdin = ""): Ru
     encoding: "utf8",
     input: stdin,
     env: {
+      NODE_ENV: "test",
       PATH: process.env.PATH ?? "",
       PREVIEW_URL: URL,
       HEAD_SHA: SHA,
@@ -204,6 +205,7 @@ function post(
   const run = spawnSync("bash", [SCRIPT, "post", state], {
     encoding: "utf8",
     env: {
+      NODE_ENV: "test",
       PATH: `${dir}:${process.env.PATH ?? ""}`,
       FAKE_LOG: log,
       FAKE_HEAD_SHA: head,

@@ -177,3 +177,13 @@ describe("codeql workflow (#81 AC3: high findings fail the job)", () => {
     expect(gateStep).toBeGreaterThan(analyze);
   });
 });
+
+describe("codeql workflow (#81 AC4: weekly dependency scan)", () => {
+  it("runs npm audit --audit-level=high on scheduled and manual runs only", () => {
+    const audit = job("audit", CODEQL);
+    expect(audit).toMatch(
+      /\n {4}if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\n/,
+    );
+    expect(steps(audit).some((s) => /^run: npm audit --audit-level=high$/m.test(s))).toBe(true);
+  });
+});

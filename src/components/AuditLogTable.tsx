@@ -63,8 +63,9 @@ function Change({ entry }: { entry: AuditEntry }): React.JSX.Element {
         <p className="text-zinc-500">No field changed.</p>
       ) : (
         <ul className="flex flex-col gap-0.5">
-          {lines.map((line) => (
-            <li key={line} className="tabular-nums">
+          {lines.map((line, index) => (
+            // Lines can repeat (two members with the same name), so the position is the key.
+            <li key={index} className="tabular-nums">
               {line}
             </li>
           ))}

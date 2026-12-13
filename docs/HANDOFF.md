@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#75 readable audit log). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#74 Your shares paging). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -35,6 +35,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Tip history per venue: only periods with approved shares (still within the last 12), one row per venue per period with a Venue column (grouped by venue id), "No tips yet." when empty; `oldestPeriodStart` sets the query window; PRD Story 7 AC3 updated; no migration | [#70](https://github.com/chenx16/tipfair/issues/70) | see #70 |
 | "Your shares" filters: From/To date, Venue (the caller's venues), Min/Max $ in a GET form; values in the URL, parsed by `parseShareFilter` (Zod, integer cents) and applied on the server by `listMyApprovedShares(filter)` through the caller's own membership; "No shares match these filters." with Clear filters; e2e `share-filters.spec.ts`; no migration | [#72](https://github.com/chenx16/tipfair/issues/72) | see #72 |
 | Readable audit log: one "Change" column with `field: old → new` lines per action (shift corrections by staff name in dollars and hours, pooling rule labels, job roles, member roles), "Shift corrected · Shift on <date>" titles, names looked up in the venue only, stored JSON under "Raw data", raw fallback for unknown shapes; pure `summarizeAudit`; no migration | [#75](https://github.com/chenx16/tipfair/issues/75) | see #75 |
+| "Your shares" paging: `?page=N` (Zod, 1–10000), 50 per page with a total order (date, created, id), `countMyApprovedShares` + `SharesPager` ("Showing 51–100 of 173 shares.", Newer/Older links keeping the filters, past-the-end and invalid-page messages); e2e `shares-paging.spec.ts` with new `db-task.ts create-shares`; no migration | [#74](https://github.com/chenx16/tipfair/issues/74) | see #74 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 

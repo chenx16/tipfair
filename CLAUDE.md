@@ -62,7 +62,7 @@ Tooling:
   4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan,
   5c CodeQL, 5d dependency review on PRs), 6 Claude PR review
   (advisory), 7 Vercel preview deploy (PRs; 7b posts its URL on the PR), 8 Vercel production deploy (`main`). Both deploys wait for
-  stages 1–5c (5d fails until the repo's dependency graph is on, so the preview does not wait for it yet). **Security scanning (#81):** CodeQL lives in the reusable
+  stages 1–5c; the preview also waits for 5d (it needs the repo's dependency graph, which is on). **Security scanning (#81):** CodeQL lives in the reusable
   `.github/workflows/codeql.yml` (`javascript-typescript`, `security-extended`, config
   `.github/codeql/codeql-config.yml`), called by `ci.yml` and also run weekly (Mon) and by hand, with a
   weekly `npm audit` job; CodeQL never fails on findings by itself, so `.github/scripts/codeql-gate.sh`

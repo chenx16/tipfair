@@ -269,3 +269,11 @@ describe("CodeQL config cannot quietly weaken the gate (#81 security review Low 
     expect(excludes.filter((item) => !/# reason: \S/.test(item))).toEqual([]);
   });
 });
+
+describe("CODEOWNERS (#81 security review Low 1: CI changes get a named reviewer)", () => {
+  const OWNERS = readIfExists(".github/CODEOWNERS");
+
+  it("names owners for .github/, which holds the workflows, the CodeQL config and the gate", () => {
+    expect(OWNERS).toMatch(/^\/\.github\/ +@\S+/m);
+  });
+});

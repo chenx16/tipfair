@@ -52,3 +52,22 @@ export async function signInAs(
 export function createShares(email: string, count: number, year: number, baseCents: number): void {
   dbTask("create-shares", email, String(count), String(year), String(baseCents));
 }
+
+/**
+ * Adds `email` (created with `name` if new) to the venue with `role`, and for STAFF the job role
+ * named `jobRole` from that venue (#78). For test venues the spec created itself.
+ */
+export function addMember(
+  venueId: string,
+  email: string,
+  name: string,
+  role: "OWNER" | "MANAGER" | "STAFF",
+  jobRole?: string,
+): void {
+  dbTask("add-member", venueId, email, name, role, jobRole ?? "-");
+}
+
+/** A unique email for one test run, e.g. `e2e-roles-1765...-42@example.com`. */
+export function uniqueEmail(tag: string): string {
+  return `e2e-${tag}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+}

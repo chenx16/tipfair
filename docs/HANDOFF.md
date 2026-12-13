@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#46 idempotent shift approve). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#78 e2e workflow tests). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -37,6 +37,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Readable audit log: one "Change" column with `field: old → new` lines per action (shift corrections by staff name in dollars and hours, pooling rule labels, job roles, member roles), "Shift corrected · Shift on <date>" titles, names looked up in the venue only, stored JSON under "Raw data", raw fallback for unknown shapes; pure `summarizeAudit`; no migration | [#75](https://github.com/chenx16/tipfair/issues/75) | see #75 |
 | "Your shares" paging: `?page=N` (Zod, 1–10000), 50 per page with a total order (date, created, id), `countMyApprovedShares` + `SharesPager` ("Showing 51–100 of 173 shares.", Newer/Older links keeping the filters, past-the-end and invalid-page messages); e2e `shares-paging.spec.ts` with new `db-task.ts create-shares`; no migration | [#74](https://github.com/chenx16/tipfair/issues/74) | see #74 |
 | Idempotent shift approve: preview returns a random approval key (32 bytes, base64url, never stored by preview); approve saves it in the new unique `Shift.approvalKey` (migration `shift_approval_key`) and, under the venue lock after re-checking the role, answers a replay with "already approved" + the first shift (nothing saved) and refuses a key another venue used; S1-8 security review Low #1 | [#46](https://github.com/chenx16/tipfair/issues/46) | see #46 |
+| E2E tests for each main workflow: create a venue, member STAFF ↔ MANAGER, each pooling rule's split, supervisors kept out, leftover cent, set-aside, tip history, readable audit log, venue isolation, own shares only, wrong-email invite, sign out (`venue-setup`, `member-roles`, `pooling-splits`, `history-audit-isolation` specs + `auth.spec.ts`); helpers `createVenue`/`previewShift` and `db-task add-member`; workflow table and data rules in `docs/claude/testing.md` | [#78](https://github.com/chenx16/tipfair/issues/78) | see #78 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 

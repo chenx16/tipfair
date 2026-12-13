@@ -187,3 +187,18 @@ describe("codeql workflow (#81 AC4: weekly dependency scan)", () => {
     expect(steps(audit).some((s) => /^run: npm audit --audit-level=high$/m.test(s))).toBe(true);
   });
 });
+
+describe("dependency-review (#81 AC5: PRs cannot add vulnerable dependencies)", () => {
+  it("runs on pull requests only, with read-only access", () => {
+    const review = job("dependency-review");
+    expect(review).toMatch(/\n {4}if: github\.event_name == 'pull_request'\n/);
+    expect(review).toMatch(/\n {4}permissions:\n {6}contents: read\n(?! {6})/);
+  });
+
+  it("fails on high or critical advisories", () => {
+    const action = steps(job("dependency-review")).find((s) =>
+      s.startsWith("uses: actions/dependency-review-action@"),
+    );
+    expect(action).toMatch(/fail-on-severity: high/);
+  });
+});

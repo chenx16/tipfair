@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { AuditEntry } from "@/server/audit/list-audit-log";
 import { AuditLogTable } from "./AuditLogTable";
@@ -63,6 +63,20 @@ describe("AuditLogTable (#31 AC3, #75 AC3)", () => {
     expect(raw).not.toHaveAttribute("open");
     fireEvent.click(screen.getByText("Raw data"));
     expect(raw).toHaveTextContent('Before: {"totalCents":10000}After: {"totalCents":9000}');
+  });
+
+  it("shows two identical lines (members with the same name) without a duplicate-key warning", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const line = "Alex Server: 6h, $10.00 → 6h, $11.00";
+    render(
+      <AuditLogTable
+        entries={[{ ...CORRECTION, summary: { ...CORRECTION.summary!, lines: [line, line] } }]}
+      />,
+    );
+
+    expect(screen.getAllByText(line)).toHaveLength(2);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("says so when a change left nothing to list", () => {

@@ -1,0 +1,54 @@
+name: CodeQL
+
+# CodeQL code scanning (#81). ci.yml calls this workflow as stage 5c on every PR and push to
+# main (deploys wait for it); it also runs weekly on main, so new queries and advisories are
+# picked up without a PR, and can be started by hand.
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (javascript-typescript)
+    runs-on: ubuntu-latest
+    # Write access to security events uploads the results to the Security tab; only this job has it.
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: /language:javascript-typescript
+          output: sarif-results
+      # CodeQL uploads findings but never fails on them; this step fails on high/critical ones.
+      - name: Fail on high or critical findings
+        run: bash .github/scripts/codeql-gate.sh sarif-results
+
+  # Weekly dependency scan: a CVE published after a merge is found without a PR. On PRs and
+  # pushes ci.yml already runs the same audit (stage 5), so the call from ci.yml skips this job.
+  audit:
+    name: npm audit (high), weekly
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm audit --audit-level=high

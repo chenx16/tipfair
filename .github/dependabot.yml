@@ -1,0 +1,46 @@
+# Dependabot version updates (#81). Security updates and alerts are repo settings
+# (Settings → Code security), not configured here.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # Skip releases younger than 7 days: compromised packages are usually pulled within days,
+    # before an advisory exists for npm audit or the dependency review to catch (#81).
+    cooldown:
+      default-days: 7
+    groups:
+      # One PR for all minor and patch updates; majors get their own PRs.
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Pinned to exactly 5.0.0-beta.32 (CLAUDE.md): betas can break between releases.
+      # Upgrade it by hand. The weekly npm audit still reports advisories for it.
+      - dependency-name: next-auth
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    # The workflows (found from "/") and the local composite action. Updates keep the
+    # commit-SHA pin and its "# vX.Y.Z" comment (#59, src/ci-workflow.test.ts).
+    directories:
+      - "/"
+      - "/.github/actions/setup"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    # Skip releases younger than 7 days: compromised packages are usually pulled within days,
+    # before an advisory exists for npm audit or the dependency review to catch (#81).
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
+      include: scope

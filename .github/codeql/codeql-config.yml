@@ -1,0 +1,9 @@
+name: TipFair CodeQL config
+
+# Scan our own code only. Generated Prisma client, build output and dependencies are not ours.
+paths-ignore:
+  - node_modules
+  - .next
+  - src/server/generated
+  - coverage
+  - playwright-report

@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#78 e2e workflow tests). Keep this file current when
+Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#81 CodeQL and dependency scanning). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -38,6 +38,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | "Your shares" paging: `?page=N` (Zod, 1–10000), 50 per page with a total order (date, created, id), `countMyApprovedShares` + `SharesPager` ("Showing 51–100 of 173 shares.", Newer/Older links keeping the filters, past-the-end and invalid-page messages); e2e `shares-paging.spec.ts` with new `db-task.ts create-shares`; no migration | [#74](https://github.com/chenx16/tipfair/issues/74) | see #74 |
 | Idempotent shift approve: preview returns a random approval key (32 bytes, base64url, never stored by preview); approve saves it in the new unique `Shift.approvalKey` (migration `shift_approval_key`) and, under the venue lock after re-checking the role, answers a replay with "already approved" + the first shift (nothing saved) and refuses a key another venue used; S1-8 security review Low #1 | [#46](https://github.com/chenx16/tipfair/issues/46) | see #46 |
 | E2E tests for each main workflow: create a venue, member STAFF ↔ MANAGER, each pooling rule's split, supervisors kept out, leftover cent, set-aside, tip history, readable audit log, venue isolation, own shares only, wrong-email invite, sign out (`venue-setup`, `member-roles`, `pooling-splits`, `history-audit-isolation` specs + `auth.spec.ts`); helpers `createVenue`/`previewShift` and `db-task add-member`; workflow table and data rules in `docs/claude/testing.md` | [#78](https://github.com/chenx16/tipfair/issues/78) | see #78 |
+| Security scanning in CI: CodeQL (`codeql.yml`, reusable, `security-extended`) as stage 5c with a gate that fails on security-severity ≥ 7.0 (`.github/scripts/codeql-gate.sh`), dependency review on PRs (5d, high), weekly CodeQL + `npm audit`, `.github/dependabot.yml` (npm + GitHub Actions, weekly, grouped, 7-day cooldown, `next-auth` ignored); guard tests keep the CodeQL config from ignoring `src/` or excluding a query without a reason, and `.github/CODEOWNERS` covers `.github/` (security review Lows 1–2); deploys wait for CodeQL (not for dependency review yet: the repo's dependency graph is off); the action pin test covers every workflow file | [#81](https://github.com/chenx16/tipfair/issues/81) | see #81 |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Sat Dec 12 → Tue Dec 15
 
@@ -69,6 +70,13 @@ Shared:
 - `/add-feature` and `/create-pr` are v2.2: they merge a PR only when the user explicitly asked for it in
   that session (see their CHANGELOGs).
 
+- #81 follow-ups (repo owner, needs admin): turn on the **dependency graph** (until then `Dependency review`
+  fails with 403 on every PR); then add `dependency-review` back to `deploy-preview`'s `needs` in `ci.yml` and
+  flip the matching test in `src/ci-workflow.test.ts` to `toContain`. Turn on Dependabot alerts and security updates; make sure CodeQL
+  "default setup" is off (it conflicts with `codeql.yml`); optionally make `CodeQL` and `Dependency review`
+  required checks, and require code-owner review on `main` (`.github/CODEOWNERS` only requests reviewers until then). Check that the first Dependabot PR's CodeQL upload works (Dependabot runs get a
+  restricted token). The `next-auth` ignore rule may also hold back its Dependabot security PRs; the
+  weekly `npm audit` still reports them.
 - #59 follow-ups: `persist-credentials: false` on the other jobs' checkouts; the production `vercel build`
   step still gets `VERCEL_TOKEN` (only reviewed `main` code runs there). Pinned action SHAs need bumping
   (Dependabot for `github-actions` could do it). The Claude review hardening (#59) shows only on the first

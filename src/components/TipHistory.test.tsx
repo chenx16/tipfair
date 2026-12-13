@@ -3,13 +3,17 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { PeriodTotal } from "@/lib/history/tip-history";
 import { TipHistory } from "./TipHistory";
 
+const CAFE = { venueId: "v-cafe", venueName: "Demo Café" };
+const BAR = { venueId: "v-bar", venueName: "Corner Bar" };
+
 const WEEKLY: PeriodTotal[] = [
-  { start: "2026-12-07", label: "Week of Dec 7, 2026", totalCents: 10001 },
-  { start: "2026-11-30", label: "Week of Nov 30, 2026", totalCents: 0 },
+  { start: "2026-12-07", label: "Week of Dec 7, 2026", ...BAR, totalCents: 2500 },
+  { start: "2026-12-07", label: "Week of Dec 7, 2026", ...CAFE, totalCents: 10001 },
+  { start: "2026-11-16", label: "Week of Nov 16, 2026", ...CAFE, totalCents: 300 },
 ];
 const MONTHLY: PeriodTotal[] = [
-  { start: "2026-12-01", label: "December 2026", totalCents: 123456 },
-  { start: "2026-11-01", label: "November 2026", totalCents: 0 },
+  { start: "2026-12-01", label: "December 2026", ...CAFE, totalCents: 123456 },
+  { start: "2026-10-01", label: "October 2026", ...CAFE, totalCents: 700 },
 ];
 
 function rowTexts(table: HTMLElement): (string | null)[] {
@@ -27,12 +31,7 @@ describe("TipHistory (#30 AC1)", () => {
       "aria-pressed",
       "false",
     );
-    const table = screen.getByRole("table", { name: "Tip history by week" });
-    expect(rowTexts(table)).toEqual([
-      "WeekTotal",
-      "Week of Dec 7, 2026$100.01",
-      "Week of Nov 30, 2026$0.00",
-    ]);
+    expect(screen.getByRole("table", { name: "Tip history by week" })).toBeInTheDocument();
   });
 
   it("switches to monthly totals and back", () => {
@@ -43,9 +42,9 @@ describe("TipHistory (#30 AC1)", () => {
     expect(screen.getByRole("button", { name: "Monthly" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("table", { name: "Tip history by week" })).not.toBeInTheDocument();
     expect(rowTexts(screen.getByRole("table", { name: "Tip history by month" }))).toEqual([
-      "MonthTotal",
-      "December 2026$1,234.56",
-      "November 2026$0.00",
+      "MonthVenueTotal",
+      "December 2026Demo Café$1,234.56",
+      "October 2026Demo Café$7.00",
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Weekly" }));
@@ -53,13 +52,15 @@ describe("TipHistory (#30 AC1)", () => {
   });
 });
 
-describe("TipHistory empty periods (#30 AC3)", () => {
-  it("shows $0.00 for a period with no shifts", () => {
+describe("TipHistory venues (#70 AC2)", () => {
+  it("shows the venue on each row, one row per venue per period", () => {
     render(<TipHistory weekly={WEEKLY} monthly={MONTHLY} />);
 
-    const table = screen.getByRole("table", { name: "Tip history by week" });
-    expect(within(table).getByRole("row", { name: /Week of Nov 30, 2026/ })).toHaveTextContent(
-      "$0.00",
-    );
+    expect(rowTexts(screen.getByRole("table", { name: "Tip history by week" }))).toEqual([
+      "WeekVenueTotal",
+      "Week of Dec 7, 2026Corner Bar$25.00",
+      "Week of Dec 7, 2026Demo Café$100.01",
+      "Week of Nov 16, 2026Demo Café$3.00",
+    ]);
   });
 });

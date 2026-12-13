@@ -319,3 +319,18 @@ describe("post re-checks the PR head right before writing (#82 security review L
     expect(writes(run.calls)).toHaveLength(1);
   });
 });
+
+describe("building never hides a finished preview of the same commit (#82 security review Low 1)", () => {
+  it("writes nothing when the comment already shows a preview built from HEAD_SHA", () => {
+    const done = render("success").stdout;
+    const run = post("building", { comments: [{ id: 7, login: BOT, body: done }] });
+    expect(run.status).toBe(0);
+    expect(writes(run.calls)).toEqual([]);
+  });
+
+  it("still marks a preview from an older commit as outdated", () => {
+    const old = render("success", { PREVIEW_URL: OLD_URL, HEAD_SHA: OLD_SHA }).stdout;
+    const run = post("building", { comments: [{ id: 7, login: BOT, body: old }] });
+    expect(writes(run.calls)).toHaveLength(1);
+  });
+});

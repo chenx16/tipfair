@@ -156,7 +156,9 @@ describe("codeql workflow (#81 AC2: CodeQL code scanning)", () => {
     expect(init).toMatch(/config-file: \.\/\.github\/codeql\/codeql-config\.yml/);
     expect(readIfExists(".github/codeql/codeql-config.yml")).toMatch(/^name: /m);
     expect(
-      steps(job("analyze", CODEQL)).some((s) => s.startsWith("uses: github/codeql-action/analyze@")),
+      steps(job("analyze", CODEQL)).some((s) =>
+        s.startsWith("uses: github/codeql-action/analyze@"),
+      ),
     ).toBe(true);
   });
 
@@ -172,7 +174,9 @@ describe("codeql workflow (#81 AC3: high findings fail the job)", () => {
   it("writes the SARIF to a folder and runs the gate on it after analyze", () => {
     const all = steps(job("analyze", CODEQL));
     const analyze = all.findIndex((s) => s.startsWith("uses: github/codeql-action/analyze@"));
-    const gateStep = all.findIndex((s) => /bash \.github\/scripts\/codeql-gate\.sh sarif-results/.test(s));
+    const gateStep = all.findIndex((s) =>
+      /bash \.github\/scripts\/codeql-gate\.sh sarif-results/.test(s),
+    );
     expect(all[analyze]).toMatch(/output: sarif-results/);
     expect(gateStep).toBeGreaterThan(analyze);
   });

@@ -332,7 +332,12 @@ describe("preview comment jobs (#82 AC6)", () => {
 
   it("writes the result after the preview deploy, unless the run was cancelled", () => {
     const text = job("preview-comment");
-    expect(text).toMatch(/\n {4}needs: \[?deploy-preview\]?\n/);
+    const needs = (text.match(/\n {4}needs: \[([^\]]*)\]\n/)?.[1] ?? "")
+      .split(",")
+      .map((n) => n.trim());
+    expect(needs).toContain("deploy-preview");
+    // Security review Low 1: a late "building" must never overwrite the result of the same run.
+    expect(needs).toContain("preview-building");
     expect(text).toMatch(/!cancelled\(\)/);
     const post = steps(text).find((s) =>
       /bash \.github\/scripts\/preview-comment\.sh post /.test(s),

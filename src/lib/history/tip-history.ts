@@ -10,6 +10,8 @@ export interface DatedShare {
   /** Shift date, YYYY-MM-DD. */
   date: string;
   amountCents: number;
+  venueId: string;
+  venueName: string;
 }
 
 /** One week or month of the history. */
@@ -18,6 +20,8 @@ export interface PeriodTotal {
   start: string;
   /** e.g. "Week of Dec 7, 2026" or "December 2026". */
   label: string;
+  venueId: string;
+  venueName: string;
   totalCents: number;
 }
 
@@ -97,5 +101,11 @@ export function periodTotals(
   }
   return [...totals]
     .sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([start, totalCents]) => ({ start, label: periodLabel(period, start), totalCents }));
+    .map(([start, totalCents]) => ({
+      start,
+      label: periodLabel(period, start),
+      venueId: "",
+      venueName: "",
+      totalCents,
+    }));
 }

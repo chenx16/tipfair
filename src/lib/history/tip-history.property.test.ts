@@ -13,7 +13,12 @@ const dateArb = fc
   );
 
 const sharesArb = fc.array(
-  fc.record({ date: dateArb, amountCents: fc.integer({ min: 0, max: 1_000_000 }) }),
+  fc.record({
+    date: dateArb,
+    amountCents: fc.integer({ min: 0, max: 1_000_000 }),
+    venueId: fc.constantFrom("v-a", "v-b", "v-c"),
+    venueName: fc.constant("Venue"),
+  }),
   { maxLength: 60 },
 );
 
@@ -33,6 +38,16 @@ describe("periodTotals properties (#30 AC2)", () => {
           const sum = totals.reduce((acc, t) => acc + t.totalCents, 0);
           expect(sum).toBe(inRange.reduce((acc, s) => acc + s.amountCents, 0));
           expect(totals.every((t) => Number.isSafeInteger(t.totalCents))).toBe(true);
+          // #70 AC2: each venue's rows add up to that venue's shares in range.
+          for (const venueId of ["v-a", "v-b", "v-c"]) {
+            const venueSum = totals
+              .filter((t) => t.venueId === venueId)
+              .reduce((acc, t) => acc + t.totalCents, 0);
+            const expected = inRange
+              .filter((s) => s.venueId === venueId)
+              .reduce((acc, s) => acc + s.amountCents, 0);
+            expect(venueSum).toBe(expected);
+          }
         }),
       );
     });

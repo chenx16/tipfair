@@ -16,6 +16,9 @@ import { readSetAside } from "../venues/set-aside";
 
 /** The previewed split's fingerprint, sent back by the approve form. Only compared, never saved. */
 const previewFingerprintSchema = z.string().min(1).max(20_000);
+/** The approval key the preview issued (#46): 32 random bytes as base64url. */
+const approvalKeySchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const PREVIEW_AGAIN = "Preview the shift again before approving";
 
 /**
  * Saves a previewed shift with its entries and shares as APPROVED. OWNER or MANAGER only.
@@ -24,6 +27,9 @@ const previewFingerprintSchema = z.string().min(1).max(20_000);
  * manager must preview again. It also sends back the previewed split's fingerprint; if the
  * recomputed split differs (e.g. a job role's points changed), the manager must preview again,
  * so the saved shares always match the table they checked (#61).
+ * Idempotent (#46): the shift is saved with the preview's approval key, so a replayed approve
+ * (retry, back + resubmit, a direct call) returns the first shift instead of saving another.
+ * A key another venue already used is refused.
  */
 export async function approveShift(_prev: ApproveState, formData: FormData): Promise<ApproveState> {
   const values = formDataToShiftInput(formData);
@@ -38,13 +44,15 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
   const parsed = shiftPreviewSchema.safeParse(values);
   const previewed = poolingRuleSchema.safeParse({ type: formData.get("ruleType") });
   const fingerprint = previewFingerprintSchema.safeParse(formData.get("preview"));
-  if (!parsed.success || !previewed.success || !fingerprint.success) {
-    return { status: "error", message: "Preview the shift again before approving" };
+  const key = approvalKeySchema.safeParse(formData.get("approvalKey"));
+  if (!parsed.success || !previewed.success || !fingerprint.success || !key.success) {
+    return { status: "error", message: PREVIEW_AGAIN };
   }
 
   const submitted = parsed.data;
   const previewedRule = previewed.data.type;
   const previewedSplit = fingerprint.data;
+  const approvalKey = key.data;
   // One transaction under the venue lock: role, job-role and rule changes for this venue wait,
   // so the roster and rule read here are still current when the shift is saved (#61).
   return getPrisma().$transaction(async (tx): Promise<ApproveState> => {
@@ -57,6 +65,18 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
     });
     if (!current || !isShiftManagerRole(current.role)) {
       return { status: "error", message: accessErrorMessage(new ForbiddenError()) };
+    }
+    // A replay of an approved preview saves nothing (#46). Checked before the rule and split, so
+    // a replay stays "already approved" even after they change. Under the venue lock, two
+    // approvals of the same preview cannot both get past this.
+    const used = await tx.shift.findUnique({
+      where: { approvalKey },
+      select: { id: true, venueId: true },
+    });
+    if (used) {
+      return used.venueId === caller.venueId
+        ? { status: "approved", shiftId: used.id, alreadyApproved: true }
+        : { status: "error", message: PREVIEW_AGAIN };
     }
     const [roster, rule, venueSetAside] = await Promise.all([
       readShiftRoster(tx, caller.venueId),
@@ -84,35 +104,50 @@ export async function approveShift(_prev: ApproveState, formData: FormData): Pro
       };
     }
 
-    const shift = await tx.shift.create({
-      data: {
-        venueId: caller.venueId,
-        date: new Date(`${submitted.date}T00:00:00.000Z`),
-        totalCents: submitted.totalCents,
-        ruleType: rule,
-        setAsidePercent: setAside?.percent ?? null,
-        status: "APPROVED",
-        createdById: caller.userId,
-        approvedById: caller.userId,
-        approvedAt: new Date(),
-        entries: {
-          create: rows.map(({ membershipId, hours, points }) => ({
-            membershipId,
-            hours,
-            points,
-            inSetAside: setAside?.membershipIds.includes(membershipId) ?? false,
-          })),
+    let shift: { id: string };
+    try {
+      shift = await tx.shift.create({
+        data: {
+          venueId: caller.venueId,
+          date: new Date(`${submitted.date}T00:00:00.000Z`),
+          totalCents: submitted.totalCents,
+          ruleType: rule,
+          setAsidePercent: setAside?.percent ?? null,
+          status: "APPROVED",
+          createdById: caller.userId,
+          approvedById: caller.userId,
+          approvedAt: new Date(),
+          approvalKey,
+          entries: {
+            create: rows.map(({ membershipId, hours, points }) => ({
+              membershipId,
+              hours,
+              points,
+              inSetAside: setAside?.membershipIds.includes(membershipId) ?? false,
+            })),
+          },
+          shares: {
+            create: rows.map(({ membershipId, cents, leftoverCents }) => ({
+              membershipId,
+              amountCents: cents,
+              leftoverCents,
+            })),
+          },
         },
-        shares: {
-          create: rows.map(({ membershipId, cents, leftoverCents }) => ({
-            membershipId,
-            amountCents: cents,
-            leftoverCents,
-          })),
-        },
-      },
-      select: { id: true },
-    });
+        select: { id: true },
+      });
+    } catch (error) {
+      // The key's unique index: another venue used this key at the same moment (#46).
+      if (isUniqueViolation(error)) return { status: "error", message: PREVIEW_AGAIN };
+      throw error;
+    }
     return { status: "approved", shiftId: shift.id };
   });
+}
+
+/** A Prisma unique-constraint error (P2002). */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002"
+  );
 }

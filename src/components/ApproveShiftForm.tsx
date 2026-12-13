@@ -13,6 +13,8 @@ interface ApproveShiftFormProps {
   ruleType: PoolingRuleType;
   /** The previewed split's fingerprint; the server refuses to approve if its split differs. */
   preview: string;
+  /** The preview's approval key; a replayed approve with it saves nothing (#46). */
+  approvalKey: string;
 }
 
 /** Approves the previewed shift. The server recomputes and saves the split. */
@@ -20,6 +22,7 @@ export function ApproveShiftForm({
   values,
   ruleType,
   preview,
+  approvalKey,
 }: ApproveShiftFormProps): React.JSX.Element {
   const [state, formAction, pending] = useActionState(approveShift, initialApproveState);
 
@@ -41,6 +44,7 @@ export function ApproveShiftForm({
       <input type="hidden" name="total" value={values.total} />
       <input type="hidden" name="ruleType" value={ruleType} />
       <input type="hidden" name="preview" value={preview} />
+      <input type="hidden" name="approvalKey" value={approvalKey} />
       {values.entries.map((entry, i) => (
         <Fragment key={i}>
           <input type="hidden" name={`entries.${i}.membershipId`} value={entry.membershipId} />

@@ -155,6 +155,7 @@ export function ShiftPreviewForm({
             values={state.values}
             ruleType={state.ruleType}
             preview={state.preview}
+            approvalKey={state.approvalKey}
           />
         </>
       )}

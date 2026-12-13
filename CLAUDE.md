@@ -91,7 +91,9 @@ roster (`src/server/shifts/shift-roster.ts`; points from their StaffRole, 1.0 if
 recomputes the split on the server and saves Shift + ShiftEntry + ShiftShare as APPROVED. Approve runs in
 one transaction under the venue row lock (`lockVenueRow`; role changes take the same lock), reads the roster
 and rule inside it, and refuses if the rule or the split (`previewFingerprint` in `shift-split.ts`) differs
-from what the manager previewed. Staff see only
+from what the manager previewed. Approve is idempotent (#46): preview returns a random `approvalKey`, approve
+saves it in the unique `Shift.approvalKey` and answers a replay with "already approved" and the first shift
+(a key another venue used is refused). Staff see only
 their own shares on approved shifts (`src/server/shifts/my-shares.ts`). The client sends only ids, a
 date, the total and hours; names, points and cents are never taken from the client.
 Pooling rules (S2-1): `/venues/[venueId]/settings` lets the OWNER pick the venue's rule (HOURS,

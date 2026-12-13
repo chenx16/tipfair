@@ -59,9 +59,18 @@ Ask before adding any other dependency.
 
 Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
-  4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan), 6 Claude PR review
+  4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan,
+  5c CodeQL, 5d dependency review on PRs), 6 Claude PR review
   (advisory), 7 Vercel preview deploy (PRs), 8 Vercel production deploy (`main`). Both deploys wait for
-  stages 1–5 and the secret scan. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
+  stages 1–5c; the preview also waits for 5d. **Security scanning (#81):** CodeQL lives in the reusable
+  `.github/workflows/codeql.yml` (`javascript-typescript`, `security-extended`, config
+  `.github/codeql/codeql-config.yml`), called by `ci.yml` and also run weekly (Mon) and by hand, with a
+  weekly `npm audit` job; CodeQL never fails on findings by itself, so `.github/scripts/codeql-gate.sh`
+  fails the job on any result with security-severity ≥ 7.0 (tested in `src/codeql-gate.test.ts`; a
+  finding is accepted only by excluding its query in the config, with a reason). The dependency review
+  (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
+  (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
+  ignores `next-auth`. Hardening (#59, guarded by `src/ci-workflow.test.ts`): every remote
   action is pinned to a commit SHA with a `# vX.Y.Z` comment, the Vercel CLI to an exact version;
   `VERCEL_TOKEN` is set only on the steps that call Vercel (never on `vercel build`); the Claude review
   keeps no git credentials and reads the PRD from the base branch (`.base/docs/`).

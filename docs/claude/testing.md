@@ -83,6 +83,8 @@ Rules for e2e data, so specs run in parallel and can be re-run on the same datab
 
 - Locally: `npm test` before every commit (the Claude Code Stop hook also runs it).
 - CI: lint + Prettier, typecheck, Vitest with coverage, and Playwright e2e on every PR and push to `main`.
+- CI config is tested too: `src/ci-workflow.test.ts`, `src/codeql-gate.test.ts` (runs the gate script on
+  fixture SARIF through `jq`, which must be on the PATH) and `src/dependabot-config.test.ts`.
 
 ## Rules
 

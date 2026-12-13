@@ -15,7 +15,7 @@ export interface MyTipHistory {
 
 /**
  * The signed-in user's tip history (#30): their shares on APPROVED shifts, across all their
- * venues, totalled by week (Monday start) and by month for the last HISTORY_PERIODS periods up
+ * venues, totalled per venue by week (Monday start) and by month for the last HISTORY_PERIODS periods up
  * to today (UTC). The user id comes from the session, never from the client.
  */
 export async function listMyTipHistory(): Promise<MyTipHistory> {
@@ -36,11 +36,16 @@ export async function listMyTipHistory(): Promise<MyTipHistory> {
         },
       },
     },
-    select: { amountCents: true, shift: { select: { date: true } } },
+    select: {
+      amountCents: true,
+      shift: { select: { date: true, venue: { select: { id: true, name: true } } } },
+    },
   });
   const dated = shares.map(({ amountCents, shift }) => ({
     date: shift.date.toISOString().slice(0, 10),
     amountCents,
+    venueId: shift.venue.id,
+    venueName: shift.venue.name,
   }));
 
   return {

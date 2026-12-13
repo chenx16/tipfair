@@ -37,6 +37,14 @@ describe("dependabot.yml (#81 AC7)", () => {
     expect(entry).toMatch(/\n {6}- "\/\.github\/actions\/setup"\n/);
   });
 
+  it.each(["npm", "github-actions"])(
+    "waits at least 7 days before proposing a new %s release (security review Low 2)",
+    (eco) => {
+      const days = update(eco).match(/\n {4}cooldown:\n {6}default-days: (\d+)\n/)?.[1];
+      expect(Number(days ?? 0)).toBeGreaterThanOrEqual(7);
+    },
+  );
+
   it("leaves next-auth on its pinned beta (CLAUDE.md)", () => {
     expect(update("npm")).toMatch(/\n {6}- dependency-name: next-auth\n/);
   });

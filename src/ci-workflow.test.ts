@@ -192,21 +192,6 @@ describe("codeql workflow (#81 AC4: weekly dependency scan)", () => {
   });
 });
 
-describe("dependency-review (#81 AC5: PRs cannot add vulnerable dependencies)", () => {
-  it("runs on pull requests only, with read-only access", () => {
-    const review = job("dependency-review");
-    expect(review).toMatch(/\n {4}if: github\.event_name == 'pull_request'\n/);
-    expect(review).toMatch(/\n {4}permissions:\n {6}contents: read\n(?! {6})/);
-  });
-
-  it("fails on high or critical advisories", () => {
-    const action = steps(job("dependency-review")).find((s) =>
-      s.startsWith("uses: actions/dependency-review-action@"),
-    );
-    expect(action).toMatch(/fail-on-severity: high/);
-  });
-});
-
 describe("deploys wait for security scans (#81 AC6)", () => {
   /** The job names in a job's `needs: [...]`. */
   const needs = (name: string): string[] =>
@@ -223,17 +208,12 @@ describe("deploys wait for security scans (#81 AC6)", () => {
     expect(needs("deploy-production")).toContain("codeql");
   });
 
-  // Temporary (#81): the repo's dependency graph is off, so dependency review fails with 403 on
-  // every PR until the owner turns it on. It still runs and shows as a failed check, but the
-  // preview deploy does not wait for it. When the graph is on, put it back in deploy-preview's
-  // needs and flip this to toContain (docs/HANDOFF.md, #81 follow-ups).
-  it("does not let the preview or production deploy wait for dependency review (yet)", () => {
+  // Dependency review was removed (#82): it needs the repo's dependency graph, which is off and
+  // cannot be turned on by the team. npm audit (every PR, push and weekly) still covers it.
+  it("has no dependency review job, so no check fails on the missing dependency graph", () => {
+    expect(CI).not.toMatch(/\n {2}dependency-review:\n/);
+    expect(CI).not.toMatch(/dependency-review-action/);
     expect(needs("deploy-preview")).not.toContain("dependency-review");
-    expect(needs("deploy-production")).not.toContain("dependency-review");
-  });
-
-  it("still runs dependency review on PRs", () => {
-    expect(job("dependency-review")).toMatch(/\n {4}if: github\.event_name == 'pull_request'\n/);
   });
 });
 

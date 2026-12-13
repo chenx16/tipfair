@@ -228,3 +228,44 @@ describe("deploys wait for security scans (#81 AC6)", () => {
     expect(needs("deploy-production")).not.toContain("dependency-review");
   });
 });
+
+describe("CodeQL config cannot quietly weaken the gate (#81 security review Low 1)", () => {
+  const CONFIG = readIfExists(".github/codeql/codeql-config.yml");
+
+  /** The block under a top-level key, up to the next top-level key (or the end). */
+  const section = (key: string): string => {
+    const at = CONFIG.search(new RegExp(`^${key}:`, "m"));
+    if (at === -1) return "";
+    const rest = CONFIG.slice(at).split("\n").slice(1);
+    const end = rest.findIndex((line) => /^\S/.test(line));
+    return (end === -1 ? rest : rest.slice(0, end)).join("\n");
+  };
+
+  /** Folders our own code lives in that CodeQL may skip: generated code only. */
+  const ALLOWED_IGNORES_UNDER_SRC = ["src/server/generated"];
+
+  it("does not limit the scan to some paths", () => {
+    expect(CONFIG).not.toMatch(/^paths:/m);
+  });
+
+  it("never ignores our own source (src/, except generated code) or everything", () => {
+    const ignores = [
+      ...section("paths-ignore").matchAll(/^\s+- "?([^"#\n]+?)"?\s*(?:#.*)?$/gm),
+    ].map(([, path]) => path.replace(/^\.?\//, ""));
+    expect(ignores.length).toBeGreaterThan(0);
+    const bad = ignores.filter(
+      (path) =>
+        /^[*/]+$/.test(path) ||
+        /^\*\*\/\*\.(?:ts|tsx|js|jsx|mjs|cjs)$/.test(path) ||
+        ((path === "src" || path.startsWith("src/") || path.startsWith("src*")) &&
+          !ALLOWED_IGNORES_UNDER_SRC.includes(path)),
+    );
+    expect(bad).toEqual([]);
+  });
+
+  it("gives a reason for every query it excludes", () => {
+    const filters = section("query-filters");
+    const excludes = filters.split(/\n(?= {2}- )/).filter((item) => /^ {2}- exclude:/.test(item));
+    expect(excludes.filter((item) => !/# reason: \S/.test(item))).toEqual([]);
+  });
+});

@@ -61,21 +61,20 @@ describe("listMyTipHistory (#30 AC2)", () => {
 
     const history = await listMyTipHistory();
 
-    expect(history.weekly).toHaveLength(12);
+    expect(history.weekly).toHaveLength(2); // #70: only weeks with shares
     expect(history.weekly[0]).toEqual({
       start: "2026-12-07",
       label: "Week of Dec 7, 2026",
       totalCents: 10001,
     });
     expect(history.weekly[1].totalCents).toBe(1000);
-    expect(history.monthly).toHaveLength(12);
+    expect(history.monthly).toHaveLength(2);
     expect(history.monthly[0]).toEqual({
       start: "2026-12-01",
       label: "December 2026",
       totalCents: 10001,
     });
     expect(history.monthly[1].totalCents).toBe(1000);
-    expect(history.monthly[2].totalCents).toBe(0); // AC3: empty month
   });
 
   it("does not query when the user is signed out (requireUser redirects)", async () => {

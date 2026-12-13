@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { periodStart, periodTotals, type HistoryPeriod } from "./tip-history";
+import { oldestPeriodStart, periodStart, periodTotals, type HistoryPeriod } from "./tip-history";
 
 const TODAY = "2026-12-12";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -23,8 +23,8 @@ describe("periodTotals properties (#30 AC2)", () => {
       fc.assert(
         fc.property(sharesArb, (shares) => {
           const totals = periodTotals(shares, period, TODAY);
-          const oldest = totals[totals.length - 1].start;
-          const current = totals[0].start;
+          const oldest = oldestPeriodStart(period, TODAY);
+          const current = periodStart(period, TODAY);
           const inRange = shares.filter((share) => {
             const start = periodStart(period, share.date);
             return start >= oldest && start <= current;

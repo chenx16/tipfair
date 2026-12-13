@@ -1,8 +1,7 @@
 import {
-  HISTORY_PERIODS,
   nextPeriodStart,
+  oldestPeriodStart,
   periodTotals,
-  type HistoryPeriod,
   type PeriodTotal,
 } from "@/lib/history/tip-history";
 import { requireUser } from "../auth/current-user";
@@ -22,7 +21,7 @@ export interface MyTipHistory {
 export async function listMyTipHistory(): Promise<MyTipHistory> {
   const user = await requireUser();
   const today = new Date().toISOString().slice(0, 10);
-  const oldest = [oldestStart("week", today), oldestStart("month", today)].sort()[0];
+  const oldest = [oldestPeriodStart("week", today), oldestPeriodStart("month", today)].sort()[0];
   // Exclusive end: shares dated after the current week and month are never shown, so not read.
   const end = [nextPeriodStart("week", today), nextPeriodStart("month", today)].sort()[1];
 
@@ -50,7 +49,3 @@ export async function listMyTipHistory(): Promise<MyTipHistory> {
   };
 }
 
-/** Start of the oldest period the history shows. */
-function oldestStart(period: HistoryPeriod, today: string): string {
-  return periodTotals([], period, today)[HISTORY_PERIODS - 1].start;
-}

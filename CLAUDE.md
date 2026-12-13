@@ -60,15 +60,15 @@ Ask before adding any other dependency.
 Tooling:
 - **CI** (`.github/workflows/ci.yml`, 8 stages): 1 ESLint + Prettier, 2 typecheck, 3 Vitest + coverage,
   4 Playwright e2e (with a throwaway Postgres service for signed-in tests), 5 `npm audit --audit-level=high` (5b Gitleaks secret scan,
-  5c CodeQL), 6 Claude PR review
+  5c CodeQL, 5d dependency review on PRs), 6 Claude PR review
   (advisory), 7 Vercel preview deploy (PRs; 7b posts its URL on the PR), 8 Vercel production deploy (`main`). Both deploys wait for
-  stages 1–5c. **Security scanning (#81):** CodeQL lives in the reusable
+  stages 1–5c (5d fails until the repo's dependency graph is on, so the preview does not wait for it yet). **Security scanning (#81):** CodeQL lives in the reusable
   `.github/workflows/codeql.yml` (`javascript-typescript`, `security-extended`, config
   `.github/codeql/codeql-config.yml`), called by `ci.yml` and also run weekly (Mon) and by hand, with a
   weekly `npm audit` job; CodeQL never fails on findings by itself, so `.github/scripts/codeql-gate.sh`
   fails the job on any result with security-severity ≥ 7.0 (tested in `src/codeql-gate.test.ts`; a
-  finding is accepted only by excluding its query in the config, with a reason). There is no dependency
-  review job: it needs the repo's dependency graph, which is off (removed in #82). `.github/dependabot.yml`
+  finding is accepted only by excluding its query in the config, with a reason). The dependency review
+  (`actions/dependency-review-action`) fails a PR adding a high/critical advisory. `.github/dependabot.yml`
   (guarded by `src/dependabot-config.test.ts`) opens weekly grouped PRs for npm and GitHub Actions and
   ignores `next-auth`, with a 7-day cooldown on new releases. **Preview comment (#82):** the
   `preview-building` (at run start) and `preview-comment` (after `deploy-preview`) jobs keep one PR comment,

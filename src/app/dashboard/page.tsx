@@ -4,11 +4,16 @@ import { Suspense } from "react";
 import { CreateVenueForm } from "@/components/CreateVenueForm";
 import { MySharesList } from "@/components/MySharesList";
 import { ShareFilters } from "@/components/ShareFilters";
+import { SharesPager } from "@/components/SharesPager";
 import { TipHistory } from "@/components/TipHistory";
 import { SignOutButton } from "@/components/SignOutButton";
-import { parseShareFilter, type RawSearchParams } from "@/lib/validation/share-filter-schema";
+import {
+  parseShareFilter,
+  parseSharePage,
+  type RawSearchParams,
+} from "@/lib/validation/share-filter-schema";
 import { requireUser } from "@/server/auth/current-user";
-import { listMyApprovedShares } from "@/server/shifts/my-shares";
+import { countMyApprovedShares, listMyApprovedShares } from "@/server/shifts/my-shares";
 import { listMyTipHistory } from "@/server/shifts/tip-history";
 import { listMyVenues } from "@/server/venues/my-venues";
 
@@ -28,14 +33,18 @@ export default function DashboardPage({ searchParams }: PageProps<"/dashboard">)
 
 /**
  * Reads the session and the URL's share filters (#72), so it streams in behind the Suspense
- * boundary (Cache Components). Invalid filters show their errors and leave the list unfiltered.
+ * boundary (Cache Components). Invalid filters show their errors and leave the list unfiltered;
+ * `page` (#74) picks which 50 shares to show.
  */
 async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchParams> }) {
   const user = await requireUser();
-  const { filter, errors, values } = parseShareFilter(await searchParams);
-  const [venues, shares, history] = await Promise.all([
+  const params = await searchParams;
+  const { filter, errors, values } = parseShareFilter(params);
+  const { page, error: pageError } = parseSharePage(params);
+  const [venues, shares, shareCount, history] = await Promise.all([
     listMyVenues(),
-    listMyApprovedShares(filter),
+    listMyApprovedShares(filter, page),
+    countMyApprovedShares(filter),
     listMyTipHistory(),
   ]);
 
@@ -117,7 +126,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchPara
           Your shares
         </h2>
         <ShareFilters values={values} errors={errors} venues={venues} />
-        <MySharesList shares={shares} filtered={Object.keys(filter).length > 0} />
+        <MySharesList shares={shares} filtered={Object.keys(filter).length > 0 || page > 1} />
+        <SharesPager page={page} total={shareCount} values={values} error={pageError} />
       </section>
       <section aria-labelledby="history-heading" className="flex flex-col gap-2">
         <h2 id="history-heading" className="text-lg font-medium">

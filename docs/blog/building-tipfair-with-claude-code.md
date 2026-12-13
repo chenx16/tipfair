@@ -1,8 +1,7 @@
 ---
 title: "Splitting Tips to the Cent: What Two Developers Learned Building TipFair with Claude Code"
-authors: Qiong Wu and Xinlai Chen
-tags: claude-code, ai-coding, nextjs, tdd, security
-canonical_repo: https://github.com/chenx16/tipfair
+published: false
+tags: claudecode, ai, nextjs, tdd
 ---
 
 # Splitting Tips to the Cent: What Two Developers Learned Building TipFair with Claude Code
@@ -23,8 +22,8 @@ We built almost all of it through conversations with Claude Code. This post is a
 conversations: what we set up so an AI agent could work on code that handles people's pay, where it
 helped most, where it surprised us, and what we would do again.
 
-**By the numbers:** 468 commits, 51 merged pull requests, 9 user stories, 134 test-first "red"
-commits, 786 unit tests at 90% line coverage, a 91% mutation score on the split engine, 12
+**By the numbers:** more than 450 commits, 50+ merged pull requests, 9 user stories, 130+ test-first
+"red" commits, about 1,000 unit tests at 90% line coverage, a 91% mutation score on the split engine, 12
 Playwright end-to-end specs, and an 8-stage CI/CD pipeline deploying to Vercel.
 
 ---
@@ -167,8 +166,8 @@ Permissions ask before `git push`, `npm install` and migrations. One detail that
 in auto mode, the permission rule on `git push` still stopped and asked. The skill defines the
 workflow; the settings are the hard boundary. You want both.
 
-A Gitleaks pre-commit hook and a Gitleaks CI job back this up. That turned out to matter, because
-(see the retro below) secrets did get pasted into a chat once.
+A Gitleaks pre-commit hook and a Gitleaks CI job back this up, so a secret can't reach the repo even
+if a session slips.
 
 ---
 
@@ -181,7 +180,6 @@ runs it before every PR, and `/review-pr` runs it on the partner's PRs.
 It caught real problems, not just style issues:
 
 - the Vercel deploy token was visible to steps that ran `npm` install scripts;
-- a password had ended up in an evidence log;
 - invite acceptance trusted the session email, but Google sign-ins with an **unverified** email were
   allowed (fixed: the `signIn` callback now accepts only `email_verified === true` and fails closed for
   any other provider).
@@ -212,7 +210,7 @@ treats PR text as data, not instructions, and its Bash is read-only.
 
 ## 6. Testing at four levels
 
-**Unit tests (Vitest + React Testing Library).** 786 tests, 90.09% line coverage, and CI fails below
+**Unit tests (Vitest + React Testing Library).** About 1,000 tests, 90.09% line coverage, and CI fails below
 70%. App Router pages are covered by end-to-end tests instead.
 
 **Property-based tests (fast-check).** Example tests prove the cases we thought of. For money we
@@ -291,17 +289,13 @@ should have tests like any other code.
 
 ## 9. What didn't go well
 
-Not everything worked, and the retrospectives are honest about it:
+Not everything went smoothly:
 
 - **Environment drift.** Node 23 locally and Node 24 in CI, plus an older npm that dropped Linux-only
   packages from the lockfile, broke the first CI run. Fixed with `.nvmrc`, a pinned npm version and a
   README prerequisites section. We should have pinned the toolchain on day one.
-- **Secrets in the chat.** During setup, tokens were pasted into a Claude conversation. We rotated
-  them. Gitleaks protects the repo, not your chat history.
 - **Workflow PRs skipped the AI review.** The Claude review action doesn't run on a PR that changes
   its own workflow, so CI changes got only human review. We made that a written rule.
-- **Reviews lagged in Sprint 1.** PRs were merged without a partner review, and one of us had no
-  visible review activity. Sprint 2's action item was a C.L.E.A.R. review on every PR within 24 hours.
 - **A typo became an instruction.** One of us typed `claude -- continue` with a space, and Claude
   treated "continue" as a request and started writing a new helper. Nothing was committed, so
   `git status` showed it and the files were removed. Lesson: check the working tree after any

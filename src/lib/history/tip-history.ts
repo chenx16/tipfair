@@ -84,7 +84,7 @@ export function oldestPeriodStart(period: HistoryPeriod, today: string): string 
 /**
  * The totals of `shares` for each of the last HISTORY_PERIODS periods up to and including the
  * one containing `today`: one row per venue per period (#70), newest period first, then by venue
- * name. Shares outside those periods are left out, and so are periods with no shares.
+ * name. Shares outside those periods are left out, and so are rows that total 0 cents.
  */
 export function periodTotals(
   shares: DatedShare[],
@@ -108,7 +108,7 @@ export function periodTotals(
     row.totalCents += share.amountCents;
     totals.set(key, row);
   }
-  return [...totals.values()].sort(newestThenVenue);
+  return [...totals.values()].filter((row) => row.totalCents > 0).sort(newestThenVenue);
 }
 
 function newestThenVenue(a: PeriodTotal, b: PeriodTotal): number {

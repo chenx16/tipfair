@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import {
   formDataToShiftInput,
   shiftPreviewSchema,
@@ -14,7 +15,8 @@ import { previewFingerprint, splitErrorMessage, splitShift } from "./shifts/shif
 import { loadSetAside } from "./venues/set-aside";
 
 /**
- * Previews a shift's split for the manager. Persists nothing.
+ * Previews a shift's split for the manager. Persists nothing; returns a random approval key that
+ * approve saves on the shift, so a replayed approve saves nothing (#46).
  * OWNER or MANAGER of the submitted venue only; names and points come from the venue's roster.
  */
 export async function previewShiftSplit(
@@ -48,7 +50,8 @@ export async function previewShiftSplit(
       totalCents: parsed.data.totalCents,
       ruleType: rule,
       preview: previewFingerprint(rows, setAside),
-      approvalKey: "",
+      // Not stored here: approve saves it on the shift, so a replay finds it (#46).
+      approvalKey: randomBytes(32).toString("base64url"),
       rows,
       ...(setAside && { setAside }),
     };

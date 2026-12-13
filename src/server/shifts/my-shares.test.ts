@@ -404,3 +404,24 @@ describe("countMyApprovedShares (#74 AC2)", () => {
     expect(mocks.count).not.toHaveBeenCalled();
   });
 });
+
+describe("listMyApprovedShares checks its page argument (#74 security review Low 2)", () => {
+  beforeEach(() => {
+    mocks.requireUser.mockResolvedValue({ id: "u-sam", name: "Sam", email: null });
+    mocks.findMany.mockResolvedValue([]);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN, 10_001])("reads page 1 for page %s", async (page) => {
+    await listMyApprovedShares({}, page);
+
+    expect(mocks.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0, take: 50 }));
+  });
+
+  it("still reads the last allowed page, 10000", async () => {
+    await listMyApprovedShares({}, 10_000);
+
+    expect(mocks.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 9_999 * 50, take: 50 }),
+    );
+  });
+});

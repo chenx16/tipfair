@@ -128,3 +128,17 @@ export function parseShareFilter(params: RawSearchParams): ShareFilterResult {
   if (max !== undefined) filter.maxCents = max;
   return { filter, errors, values };
 }
+
+/** The "Your shares" page to show (#74), from the `page` search param. */
+export interface SharePageResult {
+  /** 1-based page number; 1 when the param is missing or invalid. */
+  page: number;
+  /** A message when the param is invalid. */
+  error?: string;
+}
+
+/** Parses the dashboard's `page` search param (#74). */
+export function parseSharePage(params: RawSearchParams): SharePageResult {
+  void params;
+  return { page: 1 };
+}

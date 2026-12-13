@@ -1,0 +1,4 @@
+# Changes to CI (workflows, the CodeQL config and gate, Dependabot) ask both of us for review (#81).
+# Workflow PRs skip the Claude review, and a PR's own CodeQL config and gate judge that PR, so a
+# human must look at them. Enforced only when branch protection requires code-owner review.
+/.github/ @chenx16 @qiong-wu-2317

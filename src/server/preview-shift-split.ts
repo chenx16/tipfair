@@ -48,6 +48,7 @@ export async function previewShiftSplit(
       totalCents: parsed.data.totalCents,
       ruleType: rule,
       preview: previewFingerprint(rows, setAside),
+      approvalKey: "",
       rows,
       ...(setAside && { setAside }),
     };

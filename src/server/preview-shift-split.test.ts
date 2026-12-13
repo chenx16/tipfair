@@ -118,6 +118,25 @@ describe("previewShiftSplit uses the venue's saved pooling rule (#26 AC3)", () =
   });
 });
 
+describe("previewShiftSplit issues an approval key (#46)", () => {
+  it("returns a fresh random approval key with each preview", async () => {
+    const rows = [{ membershipId: "m-sam", hours: "6" }];
+    const first = await preview("100.00", rows);
+    const second = await preview("100.00", rows);
+
+    const key = first.status === "ok" ? first.approvalKey : undefined;
+    expect(key).toMatch(/^[A-Za-z0-9_-]{43}$/); // 32 random bytes, base64url
+    expect(second.status === "ok" && second.approvalKey).not.toBe(key);
+  });
+
+  it("gives no approval key when the preview is refused", async () => {
+    const state = await preview("abc", [{ membershipId: "m-sam", hours: "6" }]);
+
+    expect(state.status).toBe("invalid");
+    expect("approvalKey" in state).toBe(false);
+  });
+});
+
 describe("previewShiftSplit returns the fingerprint approve checks (#61 AC1)", () => {
   it("returns the fingerprint of the previewed rows", async () => {
     const state = await preview("100.00", [
@@ -143,6 +162,7 @@ describe("previewShiftSplit (#24 AC2)", () => {
         totalCents: 10000,
         ruleType: "HOURS_X_POINTS",
         preview: "m-sam:1:7500|m-ben:0.5:2500",
+        approvalKey: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
         rows: [
           {
             membershipId: "m-sam",

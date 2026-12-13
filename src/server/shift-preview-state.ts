@@ -35,6 +35,8 @@ export type PreviewState =
       ruleType: PoolingRuleType;
       /** previewFingerprint of the rows; approve refuses if its recomputed split differs (#61). */
       preview: string;
+      /** Random key approve saves on the shift, so a replayed approve saves nothing (#46). */
+      approvalKey: string;
       rows: PreviewRow[];
       /** The venue's set-aside, when it applied to this split (#32); absent otherwise. */
       setAside?: AppliedSetAside;

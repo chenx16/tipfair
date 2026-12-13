@@ -83,8 +83,8 @@ export function oldestPeriodStart(period: HistoryPeriod, today: string): string 
 
 /**
  * The totals of `shares` for each of the last HISTORY_PERIODS periods up to and including the
- * one containing `today`, newest first. Shares outside those periods are left out, and so are
- * periods with no shares (#70).
+ * one containing `today`: one row per venue per period (#70), newest period first, then by venue
+ * name. Shares outside those periods are left out, and so are periods with no shares.
  */
 export function periodTotals(
   shares: DatedShare[],
@@ -93,19 +93,25 @@ export function periodTotals(
 ): PeriodTotal[] {
   const oldest = oldestPeriodStart(period, today);
   const current = periodStart(period, today);
-  const totals = new Map<string, number>();
+  const totals = new Map<string, PeriodTotal>();
   for (const share of shares) {
     const start = periodStart(period, share.date);
     if (start < oldest || start > current) continue;
-    totals.set(start, (totals.get(start) ?? 0) + share.amountCents);
-  }
-  return [...totals]
-    .sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([start, totalCents]) => ({
+    const key = `${start}|${share.venueId}`;
+    const row = totals.get(key) ?? {
       start,
       label: periodLabel(period, start),
-      venueId: "",
-      venueName: "",
-      totalCents,
-    }));
+      venueId: share.venueId,
+      venueName: share.venueName,
+      totalCents: 0,
+    };
+    row.totalCents += share.amountCents;
+    totals.set(key, row);
+  }
+  return [...totals.values()].sort(newestThenVenue);
+}
+
+function newestThenVenue(a: PeriodTotal, b: PeriodTotal): number {
+  if (a.start !== b.start) return a.start < b.start ? 1 : -1;
+  return a.venueName.localeCompare(b.venueName) || a.venueId.localeCompare(b.venueId);
 }

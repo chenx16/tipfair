@@ -164,11 +164,11 @@ describe("render refuses bad inputs (#82 AC4)", () => {
 
 /**
  * A fake `gh` on the PATH: answers the head-SHA and comment-list calls from env, and logs every
- * call's arguments (NUL-separated, one call per record) so the test can see what was written.
+ * call's arguments (NUL-separated; calls end with an ASCII record separator, since bodies hold newlines) so the test can see what was written.
  */
 const FAKE_GH = `#!/usr/bin/env bash
 printf '%s\\0' "$@" >> "$FAKE_LOG"
-printf '\\n' >> "$FAKE_LOG"
+printf '\\036' >> "$FAKE_LOG"
 case "$*" in
   *"/pulls/"*) printf '%s\\n' "$FAKE_HEAD_SHA" ;;
   *"--paginate"*) printf '%s' "$FAKE_COMMENTS" ;;
@@ -221,7 +221,7 @@ function post(
     },
   });
   const calls = readFileSync(log, "utf8")
-    .split("\n")
+    .split("\u001e")
     .filter(Boolean)
     .map((record) => record.split("\0").filter((arg) => arg !== ""));
   return { status: run.status, calls, stderr: run.stderr };

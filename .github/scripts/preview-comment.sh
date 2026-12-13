@@ -3,10 +3,16 @@
 # the PR's Vercel preview is.
 #
 #   preview-comment.sh render <state>   print the comment (no network)
+#   preview-comment.sh post <state>     create or update the PR's comment through `gh api`
 #
 # States: success, failure, skipped (a required check failed, nothing deployed), building (reads
 # the previous comment on stdin and keeps its URL, marked outdated).
-# Inputs (env): PREVIEW_URL, HEAD_SHA, RUN_URL, NOW (optional, default: current UTC time).
+# Inputs (env): PREVIEW_URL, HEAD_SHA, RUN_URL, NOW (optional, default: current UTC time);
+# for post also GH_TOKEN, REPO (owner/name) and PR_NUMBER.
+#
+# post writes nothing when the PR's head is no longer HEAD_SHA (a newer push owns the comment),
+# edits only a comment by github-actions[bot] that starts with MARKER (so nobody else's comment
+# is ever touched), and posts a failure instead of a URL that is not a Vercel preview.
 set -euo pipefail
 
 MARKER="<!-- tipfair-preview -->"
@@ -82,19 +88,63 @@ render_building() {
   printf '%s\n' "$SIGN_IN"
 }
 
+BOT="github-actions[bot]"
+REPO_RE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+PR_RE='^[1-9][0-9]*$'
+
+post() {
+  local state="$1"
+  [[ "${REPO:-}" =~ $REPO_RE ]] && [[ "$REPO" != *..* ]] || { echo "preview-comment: bad REPO" >&2; exit 65; }
+  [[ "${PR_NUMBER:-}" =~ $PR_RE ]] || { echo "preview-comment: bad PR_NUMBER" >&2; exit 65; }
+  if [ "$state" = success ] && ! [[ "${PREVIEW_URL:-}" =~ $VERCEL_URL_RE ]]; then
+    echo "::warning::The deploy step's output is not a Vercel preview URL; reporting a failure."
+    state=failure
+  fi
+  check_inputs "$state"
+
+  local head
+  head="$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq .head.sha)"
+  if [ "$head" != "$HEAD_SHA" ]; then
+    echo "PR #$PR_NUMBER is now at ${head:0:7}, not ${HEAD_SHA:0:7}: leaving the comment to the newer run."
+    return 0
+  fi
+
+  local existing id previous body
+  existing="$(gh api --paginate "repos/$REPO/issues/$PR_NUMBER/comments" |
+    jq -s --arg bot "$BOT" --arg marker "$MARKER" \
+      'add // [] | map(select(.user.login == $bot and (.body | startswith($marker + "\n")))) | first // {}')"
+  id="$(jq -r '.id // empty' <<<"$existing")"
+  previous="$(jq -r '.body // ""' <<<"$existing")"
+  body="$(render "$state" <<<"$previous")"
+
+  if [ -n "$id" ]; then
+    gh api -X PATCH "repos/$REPO/issues/comments/$id" -f "body=$body" >/dev/null
+    echo "Updated the preview comment ($state)."
+  else
+    gh api -X POST "repos/$REPO/issues/$PR_NUMBER/comments" -f "body=$body" >/dev/null
+    echo "Created the preview comment ($state)."
+  fi
+}
+
+render() {
+  case "$1" in
+    success) render_success ;;
+    failure) render_failure ;;
+    skipped) render_skipped ;;
+    building) render_building ;;
+  esac
+}
+
 mode="${1:-}"
 state="${2:-}"
-case "$state" in
-  success | failure | skipped | building) check_inputs "$state" ;;
-esac
-
 case "$mode:$state" in
-  render:success) render_success ;;
-  render:failure) render_failure ;;
-  render:skipped) render_skipped ;;
-  render:building) render_building ;;
+  render:success | render:failure | render:skipped | render:building)
+    check_inputs "$state"
+    render "$state"
+    ;;
+  post:success | post:failure | post:skipped | post:building) post "$state" ;;
   *)
-    echo "usage: preview-comment.sh render <success|failure|skipped|building>" >&2
+    echo "usage: preview-comment.sh <render|post> <success|failure|skipped|building>" >&2
     exit 64
     ;;
 esac

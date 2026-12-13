@@ -62,3 +62,28 @@ describe("render success (#82 AC1)", () => {
     expect(render("success").stdout).toMatch(/sign-in works on production and localhost only/i);
   });
 });
+
+describe("render failure and skipped (#82 AC2)", () => {
+  it.each(["failure", "skipped"])("%s: marker, commit, run link and sign-in note", (state) => {
+    const run = render(state);
+    expect(run.status).toBe(0);
+    expect(run.stdout.startsWith("<!-- tipfair-preview -->\n")).toBe(true);
+    expect(run.stdout).toContain("`0123456`");
+    expect(run.stdout).toContain(`(${RUN_URL})`);
+    expect(run.stdout).toMatch(/sign-in works on production and localhost only/i);
+  });
+
+  it("failure says the deploy failed", () => {
+    expect(render("failure").stdout).toMatch(/Preview deploy failed/);
+  });
+
+  it("skipped says a required check failed, so nothing was deployed", () => {
+    expect(render("skipped").stdout).toMatch(/required check failed/);
+  });
+
+  it.each(["failure", "skipped"])("%s keeps no URL, not even a hidden one", (state) => {
+    const body = render(state).stdout;
+    expect(body).not.toContain("vercel.app");
+    expect(body).not.toContain("tipfair-preview-data");
+  });
+});

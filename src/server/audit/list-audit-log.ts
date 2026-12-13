@@ -1,3 +1,4 @@
+import type { AuditSummary } from "@/lib/audit/audit-summary";
 import { requireRole } from "../auth/require-role";
 import { getPrisma } from "../prisma";
 
@@ -18,6 +19,8 @@ export interface AuditEntry {
   before: string | null;
   after: string | null;
   reason: string | null;
+  /** The plain-language summary (#75), or null to show the raw JSON. */
+  summary: AuditSummary | null;
 }
 
 /** How many rows the audit page shows. */
@@ -52,6 +55,7 @@ export async function listAuditLog(venueId: string): Promise<AuditEntry[]> {
     before: jsonText(row.before),
     after: jsonText(row.after),
     reason: row.reason,
+    summary: null,
   }));
 }
 

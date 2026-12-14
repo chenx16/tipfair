@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { InviteForm } from "@/components/InviteForm";
 import { MemberRoleForm } from "@/components/MemberRoleForm";
+import { ConfirmActionButton } from "@/components/VenueAdmin";
 import { requireUser } from "@/server/auth/current-user";
+import { removeMember, revokeInvite } from "@/server/venues/manage-members";
 import { getVenueMembersPage, type VenueMembersData } from "@/server/venues/venue-members";
 
 export const metadata: Metadata = {
@@ -77,6 +79,7 @@ function MembersTable({ data, isOwner }: { data: VenueMembersData; isOwner: bool
           <th>Role</th>
           <th>Job role</th>
           {isOwner && <th>Change role</th>}
+          {isOwner && <th>Remove</th>}
         </tr>
       </thead>
       <tbody>
@@ -102,6 +105,18 @@ function MembersTable({ data, isOwner }: { data: VenueMembersData; isOwner: bool
                 )}
               </td>
             )}
+            {isOwner && (
+              <td>
+                {m.role !== "OWNER" && (
+                  <ConfirmActionButton
+                    action={removeMember.bind(null, data.venueId, m.membershipId)}
+                    label="Remove"
+                    accessibleName={`Remove ${m.name ?? m.email}`}
+                    confirmMessage={`Remove ${m.name ?? m.email} from ${data.venueName}? They lose access; their past shares are kept.`}
+                  />
+                )}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -120,10 +135,18 @@ function PendingInvites({ data }: { data: VenueMembersData }) {
       ) : (
         <ul className="flex flex-col gap-1 text-sm">
           {data.pendingInvites.map((i) => (
-            <li key={i.id}>
-              {i.email} · {i.role}
-              {i.staffRoleName ? ` (${i.staffRoleName})` : ""} · expires{" "}
-              {i.expiresAt.toISOString().slice(0, 10)}
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {i.email} · {i.role}
+                {i.staffRoleName ? ` (${i.staffRoleName})` : ""} · expires{" "}
+                {i.expiresAt.toISOString().slice(0, 10)}
+              </span>
+              <ConfirmActionButton
+                action={revokeInvite.bind(null, data.venueId, i.id)}
+                label="Revoke"
+                accessibleName={`Revoke the invite for ${i.email}`}
+                confirmMessage={`Revoke the invite for ${i.email}? The link stops working.`}
+              />
             </li>
           ))}
         </ul>

@@ -651,3 +651,50 @@ main details dd {
     font-size: 2.75rem;
   }
 }
+
+/* ---------- Header navigation ---------- */
+.header-link {
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #fff;
+  transition: background-color 0.15s;
+}
+.header-link:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+/* ---------- Danger actions (delete venue, remove member, revoke invite) ---------- */
+main section.danger-card {
+  border-color: #fecaca;
+}
+main section.danger-card > h2:first-child {
+  color: #b91c1c;
+  border-bottom-color: #fee2e2;
+}
+main button.btn-danger {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  border-color: #dc2626;
+  color: #fff;
+  box-shadow: 0 2px 6px rgb(220 38 38 / 0.3);
+}
+main button.btn-danger:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+  border-color: #b91c1c !important;
+  color: #fff !important;
+}
+main button.btn-danger-quiet {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-color: #fecaca;
+  background: #fff;
+  color: #b91c1c;
+  font-weight: 600;
+}
+main button.btn-danger-quiet:hover {
+  background: #fef2f2 !important;
+  border-color: #f87171 !important;
+  color: #991b1b !important;
+}

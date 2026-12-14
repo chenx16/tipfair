@@ -30,9 +30,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               <span className="text-base font-semibold tracking-tight">TipFair</span>
             </Link>
-            <span className="hidden text-xs text-slate-400 sm:block">
-              Fair, transparent tip pooling
-            </span>
+            <nav aria-label="Main" className="flex items-center gap-4">
+              <span className="hidden text-xs text-slate-400 md:block">
+                Fair, transparent tip pooling
+              </span>
+              <Link href="/dashboard" className="header-link">
+                My dashboard
+              </Link>
+            </nav>
           </div>
         </header>
         {children}

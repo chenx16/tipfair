@@ -38,7 +38,10 @@
 }
 
 body {
-  background: var(--background);
+  background:
+    radial-gradient(70rem 18rem at 50% -6rem, rgb(13 148 136 / 0.1), transparent 70%),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
   font-family: var(--font-sans);
 }
@@ -223,9 +226,51 @@ main select[aria-invalid="true"] {
 main input[type="checkbox"],
 main input[type="radio"] {
   accent-color: var(--brand);
-  width: 1rem;
-  height: 1rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
 }
+/* Selects: custom chevron instead of the OS default */
+main select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+main select:hover,
+main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover {
+  border-color: #94a3b8;
+}
+
+/* Date inputs: teal calendar icon, tidy digits */
+main input[type="date"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  padding: 2px;
+  border-radius: 6px;
+  filter: invert(36%) sepia(76%) saturate(520%) hue-rotate(131deg) brightness(88%);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: #ccfbf1;
+}
+main input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+/* Number inputs: no spinner clutter */
+main input[type="number"]::-webkit-inner-spin-button,
+main input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.4;
+}
+
 main label.font-medium,
 main label .font-medium {
   font-size: 0.875rem;
@@ -267,29 +312,51 @@ main button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px rgb(13 148 136 / 0.25);
 }
-/* Primary (was bg-foreground / bg-zinc-900) */
+/* Primary (was bg-foreground / bg-zinc-900): teal gradient */
 main button[class~="bg-foreground"],
 main button[class~="bg-zinc-900"] {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
   color: #fff;
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.2);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 2px 6px rgb(13 148 136 / 0.3);
 }
 main button[class~="bg-foreground"]:hover,
 main button[class~="bg-zinc-900"]:hover {
-  background: #1e293b;
-  border-color: #1e293b;
+  background: linear-gradient(135deg, #0f766e 0%, #155e75 100%);
+  border-color: #115e59;
+  transform: translateY(-1px);
 }
-/* Approve / confirm (was bg-green-700) */
+/* Approve / confirm (was bg-green-700): green gradient with a check */
 main button[class~="bg-green-700"] {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: #059669;
   color: #fff;
-  box-shadow: 0 1px 2px rgb(13 148 136 / 0.3);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 2px 8px rgb(5 150 105 / 0.35);
+}
+main button[class~="bg-green-700"]::before {
+  content: "✓";
+  font-weight: 800;
 }
 main button[class~="bg-green-700"]:hover {
-  background: var(--brand-dark);
-  border-color: var(--brand-dark);
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+/* Secondary buttons get a teal hover */
+main
+  button:not([class~="bg-foreground"]):not([class~="bg-zinc-900"]):not([class~="bg-green-700"]):not(
+    [aria-pressed="true"]
+  ):hover {
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  background: #f0fdfa;
+}
+/* Rule-builder template chosen */
+main button[aria-pressed="true"][class*="rounded border"] {
+  border-radius: 10px;
 }
 /* Quiet text buttons ("Remove") */
 main button[class~="hover:text-red-700"] {
@@ -310,9 +377,10 @@ main button[aria-pressed] {
   padding-inline: 1rem;
 }
 main button[aria-pressed="true"] {
-  background: var(--navy);
-  border-color: var(--navy);
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
   color: #fff;
+  box-shadow: 0 2px 6px rgb(13 148 136 / 0.3);
 }
 /* Template / sentence picker buttons in the rule builder */
 main button[class*="rounded border"]:not([aria-pressed]) {
@@ -475,114 +543,7 @@ main ul[aria-label="Staff roles"] > li {
   background: #f8fafc;
 }
 
-/* ---------- Richer controls (v2) ---------- */
-body {
-  background:
-    radial-gradient(70rem 18rem at 50% -6rem, rgb(13 148 136 / 0.1), transparent 70%),
-    var(--background);
-  background-attachment: fixed;
-}
-
-/* Selects: custom chevron instead of the OS default */
-main select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding-right: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.7rem center;
-  background-size: 1rem;
-  cursor: pointer;
-}
-main select:hover,
-main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover {
-  border-color: #94a3b8;
-}
-
-/* Date inputs: teal calendar icon, tidy digits */
-main input[type="date"] {
-  font-variant-numeric: tabular-nums;
-  color: var(--navy);
-}
-main input[type="date"]::-webkit-calendar-picker-indicator {
-  cursor: pointer;
-  opacity: 0.85;
-  padding: 2px;
-  border-radius: 6px;
-  filter: invert(36%) sepia(76%) saturate(520%) hue-rotate(131deg) brightness(88%);
-}
-main input[type="date"]::-webkit-calendar-picker-indicator:hover {
-  background-color: #ccfbf1;
-}
-main input[type="date"]::-webkit-datetime-edit-fields-wrapper {
-  padding: 0;
-}
-
-/* Number inputs: no spinner clutter */
-main input[type="number"]::-webkit-inner-spin-button,
-main input[type="number"]::-webkit-outer-spin-button {
-  opacity: 0.4;
-}
-
-/* Checkboxes and radios: brand color, a little larger */
-main input[type="checkbox"],
-main input[type="radio"] {
-  width: 1.1rem;
-  height: 1.1rem;
-  cursor: pointer;
-}
-
-/* Buttons: colored variants */
-main button[class~="bg-foreground"],
-main button[class~="bg-zinc-900"] {
-  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
-  border-color: #0f766e;
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.18),
-    0 2px 6px rgb(13 148 136 / 0.3);
-}
-main button[class~="bg-foreground"]:hover,
-main button[class~="bg-zinc-900"]:hover {
-  background: linear-gradient(135deg, #0f766e 0%, #155e75 100%);
-  border-color: #115e59;
-  transform: translateY(-1px);
-}
-main button[class~="bg-green-700"] {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border-color: #059669;
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.2),
-    0 2px 8px rgb(5 150 105 / 0.35);
-}
-main button[class~="bg-green-700"]::before {
-  content: "✓";
-  font-weight: 800;
-}
-main button[class~="bg-green-700"]:hover {
-  background: linear-gradient(135deg, #059669 0%, #047857 100%);
-  transform: translateY(-1px);
-}
-/* Secondary buttons get a teal hover */
-main
-  button:not([class~="bg-foreground"]):not([class~="bg-zinc-900"]):not([class~="bg-green-700"]):not(
-    [aria-pressed="true"]
-  ):hover {
-  border-color: var(--brand);
-  color: var(--brand-dark);
-  background: #f0fdfa;
-}
-/* Segmented Weekly / Monthly */
-main button[aria-pressed="true"] {
-  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
-  border-color: #0f766e;
-  box-shadow: 0 2px 6px rgb(13 148 136 / 0.3);
-}
-/* Rule-builder template chosen */
-main button[aria-pressed="true"][class*="rounded border"] {
-  border-radius: 10px;
-}
+/* ---------- Details ---------- */
 /* Sign out: outline with a soft red hover */
 main header button[class*="rounded-full"]:hover {
   border-color: #fca5a5 !important;

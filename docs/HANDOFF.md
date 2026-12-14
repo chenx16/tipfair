@@ -64,6 +64,8 @@ Shared:
 - **UI theme:** `src/app/globals.css` holds the design tokens and an unlayered stylesheet that styles the
   existing markup (cards, form controls, buttons keyed off the old utility classes, tables); the site header
   is in `src/app/layout.tsx`. Change the look there, not per component, and keep roles/labels unchanged (tests use them).
+  Follow-up (PR #101 review): button variants are picked by matching utility classes (`[class~="bg-zinc-900"]`
+  etc.); give the components semantic classes (`btn-primary`, `btn-approve`, …) so a class change can't silently restyle them.
 
 - **Docs rule (from S1-9):** any PR that changes the stack, conventions, data model or security rules
   updates CLAUDE.md (or `docs/claude/*.md`) and this file in the same PR.

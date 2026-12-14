@@ -1,6 +1,11 @@
 import { signOutOfTipFair } from "@/server/auth/actions";
 
-export function SignOutButton(): React.JSX.Element {
+interface SignOutButtonProps {
+  /** "header" matches the site header's "My dashboard" pill (#105). */
+  variant?: "default" | "header";
+}
+
+export function SignOutButton(_props: SignOutButtonProps = {}): React.JSX.Element {
   return (
     <form action={signOutOfTipFair}>
       <button

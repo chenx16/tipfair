@@ -24,6 +24,6 @@ describe("HeaderSignOut (#105 AC1–2)", () => {
 
     render(<>{await HeaderSignOut()}</>);
 
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toHaveClass("header-link");
   });
 });

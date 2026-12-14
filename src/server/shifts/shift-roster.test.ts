@@ -61,7 +61,7 @@ describe("listShiftRoster (#24 AC1)", () => {
     ]);
     expect(mocks.requireRole).toHaveBeenCalledWith("v-1", ["OWNER", "MANAGER"]);
     expect(mocks.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { venueId: "v-1" } }),
+      expect.objectContaining({ where: { venueId: "v-1", removedAt: null } }),
     );
   });
 
@@ -123,7 +123,7 @@ describe("readShiftRoster (#61 AC2)", () => {
     ]);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { venueId: "v-1" },
+        where: { venueId: "v-1", removedAt: null },
         select: expect.objectContaining({ role: true }),
       }),
     );

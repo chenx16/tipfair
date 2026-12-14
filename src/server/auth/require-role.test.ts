@@ -5,29 +5,29 @@ import { requireRole } from "./require-role";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
-  findUnique: vi.fn(),
+  findFirst: vi.fn(),
 }));
 
 vi.mock("./auth", () => ({ auth: mocks.auth }));
 vi.mock("../prisma", () => ({
-  getPrisma: () => ({ membership: { findUnique: mocks.findUnique } }),
+  getPrisma: () => ({ membership: { findFirst: mocks.findFirst } }),
 }));
 
 const MEMBERSHIP = { id: "m-1", userId: "u-1", venueId: "venue-a", role: "MANAGER" };
 
 beforeEach(() => {
   mocks.auth.mockReset();
-  mocks.findUnique.mockReset();
+  mocks.findFirst.mockReset();
 });
 
 describe("requireRole wiring (#18 AC2)", () => {
-  it("reads the Auth.js session and looks up the membership by user and venue", async () => {
+  it("reads the Auth.js session and looks up the active membership in a venue that is not deleted", async () => {
     mocks.auth.mockResolvedValue({ user: { id: "u-1" }, expires: "2027-01-01" });
-    mocks.findUnique.mockResolvedValue(MEMBERSHIP);
+    mocks.findFirst.mockResolvedValue(MEMBERSHIP);
 
     await expect(requireRole("venue-a", ["MANAGER"])).resolves.toEqual(MEMBERSHIP);
-    expect(mocks.findUnique).toHaveBeenCalledWith({
-      where: { userId_venueId: { userId: "u-1", venueId: "venue-a" } },
+    expect(mocks.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u-1", venueId: "venue-a", removedAt: null, venue: { archivedAt: null } },
     });
   });
 
@@ -35,6 +35,6 @@ describe("requireRole wiring (#18 AC2)", () => {
     mocks.auth.mockResolvedValue(null);
 
     await expect(requireRole("venue-a", ["MANAGER"])).rejects.toThrow(NotSignedInError);
-    expect(mocks.findUnique).not.toHaveBeenCalled();
+    expect(mocks.findFirst).not.toHaveBeenCalled();
   });
 });

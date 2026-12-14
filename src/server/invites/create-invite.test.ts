@@ -134,6 +134,7 @@ describe("createInvite (#23 AC2)", () => {
     expect(mocks.membershipFindFirst).toHaveBeenCalledWith({
       where: {
         venueId: "venue-a",
+        removedAt: null,
         user: { email: { equals: "sam@example.com", mode: "insensitive" } },
       },
       select: { id: true },

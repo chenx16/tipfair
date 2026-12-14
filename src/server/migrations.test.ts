@@ -120,6 +120,18 @@ describe("prisma migrations (AC3)", () => {
     expect(sql).toMatch(/CREATE UNIQUE INDEX "Shift_approvalKey_key" ON "Shift"\("approvalKey"\)/);
   });
 
+  it("has a venue_member_archive migration after shift_approval_key that adds Venue.archivedAt and Membership.removedAt", () => {
+    const folders = migrationFolders();
+    const archive = folders.find((name) => /^\d{14}_venue_member_archive$/.test(name));
+    const approvalKey = folders.find((name) => /^\d{14}_shift_approval_key$/.test(name));
+    expect(archive).toBeDefined();
+    expect(archive! > approvalKey!).toBe(true);
+
+    const sql = readFileSync(join(MIGRATIONS_DIR, archive!, "migration.sql"), "utf8");
+    expect(sql).toMatch(/ALTER TABLE "Venue" ADD COLUMN\s+"archivedAt" TIMESTAMP\(3\);/);
+    expect(sql).toMatch(/ALTER TABLE "Membership" ADD COLUMN\s+"removedAt" TIMESTAMP\(3\);/);
+  });
+
   it("migration lock file is for postgresql", () => {
     const lockPath = join(MIGRATIONS_DIR, "migration_lock.toml");
     expect(existsSync(lockPath)).toBe(true);

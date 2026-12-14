@@ -11,8 +11,12 @@ async function getSessionUserId(): Promise<string | null> {
   return session?.user?.id ?? null;
 }
 
+/** The user's current membership in a venue that has not been deleted (removed members and
+ * deleted venues get no access). */
 function findMembership(userId: string, venueId: string): Promise<Membership | null> {
-  return getPrisma().membership.findUnique({ where: { userId_venueId: { userId, venueId } } });
+  return getPrisma().membership.findFirst({
+    where: { userId, venueId, removedAt: null, venue: { archivedAt: null } },
+  });
 }
 
 /**

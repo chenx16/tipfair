@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   membershipFindUnique: vi.fn(),
   inviteUpdateMany: vi.fn(),
   membershipCreate: vi.fn(),
+  membershipUpdate: vi.fn(),
   redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT ${path}`);
   }),
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("../prisma", () => {
   const tx = {
     invite: { updateMany: mocks.inviteUpdateMany },
-    membership: { create: mocks.membershipCreate },
+    membership: { create: mocks.membershipCreate, update: mocks.membershipUpdate },
   };
   return {
     getPrisma: () => ({
@@ -118,12 +119,27 @@ describe("acceptInvite (#23 AC3)", () => {
   });
 
   it("rejects a user who is already a member", async () => {
-    mocks.membershipFindUnique.mockResolvedValue({ id: "m-old" });
+    mocks.membershipFindUnique.mockResolvedValue({ id: "m-old", removedAt: null });
 
     await expect(accept()).resolves.toMatchObject({ status: "error" });
     expect(mocks.membershipFindUnique).toHaveBeenCalledWith({
       where: { userId_venueId: { userId: "u-sam", venueId: "venue-a" } },
-      select: { id: true },
+      select: { id: true, removedAt: true },
+    });
+    expect(mocks.membershipCreate).not.toHaveBeenCalled();
+  });
+
+  it("lets a removed member rejoin: reactivates their membership with the invite's role", async () => {
+    mocks.membershipFindUnique.mockResolvedValue({
+      id: "m-old",
+      removedAt: new Date("2026-12-10T12:00:00Z"),
+    });
+
+    await expect(accept()).rejects.toThrow("NEXT_REDIRECT /dashboard");
+
+    expect(mocks.membershipUpdate).toHaveBeenCalledWith({
+      where: { id: "m-old" },
+      data: { role: "STAFF", staffRoleId: "sr-server", removedAt: null },
     });
     expect(mocks.membershipCreate).not.toHaveBeenCalled();
   });

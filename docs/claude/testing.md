@@ -39,6 +39,7 @@ Each main workflow has a Playwright test. Signed-in tests skip unless `DATABASE_
 | Each pooling rule's split; supervisors kept out; leftover cent; set-aside | `pooling-splits.spec.ts` |
 | Pooling settings and the rule builder | `pooling-rules.spec.ts` |
 | Correct an approved shift (audited) | `correct-shift.spec.ts` |
+| Remove a member, revoke an invite, rename and delete a venue | `venue-management.spec.ts` |
 | Filter and page through "Your shares" | `share-filters.spec.ts`, `shares-paging.spec.ts` |
 | Tip history; readable audit log; venue isolation; own shares only | `history-audit-isolation.spec.ts` |
 

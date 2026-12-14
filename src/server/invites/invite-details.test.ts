@@ -61,6 +61,18 @@ describe("getInviteDetails (#23 AC3)", () => {
     });
   });
 
+  it("treats an invite to a deleted venue as not found", async () => {
+    mocks.inviteFindUnique.mockResolvedValue({
+      ...(await mocks.inviteFindUnique()),
+      venue: { name: "Corner Café", archivedAt: new Date("2026-12-13T00:00:00Z") },
+    });
+
+    await expect(getInviteDetails(TOKEN)).resolves.toEqual({
+      status: "problem",
+      problem: "not_found",
+    });
+  });
+
   it("reports a malformed token without a lookup", async () => {
     await expect(getInviteDetails("nope")).resolves.toEqual({
       status: "problem",

@@ -118,7 +118,7 @@ describe("changeMemberRole (#23 AC4)", () => {
     const state = await change("m-in-venue-b", { role: "MANAGER" });
 
     expect(mocks.membershipFindFirst).toHaveBeenCalledWith({
-      where: { id: "m-in-venue-b", venueId: "venue-a" },
+      where: { id: "m-in-venue-b", venueId: "venue-a", removedAt: null },
       select: { id: true, role: true, staffRoleId: true },
     });
     expect(state).toEqual({ status: "invalid", fieldErrors: {}, formError: "Member not found." });

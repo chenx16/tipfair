@@ -53,6 +53,7 @@ export async function getVenueMembersPage(venueId: string): Promise<VenueMembers
     select: {
       name: true,
       memberships: {
+        where: { removedAt: null },
         select: {
           id: true,
           role: true,

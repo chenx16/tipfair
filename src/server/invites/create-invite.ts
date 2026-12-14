@@ -80,7 +80,11 @@ async function checkAgainstVenue(
   }
 
   const member = await prisma.membership.findFirst({
-    where: { venueId, user: { email: { equals: input.email, mode: "insensitive" } } },
+    where: {
+      venueId,
+      removedAt: null,
+      user: { email: { equals: input.email, mode: "insensitive" } },
+    },
     select: { id: true },
   });
   if (member) return { email: "Already a member of this venue" };

@@ -52,6 +52,14 @@ async function claimInvite(invite: AcceptableInvite, userId: string, now: Date):
     });
     if (claimed.count !== 1) throw new InviteAlreadyUsedError();
 
+    if (invite.removedMembershipId) {
+      // A removed member rejoins: reactivate the old row (past shifts point at it).
+      await tx.membership.update({
+        where: { id: invite.removedMembershipId },
+        data: { role: invite.role, staffRoleId: invite.staffRoleId, removedAt: null },
+      });
+      return;
+    }
     await tx.membership.create({
       data: { userId, venueId: invite.venueId, role: invite.role, staffRoleId: invite.staffRoleId },
     });

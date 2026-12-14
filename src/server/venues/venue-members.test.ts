@@ -118,6 +118,13 @@ describe("getVenueMembersPage (#23 AC5)", () => {
     );
   });
 
+  it("lists only current members: removed members are left out", async () => {
+    await getVenueMembersPage("venue-a");
+
+    const query = mocks.venueFindUnique.mock.calls[0][0];
+    expect(query.select.memberships.where).toEqual({ removedAt: null });
+  });
+
   it("only lists unused, unexpired invites of this venue and never selects the token hash", async () => {
     await getVenueMembersPage("venue-a");
 

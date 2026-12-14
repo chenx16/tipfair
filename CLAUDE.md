@@ -171,8 +171,17 @@ if either side has no weight). Preview, approve (fingerprint includes it; saves 
 `ShiftEntry.inSetAside`), corrections and the staff breakdown (weights within each side) use it. The OWNER-only
 builder `/venues/[venueId]/settings/builder` (`RuleBuilder`; pure `src/lib/rules/rule-builder.ts`: 4 templates,
 role-ratio and set-aside sentences, a $400.00 sample preview) saves nothing until Approve (`approveRuleDraft`:
-venue lock, venue-scoped job-role ids, audit rows with reason "Rule builder"). See
-@docs/HANDOFF.md for what is next.
+venue lock, venue-scoped job-role ids, audit rows with reason "Rule builder").
+Venue and member management: the OWNER renames the venue and deletes it by typing its exact name
+(`src/server/venues/manage-venue.ts`, on the settings page), removes a MANAGER/STAFF member and revokes a
+pending invite (`manage-members.ts`, on the members page). All four take `requireRole(venueId, ["OWNER"])`,
+run in a transaction (venue lock for venue and member changes) and write audit rows (`venue.renamed`,
+`venue.deleted`, `membership.removed`, `invite.revoked`). Deleting is soft: `Venue.archivedAt`; removing is
+soft: `Membership.removedAt` (migration `venue_member_archive`), because shifts, shares and the append-only
+audit log point at those rows. `requireRole` only finds a membership with `removedAt: null` in a venue with
+`archivedAt: null`; the dashboard, member list and shift roster skip them too; an invite to a deleted venue is
+"not found"; a removed member who accepts a new invite gets their old row back. The site header has a
+"My dashboard" link on every page. See @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.

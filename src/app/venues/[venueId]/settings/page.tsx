@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PoolingSettings } from "@/components/PoolingSettings";
+import { DeleteVenueForm, RenameVenueForm } from "@/components/VenueAdmin";
 import { requireUser } from "@/server/auth/current-user";
+import { deleteVenue, renameVenue } from "@/server/venues/manage-venue";
 import { getVenueSettingsPage } from "@/server/venues/venue-settings";
 
 export const metadata: Metadata = {
@@ -49,6 +51,28 @@ async function Settings({ params }: { params: Promise<{ venueId: string }> }) {
         </p>
       </header>
       <PoolingSettings data={data} />
+      {data.canEdit && (
+        <>
+          <section aria-labelledby="venue-heading" className="flex flex-col gap-3">
+            <h2 id="venue-heading" className="text-lg font-medium">
+              Venue
+            </h2>
+            <RenameVenueForm
+              action={renameVenue.bind(null, data.venueId)}
+              venueName={data.venueName}
+            />
+          </section>
+          <section aria-labelledby="delete-heading" className="danger-card flex flex-col gap-3">
+            <h2 id="delete-heading" className="text-lg font-medium">
+              Delete this venue
+            </h2>
+            <DeleteVenueForm
+              action={deleteVenue.bind(null, data.venueId)}
+              venueName={data.venueName}
+            />
+          </section>
+        </>
+      )}
     </>
   );
 }

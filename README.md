@@ -13,7 +13,8 @@ breakdown of how it was calculated. TipFair records splits only: it **never move
 - [Current status and hand-off notes](docs/HANDOFF.md)
 - [CLAUDE.md](CLAUDE.md) with its imports: [security rules (OWASP Top 10)](docs/claude/security.md)
   and [testing rules](docs/claude/testing.md)
-- Demo video: _link to be added_ · Technical blog post: _link to be added_
+- [Demo video](https://drive.google.com/file/d/1Zl_VbDs9iuHe2MkEZz65F8x5BXyUaGLI/view?usp=sharing) · [Technical blog post (dev.to)](https://dev.to/qiong_wu_2317/splitting-tips-to-the-cent-what-two-developers-learned-building-tipfair-with-claude-code-1l83)
+- Reflections: [Xinlai Chen](docs/reflections/xinlai-chen.md) · [Qiong Wu](docs/reflections/qiong-wu.md)
 
 Sign-in uses Google. A new user creates a venue from `/dashboard` and becomes its Owner; Manager
 and Staff access comes from an invite link.

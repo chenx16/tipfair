@@ -38,7 +38,7 @@ test.describe("with a seeded database", () => {
 
   test("the owner revokes a pending invite", async ({ page, context, baseURL }) => {
     await signInAs(context, baseURL!, "owner@example.com");
-    const venue = await createVenue(page, "Revoke Bar");
+    await createVenue(page, "Revoke Bar");
     const email = uniqueEmail("revoke");
 
     await page.getByLabel("Email").fill(email);

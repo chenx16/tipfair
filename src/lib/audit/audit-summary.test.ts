@@ -394,4 +394,3 @@ describe("summarizeAudit: venue and member management", () => {
     ).toEqual({ title: "Invite revoked", subject: "new@example.com", lines: ["Role: STAFF"] });
   });
 });
-

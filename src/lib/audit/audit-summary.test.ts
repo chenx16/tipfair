@@ -328,3 +328,70 @@ describe("summarizeAudit falls back to raw JSON (#75 AC1)", () => {
     expect(summarizeAudit({ entityId: "x", ...row }, NAMES)).toBeNull();
   });
 });
+
+describe("summarizeAudit: venue and member management", () => {
+  it("summarizes a venue rename", () => {
+    expect(
+      summarizeAudit(
+        {
+          action: "venue.renamed",
+          entityId: "venue-a",
+          before: { name: "Corner Café" },
+          after: { name: "Corner Bistro" },
+        },
+        NAMES,
+      ),
+    ).toEqual({
+      title: "Venue renamed",
+      subject: "Corner Bistro",
+      lines: ["Name: Corner Café → Corner Bistro"],
+    });
+  });
+
+  it("summarizes a venue deletion", () => {
+    expect(
+      summarizeAudit(
+        {
+          action: "venue.deleted",
+          entityId: "venue-a",
+          before: { name: "Corner Café" },
+          after: { archivedAt: "2026-12-14T10:00:00.000Z" },
+        },
+        NAMES,
+      ),
+    ).toEqual({ title: "Venue deleted", subject: "Corner Café", lines: [] });
+  });
+
+  it("summarizes a removed member with the role they had", () => {
+    expect(
+      summarizeAudit(
+        {
+          action: "membership.removed",
+          entityId: "m-ben",
+          before: { role: "STAFF", staffRoleId: "r-busser" },
+          after: { removedAt: "2026-12-14T10:00:00.000Z" },
+        },
+        NAMES,
+      ),
+    ).toEqual({
+      title: "Member removed",
+      subject: "Ben Busser",
+      lines: ["Role: STAFF", "Job role: Busser"],
+    });
+  });
+
+  it("summarizes a revoked invite", () => {
+    expect(
+      summarizeAudit(
+        {
+          action: "invite.revoked",
+          entityId: "inv-1",
+          before: { email: "new@example.com", role: "STAFF" },
+          after: { revokedAt: "2026-12-14T10:00:00.000Z" },
+        },
+        NAMES,
+      ),
+    ).toEqual({ title: "Invite revoked", subject: "new@example.com", lines: ["Role: STAFF"] });
+  });
+});
+

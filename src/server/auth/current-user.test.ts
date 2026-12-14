@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireUser } from "./current-user";
+import { getSignedInUser, requireUser } from "./current-user";
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
@@ -62,5 +62,34 @@ describe("requireUser for protected pages (#18 AC4)", () => {
     mocks.auth.mockResolvedValue({ user: { id: "u-1" }, expires: "2027-01-01" });
 
     await expect(requireUser()).resolves.toMatchObject({ id: "u-1" });
+  });
+});
+
+describe("getSignedInUser for the header (#105)", () => {
+  it("returns null without calling Auth.js when there is no session cookie", async () => {
+    mocks.cookieNames = [];
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(mocks.auth).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the session has no user id, without redirecting", async () => {
+    mocks.auth.mockResolvedValue({ user: { name: "Ana" }, expires: "2027-01-01" });
+
+    await expect(getSignedInUser()).resolves.toBeNull();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-in user", async () => {
+    mocks.auth.mockResolvedValue({
+      user: { id: "u-1", name: "Ana", email: "ana@example.com" },
+      expires: "2027-01-01",
+    });
+
+    await expect(getSignedInUser()).resolves.toEqual({
+      id: "u-1",
+      name: "Ana",
+      email: "ana@example.com",
+    });
   });
 });

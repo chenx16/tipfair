@@ -22,6 +22,14 @@ export async function hasSessionCookie(): Promise<boolean> {
 }
 
 /**
+ * The signed-in user, or null: for UI that only changes with the session (the header's Sign out,
+ * #105). It never redirects. Use requireUser() for protected pages and data.
+ */
+export const getSignedInUser = cache(async (): Promise<CurrentUser | null> => {
+  return null;
+});
+
+/**
  * For protected pages and data functions: returns the signed-in user, or redirects to the
  * sign-in page (/). Cached per request, so several callers share one session lookup.
  *

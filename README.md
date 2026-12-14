@@ -41,7 +41,8 @@ and Staff access comes from an invite link.
 - **Owner:** create a venue (default job roles Server 1.0 and Busser 0.5), invite managers and
   staff by email (demo link, no email sent), switch members between Manager and Staff, pick the
   pooling rule (hours, role points, or hours × points), edit job roles, mark supervisors, and build
-  a rule from templates and plain-language sentences with a live preview.
+  a rule from templates and plain-language sentences with a live preview; rename or delete the venue
+  (type its name to confirm), remove a member and revoke a pending invite (all audited).
 - **Manager:** enter a shift's total tips and each staff member's hours, preview the split (totals
   by role, CSV export), approve it, and correct an approved shift with a required reason. Every
   correction and rule change goes to a read-only audit log.
@@ -53,6 +54,10 @@ The split engine is a pure function in `src/lib/split/`. All money is integer ce
 add up to the total, and leftover cents go to the largest remainders (ties by staff id), marked
 "+1¢" in the UI. Managers, owners and supervisors are kept out of the tip pool (federal tip-pool
 rule) on the server.
+
+The UI is one light theme (navy, amber, teal) with a site header on every page (My dashboard, Sign
+out) and works on phones: layouts reflow and wide tables scroll inside their card. Screenshots:
+[`docs/evidence/ui/`](docs/evidence/ui/).
 
 ## Tech stack
 
@@ -322,7 +327,8 @@ Build with `/add-feature`, open PRs with `/create-pr`, review with `/review-pr`.
 ## Known limitations
 
 - Venue time zones are not modelled: shift dates and history periods use UTC.
-- Invites cannot be revoked yet; job roles cannot be deleted.
+- Job roles cannot be deleted. Deleting a venue and removing a member are soft (`archivedAt` /
+  `removedAt`), because approved shifts and the append-only audit log point at those rows.
 - Corrections change total and hours only (no adding or removing staff).
 - The full list of follow-ups is in [HANDOFF.md](docs/HANDOFF.md#known-follow-ups).
 

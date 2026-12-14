@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Mon Dec 14, 2026 (#105 Sign out in the site header). Keep this file current when
+Current status for whoever picks up next. Last updated: Mon Dec 14, 2026 (project delivered; #105 Sign out in the site header). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -43,25 +43,23 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Venue and member management: owner renames and deletes a venue (type the name; soft delete `Venue.archivedAt`), removes a member (soft, `Membership.removedAt`; rejoins by invite) and revokes a pending invite, all audited and readable in the audit log; `requireRole`, dashboard, member list and roster skip removed/archived rows; migration `venue_member_archive`; "My dashboard" link in the site header; e2e `venue-management.spec.ts` | — | this PR |
 | Sign out in the site header next to "My dashboard" on every page for a signed-in user (none when signed out), removed from the dashboard page; `HeaderSignOut` in a `<Suspense>` in the root layout, `getSignedInUser()` (user or null, no redirect; `requireUser()` uses it), `SignOutButton variant="header"`; e2e in `auth.spec.ts`; no migration | [#105](https://github.com/chenx16/tipfair/issues/105) | this PR |
 
-## Next — Sprint 2 (Qiong builds, Xinlai reviews), Wed Dec 2 → Sun Dec 13 (deadline Tue Dec 15)
+## Status — project delivered (Dec 15, 2026)
 
-Sprint 1 is done: see the retro in [`sprints/sprint-1/retrospective.md`](sprints/sprint-1/retrospective.md).
-**Start with [`sprints/sprint-2/planning.md`](sprints/sprint-2/planning.md)** (meeting notes, backlog, getting started,
-worktrees, Definition of Done); standups go in the Teams chat, with copies in [`sprints/sprint-2/standups.md`](sprints/sprint-2/standups.md).
-The Sprint 2 retrospective draft is in [`sprints/sprint-2/retrospective.md`](sprints/sprint-2/retrospective.md).
+Both sprints are done: [Sprint 1 retro](sprints/sprint-1/retrospective.md),
+[Sprint 2 retro](sprints/sprint-2/retrospective.md). All issues are closed.
 
-- S2-1 to S2-7: [#26](https://github.com/chenx16/tipfair/issues/26), [#27](https://github.com/chenx16/tipfair/issues/27), [#28](https://github.com/chenx16/tipfair/issues/28), [#29](https://github.com/chenx16/tipfair/issues/29), [#30](https://github.com/chenx16/tipfair/issues/30),
-  [#31](https://github.com/chenx16/tipfair/issues/31), [#32](https://github.com/chenx16/tipfair/issues/32)
-- Left over from the #46 list (approve is now idempotent, see Done): the members and shift pages
-  should show the same "Not allowed" page to STAFF; add `signIn` tests for a missing `account` and
-  `email_verified: 1` (non-boolean)
+Final deliverables (#34): [production app](https://tipfair-brown.vercel.app),
+[blog post](https://dev.to/qiong_wu_2317/splitting-tips-to-the-cent-what-two-developers-learned-building-tipfair-with-claude-code-1l83),
+[demo video](https://drive.google.com/file/d/1Zl_VbDs9iuHe2MkEZz65F8x5BXyUaGLI/view?usp=sharing),
+reflections ([Xinlai](reflections/xinlai-chen.md), [Qiong](reflections/qiong-wu.md)),
+[thumbnail](thumbnail/tipfair-thumbnail.png); the showcase form is submitted.
 
-Shared:
-
-- S2-8 Raise test coverage to 70%+ — [#33](https://github.com/chenx16/tipfair/issues/33) (done; see Done)
-- S2-9 Final deliverables (README, blog, video, reflections, showcase) — [#34](https://github.com/chenx16/tipfair/issues/34)
+Whoever picks this up next: start from the known follow-ups below.
 
 ## Known follow-ups
+
+- Left over from the #46 list: the members and shift pages should show the same "Not allowed" page to
+  STAFF; add `signIn` tests for a missing `account` and `email_verified: 1` (non-boolean).
 
 - **UI theme:** `src/app/globals.css` holds the design tokens and an unlayered stylesheet that styles the
   existing markup (cards, form controls, buttons keyed off the old utility classes, tables); the site header

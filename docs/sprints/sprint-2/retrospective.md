@@ -5,8 +5,8 @@
 - **Format:** Retrospective meeting on Teams on Dec 13, 2026, which also covered wrapping up: the
   docs, the demo and the video. During the sprint we posted standups in the Teams chat and met on
   Dec 2, Dec 5, Dec 8 and Dec 11 ([meeting notes](planning.md)).
-- **Status:** draft compiled from the Sprint 2 issues, PRs, reviews and `docs/HANDOFF.md`; both
-  partners confirm it before the Dec 15 deadline.
+- **Status:** final. Compiled from the Sprint 2 issues, PRs, reviews and `docs/HANDOFF.md`, and
+  confirmed by both partners (partner feedback below).
 - **Previous:** [Sprint 1 retrospective](../sprint-1/retrospective.md)
 
 ## Delivered
@@ -28,7 +28,9 @@
 | — | E2E tests for each main workflow | #78 | #80 |
 | — | CodeQL, dependency review, Dependabot | #81 | #83 |
 | — | Preview URL on every PR | #82 | #90 |
-| S2-9 | Final deliverables: README, blog post (in progress: video, reflections, showcase) | #34 | #93, #95, #96 |
+| — | UI design system (header, cards, styled forms and tables, phone layout); Sign out in the header | #105 | #101, #106 |
+| — | Venue and member management: rename/delete venue, remove member, revoke invite (audited) | — | #104 |
+| S2-9 | Final deliverables: README, [blog post](https://dev.to/qiong_wu_2317/splitting-tips-to-the-cent-what-two-developers-learned-building-tipfair-with-claude-code-1l83), [demo video](https://drive.google.com/file/d/1Zl_VbDs9iuHe2MkEZz65F8x5BXyUaGLI/view?usp=sharing), reflections, thumbnail, showcase form | #34 | #93, #95, #96, #99, #102, #103, #107 |
 
 All seven planned stories shipped; nothing from the cut order (S2-7, then S2-5) had to be cut.
 
@@ -67,9 +69,9 @@ All seven planned stories shipped; nothing from the cut order (S2-7, then S2-5) 
 
 | Action | Owner | When |
 |---|---|---|
-| Publish the blog post and add its link to the README | Both | By Dec 15 |
-| Record the 5–10 minute demo video; write one reflection each; submit the showcase form (#34) | Both | By Dec 15 |
-| Confirm the first production deploy after #97 works (https://tipfair-brown.vercel.app serves the new build) | Xinlai | After #97 merges |
+| Publish the blog post and add its link to the README | Both | Done (#107) |
+| Record the 5–10 minute demo video; write one reflection each; submit the showcase form (#34) | Both | Done |
+| Confirm the first production deploy after #97 works (https://tipfair-brown.vercel.app serves the new build) | Xinlai | Done |
 | Build the preview in a separate job so PR code never shares a runner with `VERCEL_TOKEN` (#82 follow-up) | Open | After the course |
 | Exclude `.claude/worktrees/` from the ESLint and Prettier ignore lists | Open | After the course |
 | Copy standups from Teams into the repo at the end of each day | Both | Next project |

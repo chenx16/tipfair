@@ -8,6 +8,14 @@ Posted async in the Teams chat; copies below. Minimum 3 per partner this sprint.
 - Blockers:
 
 ### Sat Dec 12 — Xinlai
-- Yesterday:
-- Today:
-- Blockers:
+- Yesterday: Finished Sprint 1: Google sign-in published, privacy and terms pages (#53), Sprint 1 retro
+  and Sprint 2 plan (#51).
+- Today: Handed Sprint 2 over to Qiong; reviewing the Sprint 2 PRs as they come in.
+- Blockers: None.
+
+### Sun Dec 13 — Xinlai
+- Yesterday: Sprint 2 hand-off; first Sprint 2 PRs merged.
+- Today: C.L.E.A.R. reviews on the Sprint 2 PRs with `/review-pr`; Dependabot to monthly (#91);
+  Vercel deploys upload one archive (#97); README, blog and sprint-doc PRs reviewed and merged (#90,
+  #93, #95, #96, #98); milestones for both sprints; slides for the presentation.
+- Blockers: None.

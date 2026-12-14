@@ -63,5 +63,8 @@ All nine planned items shipped; nothing was cut to Sprint 2.
 
 **Xinlai → Qiong**
 
-- *What went well:* _to be written by Xinlai_
-- *Looking ahead:* _to be written by Xinlai_
+- *What went well:* Qiong's C.L.E.A.R. reviews on the Sprint 1 PRs were thorough, especially on the
+  CI pipeline (#36) and venues and invites (#47). Picking up the foundation from `HANDOFF.md` and
+  the sprint docs worked without needing a long handover call.
+- *Looking ahead:* Keep the same review depth in Sprint 2 when the roles switch, and keep posting
+  findings as follow-up issues so nothing gets lost.

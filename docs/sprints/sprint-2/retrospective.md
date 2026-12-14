@@ -78,8 +78,14 @@ All seven planned stories shipped; nothing from the cut order (S2-7, then S2-5) 
 
 **Qiong → Xinlai**
 
-- *What went well:* _to be written by Qiong_
-- *Looking ahead:* _to be written by Qiong_
+- *What went well:* Xinlai did very well reviewing my PRs. She left a review on every Sprint 2 PR, from
+  the pooling rules and the supervisor block to the rule builder, the e2e tests and the security
+  scanning, so nothing I built went unchecked. She also did a lot of work keeping our cloud app
+  running: she fixed the Vercel deploys when the upload limit broke them (#97), cut down the
+  Dependabot noise (#91) and cleaned up old homework docs (#94). On top of that, she gave me many
+  useful recommendations about my work, which made the features clearer and safer.
+- *Looking ahead:* She did a great job this sprint, and working together went smoothly. I would be
+  glad to work with her again on future projects.
 
 **Xinlai → Qiong**
 

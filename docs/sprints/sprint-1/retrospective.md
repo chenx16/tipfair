@@ -58,8 +58,18 @@ All nine planned items shipped; nothing was cut to Sprint 2.
 
 **Qiong → Xinlai**
 
-- *What went well:* _to be written by Qiong_
-- *Looking ahead:* _to be written by Qiong_
+- *What went well:* Xinlai did a great job setting up the project and building its foundation, just
+  as she did in Project 2. In this sprint she set up the database, Google sign-in with the role guard,
+  the Vercel deploys, the 8-stage CI/CD pipeline, the Claude Code hooks, and the `/create-pr` skill with
+  the `security-reviewer` agent. Everything the rest of the project builds on came from her work. She
+  also completed every issue we planned for Sprint 1, and nothing had to move to Sprint 2. I reviewed
+  her PRs: a few had problems that needed a follow-up, such as trusting Google sign-ins with an
+  unverified email (fixed in #50) and the lockfile and Node version mismatch that broke the first CI
+  run. Most of them were very well done, with clear tests written first and clear PR descriptions.
+- *Looking ahead:* In the next sprint our roles switch: I build the remaining stories, and Xinlai
+  reviews and checks my work. Because she built the foundation, she knows the codebase and its rules
+  best, so I hope she can point out where my code could be simpler, safer or better tested, and help
+  me improve as the sprint goes on.
 
 **Xinlai → Qiong**
 

@@ -1,26 +1,692 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * TipFair design system. One light theme (navy, amber, teal), matching the slides.
+ * `dark:` utilities only apply under a `.dark` class, which the app never sets, so a dark OS
+ * setting can't mix two themes.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans:
+    var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-navy-900: #0f172a;
+  --color-navy-800: #1e293b;
+  --color-brand: #0d9488;
+  --color-brand-dark: #0f766e;
+  --color-accent: #f59e0b;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+  --background: #f4f6fa;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+  --muted: #64748b;
+  --navy: #0f172a;
+  --brand: #0d9488;
+  --brand-dark: #0f766e;
+  --brand-soft: #ccfbf1;
+  --accent: #f59e0b;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+}
+
+/* ---------- Components used directly in markup ---------- */
+@layer components {
+  .site-header {
+    @apply border-b border-white/10 bg-navy-900 text-white;
+  }
+  .brand-mark {
+    @apply grid size-8 place-items-center rounded-lg bg-accent text-sm font-bold text-navy-900;
+  }
+  .venue-row {
+    @apply flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between;
+    border-color: var(--line);
+    background: #f8fafc;
+  }
+  .chip-link {
+    @apply inline-flex items-center rounded-full border px-3 py-1.5 text-sm font-medium transition-colors;
+    border-color: var(--line-strong);
+    background: #fff;
+    color: var(--navy);
+  }
+  .chip-link:hover {
+    border-color: var(--brand);
+    color: var(--brand-dark);
+    background: #f0fdfa;
+  }
+  .role-badge {
+    @apply rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide;
+    background: #e2e8f0;
+    color: #334155;
+  }
+  .role-badge[data-role="OWNER"] {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+  .role-badge[data-role="MANAGER"] {
+    background: var(--brand-soft);
+    color: var(--brand-dark);
+  }
+  .role-badge[data-role="STAFF"] {
+    background: #fef3c7;
+    color: #b45309;
+  }
+}
+
+/*
+ * ---------- App-wide styling of the existing markup ----------
+ * Unlayered on purpose: these rules win over the older per-element utility classes
+ * (e.g. `rounded border border-zinc-300 px-2 py-1`), so every page gets the same look
+ * without touching the components' markup, roles or labels (which the tests rely on).
+ */
+
+/* Page container: wider, airy */
+main.mx-auto {
+  max-width: 64rem;
+  padding-top: 2.25rem;
+  padding-bottom: 4rem;
+}
+
+/* Titles */
+main h1 {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+}
+main h2 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  color: var(--navy);
+  letter-spacing: -0.01em;
+}
+main h3 {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Sections become cards */
+main section:not(section section) {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+main section:not(section section) > h2:first-child,
+main section:not(section section) > div:first-child > h2:first-child {
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+main fieldset:not(section fieldset):not(form fieldset) {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+main fieldset:not(section fieldset):not(form fieldset) > legend {
+  float: left;
+  width: 100%;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  color: var(--navy);
+}
+main fieldset:not(section fieldset):not(form fieldset) > legend + * {
+  clear: both;
+}
+
+/* A form that is the page's main content (e.g. Enter a shift) becomes a card */
+main:not(.landing)
+  form:not(section form):not(header form):not(td form):not(fieldset form):has(
+    input:not([type="hidden"]),
+    select
+  ) {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+/* Links */
+main a.underline,
+main a.hover\:underline,
+footer a.underline {
+  color: var(--brand-dark);
+  font-weight: 500;
+  text-decoration: none;
+}
+main a.underline:hover,
+main a.hover\:underline:hover,
+footer a.underline:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+/* "← Dashboard" style back links */
+main > a:first-child,
+main > div > a:first-child {
+  display: inline-flex;
+  width: fit-content;
+  font-size: 0.875rem;
+}
+
+/* Form controls */
+main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+main select,
+main textarea {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background-color: #fff;
+  color: var(--navy);
+  box-shadow: 0 1px 1px rgb(15 23 42 / 0.03);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+main input::placeholder {
+  color: #94a3b8;
+}
+main input:focus,
+main select:focus,
+main textarea:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(13 148 136 / 0.18);
+}
+main input[aria-invalid="true"],
+main select[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+main input[type="checkbox"],
+main input[type="radio"] {
+  accent-color: var(--brand);
+  width: 1rem;
+  height: 1rem;
+}
+main label.font-medium,
+main label .font-medium {
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+/* Buttons: one base look, variants keyed off the old utility classes */
+main button,
+.site-header button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--navy);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    box-shadow 0.15s;
+}
+main button:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+main button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+main button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(13 148 136 / 0.25);
+}
+/* Primary (was bg-foreground / bg-zinc-900) */
+main button[class~="bg-foreground"],
+main button[class~="bg-zinc-900"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.2);
+}
+main button[class~="bg-foreground"]:hover,
+main button[class~="bg-zinc-900"]:hover {
+  background: #1e293b;
+  border-color: #1e293b;
+}
+/* Approve / confirm (was bg-green-700) */
+main button[class~="bg-green-700"] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  box-shadow: 0 1px 2px rgb(13 148 136 / 0.3);
+}
+main button[class~="bg-green-700"]:hover {
+  background: var(--brand-dark);
+  border-color: var(--brand-dark);
+}
+/* Quiet text buttons ("Remove") */
+main button[class~="hover:text-red-700"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  padding-inline: 0.5rem;
+}
+main button[class~="hover:text-red-700"]:hover {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+/* Segmented toggles (Weekly / Monthly) */
+main button[aria-pressed] {
+  min-height: 2.25rem;
+  border-radius: 999px;
+  padding-inline: 1rem;
+}
+main button[aria-pressed="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: #fff;
+}
+/* Template / sentence picker buttons in the rule builder */
+main button[class*="rounded border"]:not([aria-pressed]) {
+  font-weight: 500;
+}
+
+/* Tables */
+main table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+main table caption {
+  color: var(--navy);
+}
+main thead th,
+main thead td {
+  background: #f8fafc;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.65rem 0.875rem !important;
+  border-bottom: 1px solid var(--line);
+}
+main tbody td,
+main tbody th,
+main tfoot td,
+main tfoot th {
+  padding: 0.7rem 0.875rem !important;
+  border-bottom: 1px solid #eef2f6;
+  vertical-align: middle;
+}
+main tbody tr:last-child td,
+main tbody tr:last-child th {
+  border-bottom: 0;
+}
+main tbody tr:hover {
+  background: #f8fafc;
+}
+main tfoot td,
+main tfoot th {
+  font-weight: 700;
+  background: #f8fafc;
+  border-top: 1px solid var(--line);
+}
+main tr {
+  border: 0 !important;
+}
+
+/* Disclosure ("Breakdown") */
+main details > summary {
+  cursor: pointer;
+  color: var(--brand-dark);
+  font-weight: 500;
+}
+
+/* Status and alert boxes */
+main [role="status"] {
+  border-radius: 10px;
+}
+main .border-red-600 {
+  border-radius: 10px;
+  border-color: #fecaca !important;
+  background: #fef2f2 !important;
+  color: #991b1b !important;
+}
+main .border-green-700 {
+  border-radius: 10px;
+  border-color: #99f6e4 !important;
+  background: #f0fdfa !important;
+  color: #115e59 !important;
+}
+main .border-amber-600 {
+  border-radius: 10px;
+  border-color: #fde68a !important;
+  background: #fffbeb;
+}
+
+/* Muted text a touch warmer than zinc */
+main .text-zinc-600,
+main .text-zinc-500 {
+  color: var(--muted);
+}
+
+/* Money columns */
+main .tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Landing page ---------- */
+.landing-hero {
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(13 148 136 / 0.35), transparent 60%),
+    radial-gradient(40rem 24rem at 0% 110%, rgb(245 158 11 / 0.18), transparent 60%), var(--navy);
+  color: #fff;
+}
+.landing .landing-title {
+  font-size: 3.5rem;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: #fff;
+}
+.landing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: #fff;
+  border-radius: 16px;
+  padding: 1.25rem 1.5rem;
+  box-shadow: 0 24px 60px rgb(2 6 23 / 0.45);
+}
+.landing .feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+.landing .feature-card h2 {
+  font-size: 1.125rem;
+}
+/* Sign in button on the dark hero */
+main.landing button[class] {
+  min-height: 3rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  border: 0;
+  background: var(--accent);
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: 0 8px 24px rgb(245 158 11 / 0.35);
+}
+main.landing button[class]:hover {
+  background: #fbbf24;
+}
+
+/* Inline job-role rows on the settings page: name and points side by side */
+main form.flex-wrap input.w-40 {
+  width: 14rem;
+}
+main form.flex-wrap input.w-20 {
+  width: 6rem;
+}
+main ul[aria-label="Staff roles"] > li {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+/* ---------- Richer controls (v2) ---------- */
+body {
+  background:
+    radial-gradient(70rem 18rem at 50% -6rem, rgb(13 148 136 / 0.1), transparent 70%),
+    var(--background);
+  background-attachment: fixed;
+}
+
+/* Selects: custom chevron instead of the OS default */
+main select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+main select:hover,
+main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover {
+  border-color: #94a3b8;
+}
+
+/* Date inputs: teal calendar icon, tidy digits */
+main input[type="date"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  padding: 2px;
+  border-radius: 6px;
+  filter: invert(36%) sepia(76%) saturate(520%) hue-rotate(131deg) brightness(88%);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: #ccfbf1;
+}
+main input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+/* Number inputs: no spinner clutter */
+main input[type="number"]::-webkit-inner-spin-button,
+main input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.4;
+}
+
+/* Checkboxes and radios: brand color, a little larger */
+main input[type="checkbox"],
+main input[type="radio"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+}
+
+/* Buttons: colored variants */
+main button[class~="bg-foreground"],
+main button[class~="bg-zinc-900"] {
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 2px 6px rgb(13 148 136 / 0.3);
+}
+main button[class~="bg-foreground"]:hover,
+main button[class~="bg-zinc-900"]:hover {
+  background: linear-gradient(135deg, #0f766e 0%, #155e75 100%);
+  border-color: #115e59;
+  transform: translateY(-1px);
+}
+main button[class~="bg-green-700"] {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: #059669;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 2px 8px rgb(5 150 105 / 0.35);
+}
+main button[class~="bg-green-700"]::before {
+  content: "✓";
+  font-weight: 800;
+}
+main button[class~="bg-green-700"]:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+/* Secondary buttons get a teal hover */
+main
+  button:not([class~="bg-foreground"]):not([class~="bg-zinc-900"]):not([class~="bg-green-700"]):not(
+    [aria-pressed="true"]
+  ):hover {
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  background: #f0fdfa;
+}
+/* Segmented Weekly / Monthly */
+main button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
+  box-shadow: 0 2px 6px rgb(13 148 136 / 0.3);
+}
+/* Rule-builder template chosen */
+main button[aria-pressed="true"][class*="rounded border"] {
+  border-radius: 10px;
+}
+/* Sign out: outline with a soft red hover */
+main header button[class*="rounded-full"]:hover {
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+  background: #fef2f2 !important;
+}
+
+/* "+1¢" leftover marks as amber pills */
+main td.text-right > span.text-xs {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309 !important;
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+
+/* Money cells a bit bolder */
+main tbody td.tabular-nums:last-child,
+main tbody td.text-right:last-child {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Page title area: small accent bar above the h1 */
+main.mx-auto h1::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 4px;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--brand));
+}
+
+/* Staff share breakdown panel */
+main details > summary {
+  font-size: 0.8rem;
+}
+main details[open] {
+  margin-top: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+}
+main details[open] > summary {
+  margin-bottom: 0.5rem;
+}
+main details dl {
+  font-size: 0.85rem !important;
+  row-gap: 0.35rem !important;
+  column-gap: 2rem !important;
+}
+main details dd {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* ---------- Phones and narrow windows ---------- */
+@media (max-width: 639px) {
+  main.mx-auto {
+    padding-left: 1rem;
+    padding-right: 1rem;
+    padding-top: 1.5rem;
+  }
+  main h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+  main section:not(section section),
+  main fieldset:not(section fieldset):not(form fieldset),
+  main:not(.landing) form:not(section form):not(header form):not(td form):not(fieldset form) {
+    padding: 1rem;
+  }
+  /* Wide tables scroll sideways inside their card instead of overflowing the page */
+  main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  main table th,
+  main table td.tabular-nums {
+    white-space: nowrap;
+  }
+  /* Shift rows: staff, hours and Remove on one line */
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] {
+    grid-template-columns: minmax(0, 1fr) 5rem auto;
+    align-items: start;
+  }
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] > * {
+    min-width: 0;
+  }
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] select {
+    width: 100%;
+  }
+  /* Inline job-role rows wrap cleanly */
+  main form.flex-wrap input.w-40 {
+    width: 100%;
+  }
+  .landing .landing-title {
+    font-size: 2.75rem;
+  }
 }

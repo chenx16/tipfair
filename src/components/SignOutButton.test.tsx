@@ -16,4 +16,16 @@ describe("SignOutButton (#18 AC1)", () => {
 
     await waitFor(() => expect(signOutOfTipFair).toHaveBeenCalledTimes(1));
   });
+
+  it("keeps its page look by default", () => {
+    render(<SignOutButton />);
+
+    expect(screen.getByRole("button", { name: "Sign out" })).not.toHaveClass("header-link");
+  });
+
+  it("uses the header pill style in the site header (#105)", () => {
+    render(<SignOutButton variant="header" />);
+
+    expect(screen.getByRole("button", { name: "Sign out" })).toHaveClass("header-link");
+  });
 });

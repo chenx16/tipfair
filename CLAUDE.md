@@ -98,7 +98,7 @@ The database schema (`prisma/schema.prisma`: User, Venue, Membership, StaffRole,
 ShiftEntry, ShiftShare, AuditLog, Invite, plus the Auth.js Account, Session, VerificationToken), migrations
 (`init`, `auth`, `invites`, `staff_role_supervisor`, `share_leftover_cents`, `shift_rule_type`, `rule_set_aside`), demo seed and Prisma client (`src/server/db.ts`; the app's shared client is `getPrisma()`
 in `src/server/prisma.ts`) are in place. Sign-in (S1-2): the landing page `/` has "Sign in with Google";
-`/dashboard` is the first protected page (your venues and roles, your approved shares, sign out, create a venue). Venues and
+`/dashboard` is the first protected page (your venues and roles, your approved shares, create a venue). Venues and
 invites (S1-7): creating a venue makes you its OWNER with default job roles (Server 1.0, Busser 0.5) and an
 HOURS_X_POINTS rule (`src/server/venues/`); `/venues/[venueId]/members` is for OWNER/MANAGER (STAFF see
 "Not allowed"), where the OWNER invites by email (demo link, no email sent) and switches members between
@@ -181,7 +181,10 @@ soft: `Membership.removedAt` (migration `venue_member_archive`), because shifts,
 audit log point at those rows. `requireRole` only finds a membership with `removedAt: null` in a venue with
 `archivedAt: null`; the dashboard, member list and shift roster skip them too; an invite to a deleted venue is
 "not found"; a removed member who accepts a new invite gets their old row back. The site header has a
-"My dashboard" link on every page. See @docs/HANDOFF.md for what is next.
+"My dashboard" link on every page, with Sign out next to it for a signed-in user (#105: `HeaderSignOut`
+in a `<Suspense>` in `src/app/layout.tsx`, using `getSignedInUser()` from `current-user.ts`, which returns the
+user or null and never redirects; `requireUser()` builds on it). A failed lookup hides the button
+instead of breaking public pages (PR #106 security review Low). See @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.

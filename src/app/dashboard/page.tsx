@@ -6,7 +6,6 @@ import { MySharesList } from "@/components/MySharesList";
 import { ShareFilters } from "@/components/ShareFilters";
 import { SharesPager } from "@/components/SharesPager";
 import { TipHistory } from "@/components/TipHistory";
-import { SignOutButton } from "@/components/SignOutButton";
 import {
   parseShareFilter,
   parseSharePage,
@@ -50,14 +49,11 @@ async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchPara
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Dashboard</h1>
-          <p className="text-zinc-600 dark:text-zinc-400">
-            Signed in as {user.name ?? user.email ?? "you"}
-          </p>
-        </div>
-        <SignOutButton />
+      <header>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="text-zinc-600 dark:text-zinc-400">
+          Signed in as {user.name ?? user.email ?? "you"}
+        </p>
       </header>
       <section aria-labelledby="venues-heading" className="flex flex-col gap-2">
         <h2 id="venues-heading" className="text-lg font-medium">

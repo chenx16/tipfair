@@ -1,6 +1,6 @@
 # TipFair — Handoff
 
-Current status for whoever picks up next. Last updated: Sun Dec 13, 2026 (#82 preview URL on PRs). Keep this file current when
+Current status for whoever picks up next. Last updated: Mon Dec 14, 2026 (#105 Sign out in the site header). Keep this file current when
 you finish or hand off work.
 
 Setup and workflow: see the "Getting started" section in [README.md](../README.md).
@@ -41,6 +41,7 @@ Setup and workflow: see the "Getting started" section in [README.md](../README.m
 | Security scanning in CI: CodeQL (`codeql.yml`, reusable, `security-extended`) as stage 5c with a gate that fails on security-severity ≥ 7.0 (`.github/scripts/codeql-gate.sh`), dependency review on PRs (5d, high), weekly CodeQL + `npm audit`, `.github/dependabot.yml` (npm + GitHub Actions, monthly, at most 2 open, grouped, 7-day cooldown, `next-auth` ignored); guard tests keep the CodeQL config from ignoring `src/` or excluding a query without a reason, and `.github/CODEOWNERS` covers `.github/` (security review Lows 1–2); deploys wait for CodeQL and dependency review (the dependency graph was turned on during #82); the action pin test covers every workflow file | [#81](https://github.com/chenx16/tipfair/issues/81) | see #81 |
 | Preview URL on every PR: one PR comment (hidden marker `<!-- tipfair-preview -->`) with the preview URL, commit and time, updated in place on each push ("building…" with the old URL marked outdated; failed or skipped with no URL), by `.github/scripts/preview-comment.sh` in the new `preview-building` and `preview-comment` jobs (only they and `ai-review` have `pull-requests: write`, no Vercel token); same-repo PRs only; races closed (result waits for building, per-PR concurrency group, head re-checked before writing, no "building" over the same commit, duplicates deleted); README "Previews" note; the Vercel Preview `DATABASE_URL` was checked on Dec 13, 2026 and uses a separate Neon branch, not production (closes that follow-up) | [#82](https://github.com/chenx16/tipfair/issues/82) | see #82 |
 | Venue and member management: owner renames and deletes a venue (type the name; soft delete `Venue.archivedAt`), removes a member (soft, `Membership.removedAt`; rejoins by invite) and revokes a pending invite, all audited and readable in the audit log; `requireRole`, dashboard, member list and roster skip removed/archived rows; migration `venue_member_archive`; "My dashboard" link in the site header; e2e `venue-management.spec.ts` | — | this PR |
+| Sign out in the site header next to "My dashboard" on every page for a signed-in user (none when signed out), removed from the dashboard page; `HeaderSignOut` in a `<Suspense>` in the root layout, `getSignedInUser()` (user or null, no redirect; `requireUser()` uses it), `SignOutButton variant="header"`; e2e in `auth.spec.ts`; no migration | [#105](https://github.com/chenx16/tipfair/issues/105) | this PR |
 
 ## Next — Sprint 2 (Qiong builds, Xinlai reviews), Wed Dec 2 → Sun Dec 13 (deadline Tue Dec 15)
 
@@ -163,6 +164,10 @@ Shared:
 - Privacy page (#52) promises deletion on request by email, but deleting a `User` fails while `AuditLog`, `Invite` or
   `Shift` rows reference it (no `onDelete`), and `AuditLog` is append-only. Document a procedure (e.g. anonymise
   name/email instead of deleting the row) before the first request.
+
+- `history-audit-isolation.spec.ts` "audit log shows rule and job-role changes" is flaky (1 of 3 local runs
+  failed, found in #105): it waits for `getByText("Saved")`, which also matches the earlier "Rule saved", so it
+  can open the audit page before the Busser save lands. Wait for the Busser row's own "Saved" instead.
 
 - The `.env` deny rules in `.claude/settings.json` block Claude's Read tool, but do not stop
   `cat .env` through Bash.

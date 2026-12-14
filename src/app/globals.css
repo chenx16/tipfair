@@ -665,6 +665,20 @@ main details dd {
 .header-link:hover {
   background: rgb(255 255 255 / 0.1);
 }
+/* Sign out in the header (#105): the same pill, not the white page button */
+.site-header button.header-link {
+  min-height: 0;
+  border-radius: 999px;
+  border-color: rgb(255 255 255 / 0.18);
+  background: transparent;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.8125rem;
+  line-height: inherit;
+  color: #fff;
+}
+.site-header button.header-link:hover {
+  background: rgb(255 255 255 / 0.1);
+}
 
 /* ---------- Danger actions (delete venue, remove member, revoke invite) ---------- */
 main section.danger-card {

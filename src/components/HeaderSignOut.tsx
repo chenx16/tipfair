@@ -7,5 +7,5 @@ import { SignOutButton } from "./SignOutButton";
  */
 export async function HeaderSignOut(): Promise<React.JSX.Element | null> {
   const user = await getSignedInUser();
-  return user ? <SignOutButton /> : null;
+  return user ? <SignOutButton variant="header" /> : null;
 }

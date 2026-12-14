@@ -183,7 +183,8 @@ audit log point at those rows. `requireRole` only finds a membership with `remov
 "not found"; a removed member who accepts a new invite gets their old row back. The site header has a
 "My dashboard" link on every page, with Sign out next to it for a signed-in user (#105: `HeaderSignOut`
 in a `<Suspense>` in `src/app/layout.tsx`, using `getSignedInUser()` from `current-user.ts`, which returns the
-user or null and never redirects; `requireUser()` builds on it). See @docs/HANDOFF.md for what is next.
+user or null and never redirects; `requireUser()` builds on it). A failed lookup hides the button
+instead of breaking public pages (PR #106 security review Low). See @docs/HANDOFF.md for what is next.
 
 ## Architecture Decisions
 - **All money is stored and computed as integer cents.** Never use floating-point dollars anywhere.

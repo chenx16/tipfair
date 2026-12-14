@@ -46,7 +46,7 @@ body {
 /* ---------- Components used directly in markup ---------- */
 @layer components {
   .site-header {
-    @apply sticky top-0 z-10 border-b border-white/10 bg-navy-900 text-white;
+    @apply border-b border-white/10 bg-navy-900 text-white;
   }
   .brand-mark {
     @apply grid size-8 place-items-center rounded-lg bg-accent text-sm font-bold text-navy-900;
@@ -473,4 +473,220 @@ main ul[aria-label="Staff roles"] > li {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: #f8fafc;
+}
+
+/* ---------- Richer controls (v2) ---------- */
+body {
+  background:
+    radial-gradient(70rem 18rem at 50% -6rem, rgb(13 148 136 / 0.1), transparent 70%),
+    var(--background);
+  background-attachment: fixed;
+}
+
+/* Selects: custom chevron instead of the OS default */
+main select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%230f766e' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+main select:hover,
+main input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover {
+  border-color: #94a3b8;
+}
+
+/* Date inputs: teal calendar icon, tidy digits */
+main input[type="date"] {
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
+  padding: 2px;
+  border-radius: 6px;
+  filter: invert(36%) sepia(76%) saturate(520%) hue-rotate(131deg) brightness(88%);
+}
+main input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: #ccfbf1;
+}
+main input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+/* Number inputs: no spinner clutter */
+main input[type="number"]::-webkit-inner-spin-button,
+main input[type="number"]::-webkit-outer-spin-button {
+  opacity: 0.4;
+}
+
+/* Checkboxes and radios: brand color, a little larger */
+main input[type="checkbox"],
+main input[type="radio"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  cursor: pointer;
+}
+
+/* Buttons: colored variants */
+main button[class~="bg-foreground"],
+main button[class~="bg-zinc-900"] {
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 2px 6px rgb(13 148 136 / 0.3);
+}
+main button[class~="bg-foreground"]:hover,
+main button[class~="bg-zinc-900"]:hover {
+  background: linear-gradient(135deg, #0f766e 0%, #155e75 100%);
+  border-color: #115e59;
+  transform: translateY(-1px);
+}
+main button[class~="bg-green-700"] {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border-color: #059669;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    0 2px 8px rgb(5 150 105 / 0.35);
+}
+main button[class~="bg-green-700"]::before {
+  content: "✓";
+  font-weight: 800;
+}
+main button[class~="bg-green-700"]:hover {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  transform: translateY(-1px);
+}
+/* Secondary buttons get a teal hover */
+main
+  button:not([class~="bg-foreground"]):not([class~="bg-zinc-900"]):not([class~="bg-green-700"]):not(
+    [aria-pressed="true"]
+  ):hover {
+  border-color: var(--brand);
+  color: var(--brand-dark);
+  background: #f0fdfa;
+}
+/* Segmented Weekly / Monthly */
+main button[aria-pressed="true"] {
+  background: linear-gradient(135deg, #0d9488 0%, #0e7490 100%);
+  border-color: #0f766e;
+  box-shadow: 0 2px 6px rgb(13 148 136 / 0.3);
+}
+/* Rule-builder template chosen */
+main button[aria-pressed="true"][class*="rounded border"] {
+  border-radius: 10px;
+}
+/* Sign out: outline with a soft red hover */
+main header button[class*="rounded-full"]:hover {
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+  background: #fef2f2 !important;
+}
+
+/* "+1¢" leftover marks as amber pills */
+main td.text-right > span.text-xs {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #b45309 !important;
+  font-weight: 700;
+  font-size: 0.7rem;
+}
+
+/* Money cells a bit bolder */
+main tbody td.tabular-nums:last-child,
+main tbody td.text-right:last-child {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* Page title area: small accent bar above the h1 */
+main.mx-auto h1::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 4px;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--brand));
+}
+
+/* Staff share breakdown panel */
+main details > summary {
+  font-size: 0.8rem;
+}
+main details[open] {
+  margin-top: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+}
+main details[open] > summary {
+  margin-bottom: 0.5rem;
+}
+main details dl {
+  font-size: 0.85rem !important;
+  row-gap: 0.35rem !important;
+  column-gap: 2rem !important;
+}
+main details dd {
+  font-weight: 600;
+  color: var(--navy);
+}
+
+/* ---------- Phones and narrow windows ---------- */
+@media (max-width: 639px) {
+  main.mx-auto {
+    padding-left: 1rem;
+    padding-right: 1rem;
+    padding-top: 1.5rem;
+  }
+  main h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+  main section:not(section section),
+  main fieldset:not(section fieldset):not(form fieldset),
+  main:not(.landing) form:not(section form):not(header form):not(td form):not(fieldset form) {
+    padding: 1rem;
+  }
+  /* Wide tables scroll sideways inside their card instead of overflowing the page */
+  main table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  main table th,
+  main table td.tabular-nums {
+    white-space: nowrap;
+  }
+  /* Shift rows: staff, hours and Remove on one line */
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] {
+    grid-template-columns: minmax(0, 1fr) 5rem auto;
+    align-items: start;
+  }
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] > * {
+    min-width: 0;
+  }
+  main .grid.grid-cols-2[class*="sm:grid-cols-"] select {
+    width: 100%;
+  }
+  /* Inline job-role rows wrap cleanly */
+  main form.flex-wrap input.w-40 {
+    width: 100%;
+  }
+  .landing .landing-title {
+    font-size: 2.75rem;
+  }
 }

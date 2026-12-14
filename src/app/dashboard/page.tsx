@@ -68,53 +68,28 @@ async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchPara
             You are not a member of any venue yet. Create one below, or ask an owner for an invite.
           </p>
         ) : (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-3">
             {venues.map((venue) => (
-              <li key={venue.venueId}>
-                {venue.venueName} <span className="text-zinc-500">· {venue.role}</span>
+              <li key={venue.venueId} className="venue-row">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-900">{venue.venueName}</span>
+                  <span className="role-badge" data-role={venue.role}>
+                    {venue.role}
+                  </span>
+                </div>
                 {venue.role !== "STAFF" && (
-                  <>
-                    {" · "}
-                    <Link
-                      href={`/venues/${venue.venueId}/members`}
-                      aria-label={`Members of ${venue.venueName}`}
-                      className="underline"
-                    >
-                      Members
-                    </Link>
-                    {" · "}
-                    <Link
-                      href={`/venues/${venue.venueId}/shifts/new`}
-                      aria-label={`Enter a shift for ${venue.venueName}`}
-                      className="underline"
-                    >
-                      Enter a shift
-                    </Link>
-                    {" · "}
-                    <Link
-                      href={`/venues/${venue.venueId}/shifts`}
-                      aria-label={`Shifts for ${venue.venueName}`}
-                      className="underline"
-                    >
-                      Shifts
-                    </Link>
-                    {" · "}
-                    <Link
-                      href={`/venues/${venue.venueId}/audit`}
-                      aria-label={`Audit log for ${venue.venueName}`}
-                      className="underline"
-                    >
-                      Audit log
-                    </Link>
-                    {" · "}
-                    <Link
-                      href={`/venues/${venue.venueId}/settings`}
-                      aria-label={`Pooling settings for ${venue.venueName}`}
-                      className="underline"
-                    >
-                      Pooling settings
-                    </Link>
-                  </>
+                  <nav aria-label={`${venue.venueName} pages`} className="flex flex-wrap gap-2">
+                    {venueLinks(venue.venueId).map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        aria-label={`${link.ariaPrefix} ${venue.venueName}`}
+                        className="chip-link"
+                      >
+                        {link.text}
+                      </Link>
+                    ))}
+                  </nav>
                 )}
               </li>
             ))}
@@ -146,4 +121,23 @@ async function Dashboard({ searchParams }: { searchParams: Promise<RawSearchPara
       </section>
     </>
   );
+}
+
+/** The pages an owner or manager can open for a venue (labels keep the e2e link names). */
+function venueLinks(venueId: string): { href: string; text: string; ariaPrefix: string }[] {
+  return [
+    {
+      href: `/venues/${venueId}/shifts/new`,
+      text: "Enter a shift",
+      ariaPrefix: "Enter a shift for",
+    },
+    { href: `/venues/${venueId}/shifts`, text: "Shifts", ariaPrefix: "Shifts for" },
+    { href: `/venues/${venueId}/members`, text: "Members", ariaPrefix: "Members of" },
+    {
+      href: `/venues/${venueId}/settings`,
+      text: "Pooling settings",
+      ariaPrefix: "Pooling settings for",
+    },
+    { href: `/venues/${venueId}/audit`, text: "Audit log", ariaPrefix: "Audit log for" },
+  ];
 }

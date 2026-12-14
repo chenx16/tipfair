@@ -61,6 +61,10 @@ Shared:
 
 ## Known follow-ups
 
+- **UI theme:** `src/app/globals.css` holds the design tokens and an unlayered stylesheet that styles the
+  existing markup (cards, form controls, buttons keyed off the old utility classes, tables); the site header
+  is in `src/app/layout.tsx`. Change the look there, not per component, and keep roles/labels unchanged (tests use them).
+
 - **Docs rule (from S1-9):** any PR that changes the stack, conventions, data model or security rules
   updates CLAUDE.md (or `docs/claude/*.md`) and this file in the same PR.
 - Check that `.env.example` lists `AUTH_SECRET`, `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` (names only).

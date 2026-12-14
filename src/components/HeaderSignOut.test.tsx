@@ -26,4 +26,15 @@ describe("HeaderSignOut (#105 AC1–2)", () => {
 
     expect(screen.getByRole("button", { name: "Sign out" })).toHaveClass("header-link");
   });
+
+  it("renders nothing (and logs) when the session lookup fails, so public pages still load", async () => {
+    vi.mocked(getSignedInUser).mockRejectedValue(new Error("database down"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { container } = render(<>{await HeaderSignOut()}</>);
+
+    expect(container).toBeEmptyDOMElement();
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
 });

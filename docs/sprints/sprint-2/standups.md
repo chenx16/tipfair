@@ -19,3 +19,10 @@ Posted async in the Teams chat; copies below. Minimum 3 per partner this sprint.
   Vercel deploys upload one archive (#97); README, blog and sprint-doc PRs reviewed and merged (#90,
   #93, #95, #96, #98); milestones for both sprints; slides for the presentation.
 - Blockers: None.
+
+### Mon Dec 14 — Xinlai
+- Yesterday: UI design system (#101) and venue/member management (#104) merged and deployed;
+  reviewed Qiong's sprint docs (#98) and thumbnail (#103); presentation slides.
+- Today: Presentation script; README links for the video, blog and reflections (#107); final
+  check of the sprint docs and HANDOFF; submission.
+- Blockers: None.

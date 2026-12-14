@@ -74,6 +74,14 @@ export function summarizeAudit(input: AuditInput, names: AuditNames): AuditSumma
       return staffRoleUpdated(input);
     case "membership.role_changed":
       return memberRoleChanged(input, names);
+    case "membership.removed":
+      return memberRemoved(input, names);
+    case "venue.renamed":
+      return venueRenamed(input);
+    case "venue.deleted":
+      return venueDeleted(input);
+    case "invite.revoked":
+      return inviteRevoked(input);
     default:
       return null;
   }
@@ -173,6 +181,51 @@ function memberRoleChanged(input: AuditInput, names: AuditNames): AuditSummary |
     title: "Member role changed",
     subject: names.members[input.entityId] ?? REMOVED_MEMBER,
     lines,
+  };
+}
+
+function memberRemoved(input: AuditInput, names: AuditNames): AuditSummary | null {
+  const before = memberRole.safeParse(input.before);
+  if (!before.success) return null;
+  const lines = [`Role: ${before.data.role}`];
+  if (before.data.staffRoleId) {
+    lines.push(`Job role: ${names.roles[before.data.staffRoleId] ?? REMOVED_ROLE}`);
+  }
+  return {
+    title: "Member removed",
+    subject: names.members[input.entityId] ?? REMOVED_MEMBER,
+    lines,
+  };
+}
+
+const venueName = z.object({ name: z.string() });
+
+function venueRenamed(input: AuditInput): AuditSummary | null {
+  const before = venueName.safeParse(input.before);
+  const after = venueName.safeParse(input.after);
+  if (!before.success || !after.success) return null;
+  return {
+    title: "Venue renamed",
+    subject: after.data.name,
+    lines: [`Name: ${before.data.name} → ${after.data.name}`],
+  };
+}
+
+function venueDeleted(input: AuditInput): AuditSummary | null {
+  const before = venueName.safeParse(input.before);
+  if (!before.success) return null;
+  return { title: "Venue deleted", subject: before.data.name, lines: [] };
+}
+
+const revokedInvite = z.object({ email: z.string(), role: z.enum(["OWNER", "MANAGER", "STAFF"]) });
+
+function inviteRevoked(input: AuditInput): AuditSummary | null {
+  const before = revokedInvite.safeParse(input.before);
+  if (!before.success) return null;
+  return {
+    title: "Invite revoked",
+    subject: before.data.email,
+    lines: [`Role: ${before.data.role}`],
   };
 }
 

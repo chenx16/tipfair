@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+import { HeaderSignOut } from "@/components/HeaderSignOut";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -37,6 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Link href="/dashboard" className="header-link">
                 My dashboard
               </Link>
+              <Suspense fallback={null}>
+                <HeaderSignOut />
+              </Suspense>
             </nav>
           </div>
         </header>

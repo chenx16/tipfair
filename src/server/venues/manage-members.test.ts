@@ -138,7 +138,7 @@ describe("revokeInvite", () => {
         entityType: "Invite",
         entityId: "inv-1",
         before: { email: "new@example.com", role: "STAFF" },
-        after: null,
+        after: { revokedAt: NOW.toISOString() },
       },
     });
     expect(mocks.refresh).toHaveBeenCalled();

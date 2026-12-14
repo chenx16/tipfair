@@ -45,7 +45,7 @@ export async function lookupInvite(
       staffRoleId: true,
       expiresAt: true,
       acceptedAt: true,
-      venue: { select: { name: true } },
+      venue: { select: { name: true, archivedAt: true } },
     },
   });
   const membership = invite
@@ -62,6 +62,8 @@ export async function lookupInvite(
     now,
   });
   if (problem || !invite) return { status: "problem", problem: problem ?? "not_found" };
+  // A deleted venue's invites stop working.
+  if (invite.venue.archivedAt) return { status: "problem", problem: "not_found" };
 
   return {
     status: "ok",

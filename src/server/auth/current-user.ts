@@ -26,7 +26,12 @@ export async function hasSessionCookie(): Promise<boolean> {
  * #105). It never redirects. Use requireUser() for protected pages and data.
  */
 export const getSignedInUser = cache(async (): Promise<CurrentUser | null> => {
-  return null;
+  if (!(await hasSessionCookie())) return null;
+
+  const session = await auth();
+  const user = session?.user;
+  if (!user?.id) return null;
+  return { id: user.id, name: user.name ?? null, email: user.email ?? null };
 });
 
 /**
@@ -39,10 +44,7 @@ export const getSignedInUser = cache(async (): Promise<CurrentUser | null> => {
  * needs because Auth.js uses crypto before reading the cookie.
  */
 export const requireUser = cache(async (): Promise<CurrentUser> => {
-  if (!(await hasSessionCookie())) redirect("/");
-
-  const session = await auth();
-  const user = session?.user;
-  if (!user?.id) redirect("/");
-  return { id: user.id, name: user.name ?? null, email: user.email ?? null };
+  const user = await getSignedInUser();
+  if (!user) redirect("/");
+  return user;
 });

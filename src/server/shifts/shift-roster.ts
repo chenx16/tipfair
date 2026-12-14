@@ -42,7 +42,7 @@ export async function readShiftRoster(
   venueId: string,
 ): Promise<RosterMember[]> {
   const staff = await db.membership.findMany({
-    where: { venueId },
+    where: { venueId, removedAt: null },
     select: {
       id: true,
       role: true,

@@ -58,7 +58,7 @@ export async function changeMemberRole(
       // OWNER check and the audit "before" are current (#62 security review Low 3).
       await lockVenueRow(tx, owner.venueId);
       const target = await tx.membership.findFirst({
-        where: { id: membershipId, venueId: owner.venueId },
+        where: { id: membershipId, venueId: owner.venueId, removedAt: null },
         select: { id: true, role: true, staffRoleId: true },
       });
       if (!target) return formError("Member not found.");

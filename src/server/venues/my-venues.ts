@@ -12,7 +12,7 @@ export interface MyVenue {
 export async function listMyVenues(): Promise<MyVenue[]> {
   const user = await requireUser();
   const memberships = await getPrisma().membership.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, removedAt: null, venue: { archivedAt: null } },
     select: { venueId: true, role: true, venue: { select: { name: true } } },
     orderBy: { createdAt: "asc" },
   });

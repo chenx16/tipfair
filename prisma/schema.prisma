@@ -92,10 +92,12 @@ model VerificationToken {
 }
 
 model Venue {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id         String    @id @default(cuid())
+  name       String
+  /// Set when the owner deletes the venue: it disappears for everyone, its history is kept.
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
   memberships Membership[]
   staffRoles  StaffRole[]
@@ -112,6 +114,8 @@ model Membership {
   venueId     String
   role        MembershipRole
   staffRoleId String?
+  /// Set when the owner removes the member: no access, not listed; past shifts keep pointing here.
+  removedAt   DateTime?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 

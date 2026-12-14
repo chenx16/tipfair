@@ -16,6 +16,8 @@ export interface AcceptableInvite {
   email: string;
   role: MembershipRole;
   staffRoleId: string | null;
+  /** Set when the user was a member, was removed, and now rejoins (reactivated, not re-created). */
+  removedMembershipId: string | null;
 }
 
 export type InviteLookup =
@@ -49,14 +51,14 @@ export async function lookupInvite(
   const membership = invite
     ? await prisma.membership.findUnique({
         where: { userId_venueId: { userId: user.id, venueId: invite.venueId } },
-        select: { id: true },
+        select: { id: true, removedAt: true },
       })
     : null;
 
   const problem = checkInvite({
     invite,
     userEmail: user.email,
-    alreadyMember: membership !== null,
+    alreadyMember: membership !== null && membership.removedAt === null,
     now,
   });
   if (problem || !invite) return { status: "problem", problem: problem ?? "not_found" };
@@ -70,6 +72,7 @@ export async function lookupInvite(
       email: invite.email,
       role: invite.role,
       staffRoleId: invite.staffRoleId ?? null,
+      removedMembershipId: membership?.removedAt ? membership.id : null,
     },
   };
 }

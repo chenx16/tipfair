@@ -28,7 +28,9 @@ describe("listMyVenues (#18 AC4)", () => {
       { venueId: "v-1", venueName: "Corner Café", role: "OWNER" },
     ]);
     expect(mocks.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "u-1", removedAt: null, venue: { archivedAt: null } } }),
+      expect.objectContaining({
+        where: { userId: "u-1", removedAt: null, venue: { archivedAt: null } },
+      }),
     );
   });
 

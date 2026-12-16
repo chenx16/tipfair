@@ -30,7 +30,7 @@
 | — | Preview URL on every PR | #82 | #90 |
 | — | UI design system (header, cards, styled forms and tables, phone layout); Sign out in the header | #105 | #101, #106 |
 | — | Venue and member management: rename/delete venue, remove member, revoke invite (audited) | — | #104 |
-| S2-9 | Final deliverables: README, [blog post](https://dev.to/qiong_wu_2317/splitting-tips-to-the-cent-what-two-developers-learned-building-tipfair-with-claude-code-1l83), [demo video](https://drive.google.com/file/d/1Zl_VbDs9iuHe2MkEZz65F8x5BXyUaGLI/view?usp=sharing), reflections, thumbnail, showcase form | #34 | #93, #95, #96, #99, #102, #103, #107 |
+| S2-9 | Final deliverables: README, [blog post](https://dev.to/qiong_wu_2317/splitting-tips-to-the-cent-what-two-developers-learned-building-tipfair-with-claude-code-1l83), [demo video](https://drive.google.com/file/d/1Zl_VbDs9iuHe2MkEZz65F8x5BXyUaGLI/view?usp=sharing), reflections, thumbnail, showcase form; Social media post: https://lnkd.in/p/gCTfHFvj | #34 | #93, #95, #96, #99, #102, #103, #107 |
 
 All seven planned stories shipped; nothing from the cut order (S2-7, then S2-5) had to be cut.
 

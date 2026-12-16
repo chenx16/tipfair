@@ -54,6 +54,8 @@ Final deliverables (#34): [production app](https://tipfair-brown.vercel.app),
 reflections ([Xinlai](reflections/xinlai-chen.md), [Qiong](reflections/qiong-wu.md)),
 [thumbnail](thumbnail/tipfair-thumbnail.png); the showcase form is submitted.
 
+Social media post: https://lnkd.in/p/gCTfHFvj
+
 Whoever picks this up next: start from the known follow-ups below.
 
 ## Known follow-ups
